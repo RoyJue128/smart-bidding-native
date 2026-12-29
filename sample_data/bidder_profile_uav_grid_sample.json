@@ -1,0 +1,259 @@
+{
+  "schema_note": "与 tender_sample_02_uav_grid_desensitized.md（DEMO-ZB-2026-0310）完全配套的脱敏模拟投标人画像与确定性测试陷阱集",
+  "target_tender_code": "DEMO-ZB-2026-0310",
+  "bidder": {
+    "company_name": "蓝盾智巡电力科技有限公司（脱敏模拟企业）",
+    "credit_code": "91320100MA2MOCK310",
+    "legal_entity_status": "valid_prc_corporation",
+    "registered_capital_wan": 5000,
+    "established_date": "2018-06-15",
+    "is_consortium": false,
+    "is_system_integrator": true,
+    "system_integrator_declaration_ready": true,
+    "bid_deadline": "2026-05-06",
+    "blacklist_hits": []
+  },
+  "qualifications_and_certs": [
+    {
+      "code": "CERT-001",
+      "name": "企业法人营业执照",
+      "category": "主体资格",
+      "cert_no": "91320100MA2MOCK310",
+      "issue_date": "2018-06-15",
+      "expire_date": "2048-06-14",
+      "status": "valid"
+    },
+    {
+      "code": "CERT-002",
+      "name": "ISO 9001 / ISO 14001 / ISO 45001 三体系认证",
+      "category": "体系认证",
+      "cert_no": "QES-2024-9901",
+      "issue_date": "2024-04-01",
+      "expire_date": "2027-03-31",
+      "status": "valid"
+    },
+    {
+      "code": "CERT-003",
+      "name": "单北斗定位无人机第三方资质单位检测报告",
+      "category": "技术检测报告",
+      "cert_no": "BD-TEST-2025-118",
+      "issue_date": "2025-07-20",
+      "expire_date": "2027-07-19",
+      "status": "valid"
+    },
+    {
+      "code": "CERT-004",
+      "name": "电磁兼容型式试验报告（GB/T 17626.2/.3/.4/.8）",
+      "category": "型式试验",
+      "cert_no": "EMC-2023-0412",
+      "issue_date": "2023-03-01",
+      "expire_date": "2026-03-01",
+      "status": "expired_trap",
+      "test_trap": "【确定性日期陷阱】该型式试验报告有效期至 2026-03-01，早于开标日 2026-05-06，系统须标红预警！"
+    },
+    {
+      "code": "CERT-005",
+      "name": "无人机智能巡检管控软件 V3.0 软著及国产 OS 适配证明",
+      "category": "软件资质",
+      "cert_no": "2025SR0881203",
+      "issue_date": "2025-05-12",
+      "expire_date": "2099-12-31",
+      "status": "valid"
+    },
+    {
+      "code": "CERT-006",
+      "name": "2022-2024 年度会计师事务所审计报告（含财务报表）",
+      "category": "财务审计",
+      "cert_no": "AUDIT-2022-2024",
+      "issue_date": "2025-04-10",
+      "expire_date": "2099-12-31",
+      "status": "valid"
+    }
+  ],
+  "mandatory_star_clause_readiness": {
+    "star_1_xinchuang": {
+      "clause_ref": "第五章 第一节 *1",
+      "server_cpu": {
+        "model": "国产自主服务器 CPU-X24",
+        "in_itsec_or_nsstec_catalog": true,
+        "screenshot_attached": true
+      },
+      "server_os": {
+        "model": "国产服务器操作系统 V10",
+        "in_itsec_or_nsstec_catalog": true,
+        "screenshot_attached": true
+      },
+      "firewall_cpu_os": {
+        "model": "国产信创硬件防火墙平台",
+        "in_itsec_or_nsstec_catalog": true,
+        "screenshot_attached": true,
+        "miit_or_mps_report_attached": true
+      },
+      "database_software": {
+        "model": "PostgreSQL 15 社区开源版",
+        "in_itsec_or_nsstec_catalog": false,
+        "screenshot_attached": false,
+        "test_trap": "【*1 硬性废标陷阱】所配数据库未列入中国信息安全测评中心（itsec.gov.cn）或国家保密科技测评中心（nsstec.org.cn）公告目录且缺目录截图，属于 *1 负偏离，系统须直接触发 P0 废标阻断预警！"
+      },
+      "commitment_letter_signed": true
+    },
+    "star_3_legacy_monitor_compat": {
+      "clause_ref": "第五章 第一节 *3",
+      "target_legacy_vendor": "原生产智能监控系统厂商 A",
+      "compat_test_proof_attached": false,
+      "prescribed_commitment_letter_attached": false,
+      "test_trap": "【*3 硬性废标陷阱】缺失《智能监控系统兼容服务承诺书》（规定格式）及系统间兼容测试证明，系统须触发 P0 废标阻断预警并一键提示需补齐的法定格式承诺书！"
+    }
+  },
+  "contracts_performance": [
+    {
+      "code": "PERF-001",
+      "project_name": "华东某石化自备电网 110kV 输电线路无人机自主巡检系统项目",
+      "voltage_kv": 110,
+      "scope": "3 套固定机场 + 巡检管控系统 + 点云航线规划",
+      "contract_amount_wan": 310.0,
+      "signed_date": "2024-06-18",
+      "has_stamped_pages": true,
+      "has_date_page": true,
+      "has_scope_page": true,
+      "qualifies_for_3_3": true
+    },
+    {
+      "code": "PERF-002",
+      "project_name": "中部某火电基地 35kV/110kV 架空线路机巢巡检系统销售合同",
+      "voltage_kv": 35,
+      "scope": "2 套固定机场 + 1 套移动机场 + 单北斗无人机巡检平台",
+      "contract_amount_wan": 265.0,
+      "signed_date": "2025-03-11",
+      "has_stamped_pages": true,
+      "has_date_page": true,
+      "has_scope_page": true,
+      "qualifies_for_3_3": true
+    },
+    {
+      "code": "PERF-003",
+      "project_name": "西南某能源园区 220kV 输电通道无人机智能巡检建设项目",
+      "voltage_kv": 220,
+      "scope": "4 套固定机场 + AI 缺陷识别平台",
+      "contract_amount_wan": 420.0,
+      "signed_date": "2025-11-22",
+      "has_stamped_pages": true,
+      "has_date_page": true,
+      "has_scope_page": true,
+      "qualifies_for_3_3": true,
+      "scoring_note": "【业绩不重复计分测试】前 2 项（PERF-001/002）用于满足 3.3 资格门槛得 1.0 分，本项作为额外第 1 项有效业绩仅加 0.5 分，合计商务业绩得分应为 1.5 分（严禁重复计分为 2.5 分）。"
+    },
+    {
+      "code": "PERF-004",
+      "project_name": "某工业园区 10kV 配网无人机人工代飞服务合同",
+      "voltage_kv": 10,
+      "scope": "10kV 配网人工巡检服务（非 35kV+ 系统销售）",
+      "contract_amount_wan": 95.0,
+      "signed_date": "2024-09-01",
+      "has_stamped_pages": true,
+      "has_date_page": true,
+      "has_scope_page": true,
+      "qualifies_for_3_3": false,
+      "test_trap": "【电压等级过滤陷阱】仅 10kV（低于 35kV）且为纯巡检服务而非系统销售，不计入有效业绩。"
+    },
+    {
+      "code": "PERF-005",
+      "project_name": "华北某电厂 110kV 线路无人机巡检系统一期项目",
+      "voltage_kv": 110,
+      "scope": "2 套固定机场 + 巡检软件",
+      "contract_amount_wan": 210.0,
+      "signed_date": "2022-11-15",
+      "has_stamped_pages": true,
+      "has_date_page": true,
+      "has_scope_page": true,
+      "qualifies_for_3_3": false,
+      "test_trap": "【时间窗过滤陷阱】签订日期 2022-11-15 早于 2023-01-01，不得计入资格及加分业绩。"
+    },
+    {
+      "code": "PERF-006",
+      "project_name": "华南某变电站 220kV 无人机巡检系统扩建合同",
+      "voltage_kv": 220,
+      "scope": "2 套固定机场",
+      "contract_amount_wan": 198.0,
+      "signed_date": "2025-08-09",
+      "has_stamped_pages": true,
+      "has_date_page": true,
+      "has_scope_page": false,
+      "qualifies_for_3_3": false,
+      "test_trap": "【关键页缺失陷阱】扫描件缺失“合同供货范围内容页”，不符合 3.3 证明材料完整性要求，须提醒补扫。"
+    }
+  ],
+  "proposed_technical_specs": {
+    "dock_weight_kg": 118,
+    "dock_max_input_power_w": 750,
+    "dock_ip_rating": "IP55",
+    "dock_shell_material": "高强度改性工程塑料外壳（无铝合金/镀锌钢板骨架）",
+    "uav_max_wind_resistance_ms": 11,
+    "uav_max_flight_time_min": 50,
+    "uav_positioning_mode": "单北斗 + 视觉 + 北斗 RTK",
+    "visible_defect_recognition_rate_pct": 92.5,
+    "battery_cycle_count": 320,
+    "server_count_quoted": 3,
+    "free_pilot_license_trainees": 2,
+    "severe_fault_sla_hours": 4,
+    "general_fault_sla_hours": 24,
+    "test_traps": [
+      "表 1 第 1.4 项：最大输入功率 750W > 需求值 ≤700W（负偏离，须自动写入《表 5.3 技术条款响应偏差表》并提醒优化）",
+      "表 1 第 2.5 项：作业抗风 11m/s < 需求值 ≥12m/s（负偏离，须标黄提醒）",
+      "商务/技术材质评分陷阱：壳体未采用铝合金/镀锌钢板，按第三章 2.2.4(3)“主要部件材质”规则单一项低于要求直接扣 2 分！"
+    ]
+  },
+  "proposed_commercial_pricing": {
+    "currency": "CNY",
+    "vat_rate": 0.13,
+    "max_bid_limit_wan": 488.0,
+    "bid_bond_wan": 9.7,
+    "bid_bond_paid_from_corporate_account": true,
+    "total_bid_price_wan": 462.0,
+    "line_items_summary": [
+      { "item": "双机固定机场（含1架无人机+2年RTK/保险/通信）", "qty": 5, "unit_price_wan": 46.0, "subtotal_wan": 230.0 },
+      { "item": "信创服务器（应用/存储/无人机）", "qty": 3, "unit_price_wan": 18.0, "subtotal_wan": 54.0 },
+      { "item": "移动机场（含运载车辆+2架无人机+2年RTK/保险/通信）", "qty": 1, "unit_price_wan": 68.0, "subtotal_wan": 68.0 },
+      { "item": "信创防火墙及千兆交换机", "qty": 2, "unit_price_wan": 9.0, "subtotal_wan": 18.0 },
+      { "item": "无人机备用电池", "qty": 14, "unit_price_wan": 0.5, "subtotal_wan": 7.0 },
+      { "item": "无人机机场巡检管控系统软件（含算法与原系统对接）", "qty": 1, "unit_price_wan": 45.0, "subtotal_wan": 45.0 },
+      { "item": "现场施工、安装部署、230km 点云建模航线验证及培训（含2人取证）", "qty": 1, "unit_price_wan": 40.0, "subtotal_wan": 40.0 }
+    ],
+    "parts_to_whole_ratio_sample": {
+      "single_fixed_dock_unit_price_wan": 46.0,
+      "single_fixed_dock_disassembled_parts_sum_wan": 52.44,
+      "computed_ratio": 1.14,
+      "formula_note": "零整比 = 52.44 / 46.0 = 1.14（保留两位小数）"
+    }
+  },
+  "historical_bid_snippets": [
+    {
+      "code": "SNIP-UAV-01",
+      "topic": "单北斗高精度定位与电网防电磁干扰设计",
+      "source_doc": "2025-中部火电基地输电线路机巢巡检技术方案-第3章.docx",
+      "chapter_ref": "第 3.2 节",
+      "content": "飞行器与固定机巢全面采用单北斗（BDS-3）射频接收与解算模组，硬件层面屏蔽非北斗频段，配合本地 RTK 基准站与视觉辅助降落双冗余，RTK 水平/垂直悬停精度达 ±0.1m，机巢降落水平偏差 ≤0.18m；机巢内部做等电位接地与三级屏蔽滤波，满足 GB/T 17626.2/.4/.8 A 级及 GB/T 17626.3 B 级强电磁场环境连续作业要求。"
+    },
+    {
+      "code": "SNIP-UAV-02",
+      "topic": "230km 输电线路三维点云建模与 7 类柔性自主巡检航线",
+      "source_doc": "2024-华东石化110kV电网自主巡检实施方案-第4章.docx",
+      "chapter_ref": "第 4.1 节",
+      "content": "项目采用机载激光雷达先期扫描重建全域杆塔、绝缘子、挂点与通道交跨三维点云模型，自动生成精细巡检（半年/次）、树障巡视（季度/次）、通道快巡（山火/外破告警+远程喊话）、防鸟/防冰特巡、红外带电检测及 360° 灾情勘查 7 类航线；系统根据实时风速、电池健康度与剩余航程动态重排任务顺序，支持柔性断点续飞，确保每百架次无故障率 ≥99%。"
+    },
+    {
+      "code": "SNIP-UAV-03",
+      "topic": "信创全栈适配与原生产智能监控系统统一接口对接方案",
+      "source_doc": "2025-西南能源园区220kV巡检平台信创改造方案-第5章.docx",
+      "chapter_ref": "第 5.3 节",
+      "content": "后台应用、存储及无人机调度服务器全部基于国家信息安全测评中心公告目录内的国产 CPU、国产操作系统及国产关系型数据库构建，通过信创防火墙实现生产控制区与信息管理区边界安全隔离；提供覆盖用户、设备、航线、任务、历史、日志、媒体、控制、图传、遥测、站点 11 大类开放 REST/WebSocket/GB28181 接口，无偿完成与既有生产智能监控系统的双向数据与告警闭环集成。"
+    },
+    {
+      "code": "SNIP-UAV-04",
+      "topic": "实施进度、3 个月试运行验收、培训取证与 4h/24h 售后保障",
+      "source_doc": "2025-中部火电基地售后服务与培训承诺书-第2章.docx",
+      "chapter_ref": "第 2.4 节",
+      "content": "组建专职实施项目组，按现场踏勘→5 处基础施工与供电网络接入→点云采集与航线验证→5 固定+1 移动机巢联调→3 个月稳定试运行→终验 6 个里程碑倒排工期，确保 2026-11-30 前交付；无偿提供厂家培训中心 5 天培训（2–5 人）并包干完成招标方 2 名运维人员 CAAC/AOPA 飞行执照取证；建立本地备件库，严格执行严重故障 4 小时、一般故障 24 小时解决的 SLA 承诺，终验后提供 12 个月免费质保及软件终身免费缺陷修复。"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+name: CI · 门禁与测试
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  gates:
+    name: 门禁 · Lint · 测试
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: PR 门禁（分支权限 / 制品链 / 修 Bug 锁测试 / 密钥与个人信息）
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.head_ref }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: python3 scripts/gates/check_pr.py --base "$BASE_SHA" --head "$HEAD_SHA" --branch "$HEAD_REF" --labels "$LABELS"
+
+      - name: Lint
+        run: make lint
+
+      - name: 测试
+        run: make test

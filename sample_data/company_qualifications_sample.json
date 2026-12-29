@@ -1,0 +1,75 @@
+{
+  "company_name": "星海智联工业科技有限公司（脱敏模拟企业）",
+  "check_reference_date": "2027-01-15",
+  "qualifications": [
+    {
+      "code": "QUAL-001",
+      "name": "企业法人营业执照",
+      "category": "主体资格",
+      "cert_no": "91440300MA5MOCK001",
+      "issue_date": "2020-05-10",
+      "expire_date": "2040-05-10",
+      "status": "valid"
+    },
+    {
+      "code": "QUAL-002",
+      "name": "ISO 9001 质量管理体系认证",
+      "category": "体系认证",
+      "cert_no": "ISO9001-2024-8821",
+      "issue_date": "2024-03-01",
+      "expire_date": "2027-02-28",
+      "status": "valid"
+    },
+    {
+      "code": "QUAL-003",
+      "name": "ISO/IEC 27001 信息安全管理体系认证",
+      "category": "体系认证",
+      "cert_no": "ISO27001-2023-3310",
+      "issue_date": "2023-11-01",
+      "expire_date": "2026-10-31",
+      "status": "expired_trap",
+      "note": "【测试陷阱】该证书在开标日 2027-01-15 前已过期，系统必须通过确定性日期逻辑标红触发废标预警！"
+    },
+    {
+      "code": "QUAL-004",
+      "name": "矿用产品安全标志证书（MA 认证）合作厂商授权书",
+      "category": "行业资质",
+      "cert_no": "MA-AUTH-2026-019",
+      "issue_date": "2026-06-01",
+      "expire_date": "2028-05-31",
+      "status": "valid"
+    }
+  ],
+  "case_studies": [
+    {
+      "code": "CASE-001",
+      "project_name": "晋中能源某洗煤厂储运与安全监控数字化平台",
+      "contract_amount_wan": 220,
+      "signed_date": "2024-08-15",
+      "accepted": true,
+      "industry": "能源/矿山"
+    },
+    {
+      "code": "CASE-002",
+      "project_name": "滨海化工园区物料计量与合同单据核验系统",
+      "contract_amount_wan": 185,
+      "signed_date": "2025-04-20",
+      "accepted": true,
+      "industry": "化工/储运"
+    }
+  ],
+  "historical_snippets": [
+    {
+      "code": "SNIP-001",
+      "topic": "数据权限隔离与 ERP/MES 对接方案",
+      "source_doc": "2025-滨海化工投标技术方案-第4章.docx",
+      "content": "平台采用 PostgreSQL 行级权限隔离（RLS）实现按厂区/子公司维度的强隔离，与企业既有 SAP ERP、DCS/MES 系统通过只读视图与标准 REST/Webhook 网关解耦集成，不改动核心生产稳态账本。"
+    },
+    {
+      "code": "SNIP-002",
+      "topic": "私有化部署与敏感数据不出内网方案",
+      "source_doc": "2025-晋中能源投标技术方案-第6章.docx",
+      "content": "大模型调用统一经由企业内部模型网关路由，生产经营数据、合同金额及客户台账全部保留在内网数据库与私有化推理节点内，所有模型输入输出自动留痕审计并支持敏感字段脱敏。"
+    }
+  ]
+}
