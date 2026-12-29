@@ -31,7 +31,7 @@ test-app:
 
 lint:
 	python3 -m py_compile scripts/gates/*.py scripts/loop/*.py scripts/tests/*.py
-	bash -n scripts/gates/production-gate.sh .githooks/pre-commit
+	bash -n scripts/gates/production-gate.sh .githooks/pre-commit .githooks/pre-push
 	@if [ -x scripts/dev/lint-app.sh ]; then scripts/dev/lint-app.sh; fi
 	@echo "LINT OK"
 
