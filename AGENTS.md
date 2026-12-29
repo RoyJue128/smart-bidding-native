@@ -29,7 +29,8 @@
 同一个需求在所有阶段用同一个名称（小写字母、数字、连字符）。门禁会检查上一阶段的制品已经合入 main。
 
 ## 约定
-- 任何改动都经 PR 进入 main，只有项目负责人能合并。写代码的 Bot 不评审、不合并自己的代码。
+- 主目录 `/Users/a1111/Documents/coding/smart-bidding-native` 始终停在 main，只用来 `git pull` 和 `make next`。每个 Bot 在自己的 worktree 里干活：`git fetch && git worktree add ../smart-bidding-native-wt/<分支名把/换成-> -b <分支> origin/main`，PR 合并后删掉它。
+- 任何改动都经 PR 进入 main，只有项目负责人能合并；不能直接推送 main（门禁会拦）。写代码的 Bot 不评审、不合并自己的代码。
 - 写 intent 先读 `.agents/skills/intent-writer`；写 spec 和代码先读 `security-compliance` 与 `ux-brand-standards`。
 - 部署：先本地跑通，再上生产。生产环境是项目负责人已有的阿里云服务器和域名。Bot 不持有生产密码。
 - 不读取、不输出 `.env` 和任何密钥；提交里不写真实姓名、手机号、邮箱（示例用 `138****0000`、`@example.com`）。

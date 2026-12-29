@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# 禁止直接推送到 main：所有改动都必须推送到自己的分支、开 PR，由项目负责人合并。
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "❌ [门禁] 禁止直接推送到 main。请推送你的分支并开 PR，由项目负责人合并。" >&2
+    exit 1
+  fi
+done
+exit 0
