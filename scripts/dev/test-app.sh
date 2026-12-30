@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 运行 tests 下全部 Python 业务测试，验证实际执行数和 M0 到 M7 必需套件。
-# 默认仅离线回归。显式 --m1-local 至 --m7-local 单独启动隔离集成，M0 独占实验仍由 measure.sh 负责。
+# 默认回归在依赖准备后离线执行。显式 --m1-local 至 --m7-local 单独启动隔离集成，M0 独占实验仍由 measure.sh 负责。
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lint-app.sh"
 m0_environment
@@ -50,6 +50,11 @@ if [[ $# == 1 && ( $1 == '--m1-local' || $1 == '--m2-local' || $1 == '--m3-local
     exec node node_modules/@playwright/test/cli.js test 'shell.spec.ts' --grep '@M1' --workers '1'
 fi
 [[ $# == 0 ]] || m0_error '仅支持默认回归、--m1-local、--m2-local、--m3-local、--m4-local 或 --m5-local'
+
+# 仅在一次性托管作业准备默认回归所需的排版镜像，本机仍使用完整离线镜像。
+if [[ "${GITHUB_ACTIONS:-}" == true && "${CI:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
+    "$M0_PYTHON" -B -m scripts.dev.prepare_ci_layout
+fi
 
 "$M0_PYTHON" -B -c '
 import sys

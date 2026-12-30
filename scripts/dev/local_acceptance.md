@@ -12,3 +12,9 @@
 终审统计要分开核对。红项和暂不响应已处理才允许继续，遗留数只统计非绿色的暂不响应和待补充项，包含已豁免项。两组均为绿色时仍须检查其他提示。原对照保留一处无法据实填写的单位槽位和两处空偏离组。只读章可回看现有依据，不凭空补写单位或认定无偏离。选择同名问题时核对章节和行列，检查焦点与高亮原文，再从来源返回阶段六原问题。重扫后旧定位应失效。旧主体依据不完整、没有明确落款日时须人工核对范围，不猜具体行列。
 
 记录同版本的命令、退出码、告警、脱敏日志、实测输入与未验项。M1–M7 汇为一个完整版 PR，独立验收与评审另行交接。离线规则与替代字体结果不证明真实模型、原厂字形或生产容量。P3、云端及备份恢复另验。
+
+## 默认回归的排版环境
+
+本机 `make test` 仍要求 Docker 本地已有完整的 `bid-m3-tenders:1`。在仓库根目录使用 `apps/api/.venv/bin/python -B -m pytest -p no:cacheprovider -q --tb=short tests/test_layout_pagination.py tests/test_render.py tests/test_final_documents.py` 可单独复验跨页、附件和定稿。缺镜像时转换会报告 `SERVICE_UNAVAILABLE`。
+
+在干净的 GitHub 托管 Linux x86_64 作业中，依次运行 `make lint` 和 `make test`。默认测试检查本机 Docker，缺少该标签时按 `apps/api/clients/documents/Dockerfile` 获取锁定基础镜像、LibreOffice 和 Noto 字体，使用锁版环境的 PyMuPDF、`render.py` 和 `worker.py` 装配作业内的排版镜像。只有准备依赖时需要网络。文档转换保持禁拉取、禁网、只读、非特权和原资源上限。此镜像只供该临时作业排版回归，不能用于 OCR、试用或实栈验收。

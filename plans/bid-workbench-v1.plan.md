@@ -459,6 +459,8 @@ F9 在已确认后明确另存同文也会产生新版本，旧确认不沿用�
 
 依据 `team-coding-standards` 强制项。从 M0 起接通现有 CI 的 `make lint` 和 `make test`。由 `scripts/dev/` 在锁定依赖的环境内执行，无需改受保护工作流。工具缺失、检查失败或业务测试未运行均返回失败。主对话在每次提 PR 前逐条自查并附结果，独立评审按条款复核，违规先修再合。
 
+**M6、M7 排版回归的 CI 准备补充。** 干净的托管机没有本地 M3 镜像。GitHub 托管 Linux x86_64 的默认测试由 `scripts/dev/test-app.sh` 在锁版检查后调用 `scripts/dev/prepare_ci_layout.py`，复用文档 Dockerfile、已锁定的 PyMuPDF 和原转换模块。只在作业内补齐 Office 和原页光栅化能力。实际转换仍走原无网容器和全量文档断言。该准备不覆盖 OCR、独占实验或本机实栈验收，复现步骤见 [本机试用与复验](../scripts/dev/local_acceptance.md)。
+
 | 检查 | 必须满足 |
 | --- | --- |
 | Python | Ruff 格式检查、静态检查、导入排序和圈复杂度，mypy 严格类型检查。核心模块及公开接口完整标注类型 |
