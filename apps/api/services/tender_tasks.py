@@ -1,0 +1,169 @@
+# 原发起人按版本领取持久任务，解析、分章和候选生成均在事务外完成。
+# 发布前回收续租线程，再锁定任务和项目，核对全部输入。只记录本机业务审计。
+import logging
+from dataclasses import dataclass, replace
+from hashlib import sha256
+from uuid import uuid4
+
+from apps.api.domain.changes import diff
+from apps.api.domain.clauses import merge, scan
+from apps.api.domain.errors import BusinessError, Code
+from apps.api.domain.operations import owner
+from apps.api.domain.records import Database, Project
+from apps.api.domain.tender_input import choose, validated
+from apps.api.domain.tenders import Document, Line, Split, Tender
+from apps.api.domain.workflow import Actor, Stage, States
+from apps.api.services.access import read_object
+from apps.api.services.addenda import finalize
+from apps.api.services.audit import scoped
+from apps.api.services.catalog import library
+from apps.api.services.jobs import publishable
+from apps.api.services.library_lease import LeaseLost, LeaseWatch
+from apps.api.services.skills import classify
+from apps.api.services.tender_state import TASKS, Inputs, job_input, port, save_result
+
+_LOG = logging.getLogger(__name__)
+
+_STEPS = {"choose_package": "等待选包", "ready": "招标解读待复核", "review_delta": "补遗范围待核对"}
+
+
+@dataclass(frozen=True)
+class Claim:
+    identifier: int
+    lease: int
+    project: Project
+    state: Tender
+    stars: tuple[str, ...]
+
+
+def _claim(db: Database, actor: Actor, identifier: int) -> Claim | None:
+    with scoped(db, actor) as unit:
+        tx = port(unit)
+        job = tx.job(identifier, True)
+        if job.status != "queued" or job.kind not in TASKS or not job.current:
+            return None
+        project, state = job_input(tx, job)
+        if owner(tx, identifier) != actor:
+            raise BusinessError(Code.DENIED)
+        stars = library(unit).rules().star_symbols
+        tx.transition(job, "running", "本机解析招标文件", max(job.progress, 10))
+        tx.log(uuid4(), "领取招标任务", f"任务/{identifier}", "成功")
+        return Claim(identifier, job.revision + 1, project, state, stars)
+
+
+def _monitor(db: Database, actor: Actor, claim: Claim) -> LeaseWatch:
+    def renew() -> None:
+        with scoped(db, actor) as unit:
+            port(unit).renew_tender_job(claim.identifier, claim.lease)
+
+    return LeaseWatch(renew)
+
+
+def _split(db: Database, actor: Actor, inputs: Inputs, document: Document) -> Split:
+    if inputs.splitter is None:
+        raise BusinessError(Code.OFFLINE)
+    content = read_object(db, actor, inputs.storage, document.file_id, document.file_revision)
+    if sha256(content).hexdigest() != document.digest:
+        raise BusinessError(Code.STALE)
+    parsed = inputs.splitter.split(content, document.mime)
+    return validated(parsed)
+
+
+def _scope(state: Tender, split: Split) -> tuple[Line, ...]:
+    if state.status == "decomposing":
+        if state.packages != split.packages or split.pages != state.documents[0].pages:
+            raise BusinessError(Code.STALE)
+        return choose(split, state.package)
+    # 补遗可能不含原文件的分包清单。仅无分包的补遗整本可作公共内容。
+    if split.packages[0].ref == "all" and state.package != "all":
+        return tuple(replace(line, package="") for line in split.lines)
+    return tuple(line for line in split.lines if line.package in ("", state.package))
+
+
+def _process(claim: Claim, inputs: Inputs, split: Split) -> tuple[Tender, States]:
+    state = claim.state
+    doc = state.documents[-1]
+    states = claim.project.states
+    if state.status == "scanning":
+        if (
+            len(state.documents) != 1
+            or doc.kind != "primary_tender"
+            or any(s != Stage.LOCKED for s in states)
+        ):
+            raise BusinessError(Code.STAGE)
+        checkpoint = replace(
+            state,
+            documents=(replace(doc, pages=split.pages),),
+            packages=split.packages,
+            status="choose_package",
+        )
+        return checkpoint, states
+    if not state.package or inputs.extractor is None:
+        raise BusinessError(Code.OFFLINE)
+    lines = _scope(state, split)
+    scanned = scan(doc.id, lines, claim.stars)
+    clauses = merge(scanned, classify(inputs.extractor, lines))
+    if state.status == "decomposing":
+        if not clauses or len(state.documents) != 1 or doc.kind != "primary_tender":
+            raise BusinessError(Code.TENDER)
+        if any(s != Stage.LOCKED for s in states):
+            raise BusinessError(Code.STAGE)
+        return replace(state, status="ready", clauses=clauses), (Stage.OPEN, *states[1:])
+    if state.status != "updating" or doc.kind != "addendum":
+        raise BusinessError(Code.STALE)
+    docs = (*state.documents[:-1], replace(doc, pages=split.pages))
+    return finalize(replace(state, documents=docs), states, diff(state.clauses, clauses))
+
+
+def _publish(
+    db: Database, actor: Actor, claim: Claim, result: tuple[Tender, States] | None
+) -> None:
+    with scoped(db, actor) as unit:
+        tx = port(unit)
+        job = tx.job(claim.identifier, True)
+        if not publishable(job, claim.lease) or job_input(tx, job) != (claim.project, claim.state):
+            return
+        if owner(tx, job.id) != actor:
+            raise BusinessError(Code.DENIED)
+        if result is None:
+            tx.transition(
+                job, "failed", "本机拆解未完成，请核对文件及解析环境后重试。", job.progress
+            )
+            tx.log(uuid4(), "本机拆解", f"任务/{job.id}", "失败")
+            return
+        state, states = result
+        if library(unit).rules(True).star_symbols != claim.stars:
+            raise BusinessError(Code.STALE)
+        save_result(tx, claim.project, claim.state, state, states)
+        tx.transition(job, "succeeded", _STEPS[state.status], 100)
+        tx.log(uuid4(), "本机拆解", f"任务/{job.id}", "成功")
+
+
+def _execute(db: Database, actor: Actor, inputs: Inputs, identifier: int) -> None:
+    claim = _claim(db, actor, identifier)
+    if claim is None:
+        return
+    try:
+        with _monitor(db, actor, claim) as watch:
+            split = _split(db, actor, inputs, claim.state.documents[-1])
+            watch.check()
+            result = _process(claim, inputs, split)
+        _publish(db, actor, claim, result)
+    except LeaseLost:
+        raise
+    except Exception:
+        _publish(db, actor, claim, None)
+        raise
+
+
+def dispatch(db: Database, viewer: Actor, inputs: Inputs, identifier: int) -> None:
+    """从已授权查看者定位排队任务，以原成员执行。失租不发布，故障仅写脱敏事件。"""
+    try:
+        with scoped(db, viewer) as tx:
+            job = tx.job(identifier)
+            if job.kind not in TASKS or job.status != "queued" or not job.current:
+                return
+            actor = owner(tx, identifier)
+        _execute(db, actor, inputs, identifier)
+    except Exception:
+        _LOG.warning('{"event":"tender_job_incomplete"}')

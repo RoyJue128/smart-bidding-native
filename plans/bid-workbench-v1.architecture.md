@@ -34,7 +34,7 @@ flowchart LR
 | 核心领域层（Domain / Rules） | `apps/web/src/domain/`、`apps/api/domain/` | 前端只处理纯展示状态与输入格式。后端独占阶段转换、有效期、金额、评分、覆盖和放行规则，以值对象为输入输出。`ports.py` 声明需要的抽象接口，随模块增长拆分 | 依赖框架、数据库、网络、外部 SDK 或直接读取系统时间。业务日期由用例传入，规则可离线复现 | 无，纯逻辑 |
 | 数据与适配层（Repository / Client） | `apps/web/src/adapters/`、`apps/api/repositories/`、`apps/api/clients/` | 前端封装 HTTP 和流式响应。后端仓储按组织读写，`clients/documents/` 提供解析、OCR 与转换，模型客户端负责受控出口和离线实现 | 反向调用页面、路由或用例，替用户确认、定稿，或在客户端另算权威报价 | 实现领域接口，封装基础设施与 SDK |
 
-**开发协作边界。** 同一构建团队只设一个需求主对话，统一维护接口、生成类型、依赖锁、启动入口与集成版本。每批先冻结接口和验收样例，再按需复用前端、后端、数据处理、AI 功能与联调自测对话，最多五路并行。前端持有交互与请求适配，后端持有业务规则、授权和事务，数据处理持有迁移、仓储和文档适配，AI 功能持有技能与受控模型客户端，联调自测先准备跨模块用例再接真实环境。M0 的预览适配由后端验证，之后移交数据处理。每个文件同一时刻只有一个写入方，公共文件由主对话串行集成。独立验收、评审与发布在开发之外交接。
+**开发协作边界。** 同一构建团队只设一个需求主对话，统筹接口、依赖、文件归属和交付。每批先冻结接口和验收样例，再按需复用前端、后端、数据处理、AI 功能与联调自测对话，最多五路并行。前端持有交互与请求适配，后端持有业务规则、授权和事务，数据处理持有迁移、仓储和文档适配，AI 功能持有技能与受控模型客户端，联调自测先准备跨模块用例再接真实环境。M0 的预览适配由后端验证，之后移交数据处理。每个文件同一时刻只有一个写入方，M1 起由联调自测在独立副本串行集成，M1–M7 以同一完整版 PR 交付。独立验收、评审与发布在开发之外交接。
 
 ```mermaid
 flowchart TB
@@ -85,6 +85,10 @@ flowchart TB
 
 ---
 
+M2 在服务进程内复用 `LocalDocuments` 和 `LocalEmbeddings`，OCR 与 Office 转换使用无网临时容器。本机核验 `BAAI/bge-small-zh-v1.5` 快照 `7999e1d3359715c523056ef9478215996d62a620` 的配置、分词器和权重摘要。每窗分别归一化 CLS、正文均值与逐维最大值，按 3∶1∶1 拼接三组 512 维向量后归一化。长文本按 512 词元窗口、32 词元重叠处理，跨窗取均值再归一化为 1536 维。验收分别记录无词命中时的向量排序、混合召回、跨组织隔离和索引撤销。材料缺失或真实召回未通过时不得替换为合成结果。
+
+M2 采用 RapidOCR 为本机默认引擎。数据支线运行 `apps/api/.venv/bin/python -B -m scripts.dev.check_documents`，在 M0 同一脱敏扫描页对照预标的 5 行。RapidOCR 整行、去列表符后均命中 5/5，用时 2.176 秒，容器峰值 404,496,384 字节。PaddleOCR 分别命中 0/5、3/5，用时 13.708 秒，峰值 1,503,137,792 字节。RapidOCR 在该页完整命中且耗时与峰值更低。此对照只支持本机选型，整体准确率与 P3 容量仍待验证。
+
 ## 3. 数据模型、表结构与权限隔离
 
 ### 3.1 核心实体关系图（ER）
@@ -121,7 +125,7 @@ erDiagram
 | `user_profiles` | `id uuid` | `role text, display_name_alias text, active boolean` | 组织、active | id → auth.users，停用保留记录 |
 | `projects` | `id` | `owner_user_id uuid, title text, tender_code text, selected_package_name text, max_bid_limit_wan numeric(14,2), bid_deadline timestamptz, current_stage smallint, status text, revision bigint, is_historical_archive boolean` | status, bid_deadline | owner_user_id → user_profiles，归档留存 |
 | `project_stage_states` | `id` | `stage_no smallint, state text, confirmed_by uuid, confirmed_at timestamptz, input_revision bigint` | project_id, stage_no 唯一，限定 1–6 | project_id → projects，confirmed_by → user_profiles |
-| `async_jobs` | `id` | `job_type text, status text, progress_pct smallint, current_step text, checkpoint_json jsonb, input_revision bigint, request_id uuid, lease_until timestamptz, error_message text, updated_at timestamptz` | job_type, request_id 唯一，status, lease_until 支持领取 | project_id 可空 → projects，actor_id → user_profiles，检查点只存引用、游标和版本 |
+| `async_jobs` | `id` | `job_type text, status text, progress_pct smallint, current_step text, checkpoint_json jsonb, input_revision bigint, request_id uuid, lease_until timestamptz, error_message text, updated_at timestamptz` | org_id, actor_id, job_type, request_id 联合唯一，status, lease_until 支持领取 | project_id 可空 → projects，actor_id → user_profiles，检查点只存引用、游标和版本 |
 | `tender_documents` | `id` | `doc_kind text, storage_path text, file_hash text, page_count int, ocr_confidence numeric(5,4), revision bigint` | project_id, doc_kind, file_hash 唯一 | project_id → projects，主文和补遗分开保留 |
 | `tender_clauses` | `id` | `package_ref text, section_group text, chapter text, clause_no text, page_no int, anchor jsonb, is_star_clause boolean, confidence numeric(5,2), requirement_text text, structured_constraint jsonb, source_type text, confirmed boolean` | doc_id, package_ref, section_group，按锚点和约束去重 | doc_id → tender_documents，旧锚点只读 |
 | `tender_official_templates` | `id` | `template_code text, template_name text, storage_path text, field_schema jsonb` | doc_id, template_code 唯一 | doc_id → tender_documents，已引用版保留 |
@@ -133,7 +137,10 @@ erDiagram
 | `bid_pricing_items` | `id` | `line_no int, item_name text, qty numeric(12,2), unit_price_wan numeric(14,4), subtotal_wan numeric(14,2), is_spare_part_group boolean, revision bigint` | project_id, revision, line_no 唯一 | project_id → projects，按版本留痕 |
 | `bid_sections` | `id` | `sort_order int, title text, is_mandatory boolean, render_mode text, mapped_scoring_ids bigint[], bound_asset_ids bigint[], human_content text, ai_draft_content text, placeholder_count int, content_sha256 text, confirmed boolean, version int` | project_id, parent_id, sort_order | project_id → projects，parent_id → 本项目章节，禁环 |
 | `bid_section_versions` | `id` | `version int, human_content text, content_sha256 text, saved_by uuid` | section_id, version 唯一 | section_id → bid_sections，saved_by → user_profiles，只追加 |
-| `layout_configs` | `id` | `page_settings jsonb, input_revision bigint, last_diff_chars int, last_diff_verified_at timestamptz` | project_id, input_revision 唯一 | project_id → projects，保留复验证明 |
+| `private.section_snapshots` | `id` | `revision, package_ref, rule_version, match_snapshot_id, states, job_id, published` | 按组织、项目、版本与发布态唯一 | 同版任务与已确认匹配快照 |
+| `private.section_bindings` | `id` | `snapshot_id, section_id, purpose, clause_id, asset_id, history_id, source_version, page_no, chunk_index` | 引用限当前组织与项目 | 条款、资料或清洗后的历史块 |
+| `layout_configs` | `id` | `page_settings, input_revision, render_revision, snapshot_id, job_id, status, details, last_diff_chars, last_diff_verified_at` | 组织、项目与输入版唯一 | 绑定正文快照、领取任务和差异证明 |
+| `private.layout_artifacts` | 组织、任务、格式 | `project_id, render_revision, file_id, object_key, sha256, byte_count` | 同组织文件唯一 | 文件引用限有效私桶对象，普通原件入口拒绝读取排版件 |
 | `review_decisions` | `id` | `reviewer_id uuid, decision text, waived_clause_ids bigint[], issue_refs jsonb, reason text, input_revision bigint, snapshot_export_path text` | project_id, input_revision，豁免理由去空白后至少 8 字 | project_id → projects，reviewer_id → user_profiles，只追加 |
 | `export_snapshots` | `id` | `request_id uuid, input_revision bigint, manifest jsonb, created_by uuid` | request_id 唯一，清单绑定决定、版本、格式、存储键及校验值 | project_id → projects，created_by → user_profiles，只追加 |
 | `rule_configs` | `id` | `version int, cert_warn_days int, star_symbols text[], limit_warn_pct numeric(5,2), required_pages text[]` | version 唯一，天数 1–730 | 归属组织，只追加，恢复也生成新版本 |
@@ -168,7 +175,11 @@ erDiagram
 
 下表为拟定的同源接口，项目路径前缀 `/api/projects/{id}` 简写为 `P`。每个业务修改请求带唯一请求标识，已有对象带期望版本。成功回传新版本及受影响阶段，长任务返回 202 与任务标识，版本冲突返回 409 并提示刷新，越权返回 403 或空集，参数错误仅给出位置和中文修正办法。统一返回业务错误 `{code, message, detail}`，`code` 仅用业务枚举，`message` 说明发生了什么和如何处理，`detail` 只给可公开的字段位置或请求代号。禁止返回原始堆栈、SQL、内部路径和系统错误码。登录页与健康检查沿用规格固定路径，登录提交通过 `/login` 同源处理。
 
-以下 Schema 名称为接口约定，详细字段与样例按批写入 `apps/contracts/openapi.json`。`Member` 为本组织有效会话，`Human` 另要求明确人工动作。`Write` 表示请求标识和已有对象的期望版本，`Change` 返回版本及待复核阶段，`Job` 含任务标识与状态。修改请求同键同参数返回首次结果，同键不同内容拒绝并返回 409。
+M0 的 `create_app()` 继续遵守冻结的 `apps/contracts/openapi.json`。预览和工作台对阶段未开放统一返回 409 和 `STAGE_CONFLICT`，中文提示引导用户完成前置步骤。M1 起工作台由 `create_workbench()` 独立装配，同源业务接口以 `apps/contracts/workbench.json` 为准，测试核对工厂导出的 OpenAPI。下表保留完整版接口目标。`Member` 为本组织有效会话，`Human` 另要求明确人工动作。`Write` 表示请求标识和已有对象的期望版本，`Change` 返回版本及待复核阶段，`Job` 含任务标识与状态。修改请求同键同参数返回首次结果，同键不同内容拒绝并返回 409。
+
+**M1 实现范围。** 登录页仅经 `/login` 加载登录脚本和主题样式，工作台资源需有效成员会话。浏览器使用 HttpOnly Cookie。建项先提交请求号、项目名称和可选开标时间，返回项目号、版本和初始化任务号。招标文件上传与拆解在 M3 接入。六阶段初始锁定，页面、直达地址与助手共用后端阶段校验。离线操作只写业务审计，无模型请求时不生成外发记录。私桶由服务端按组织、有效记录及版本复核，浏览器不接收原件地址或存储凭据。
+
+**M2 实现范围。** 两库上传使用 JSON 中的 `file.name`、`file.mime` 和 `file.contentBase64`，按解码原件校验。文档至多 50 MiB，企业库图片至多 20 MiB。历史上传固定为 `local_upload`，`system_archive` 只由服务层绑定同组织项目。人工复核和结果更新带版本及确认，清洗后的内容保留章、页和版本，供只读水印预览定位。规则保存后知识库按当前版本重算预警。
 
 | Method & Path | 角色/鉴权 | 入参 Schema | 成功出参 Schema | 幂等性 / 典型错误码 |
 | --- | --- | --- | --- | --- |
@@ -176,28 +187,45 @@ erDiagram
 | `POST /login` | 公开 | `LoginForm` | `Session{alias,expiresAt}` | 401，失败限流，重复提交不重复建会话 |
 | `DELETE /api/sessions/{id}` | Member | `当前非凭证代号` | `204` | 重复退出无副作用 |
 | `GET /api/projects` | Member | `ProjectFilter{keyword,status}` | `ProjectPage{items,progress,risks}` | 只读，401 |
-| `POST /api/projects` | Human | `Write + TenderFile + 选填元数据` | `Project{id,revision} + Job` | 413/415，按请求去重 |
+| `POST /api/projects` | Human | `Write + TenderFile + 选填元数据`，兼容仅标题和可选开标时间建空项目 | `Project{id,revision} + Job` | 413/415，按请求去重 |
+| `POST P/tender-documents` | Human | `Write + TenderFile + 可选编号和限价` | `Project{id,revision} + Job` | 仅空项目可补传，409 |
 | `POST P/packages` | Human | `Write + PackageRef` | `Job` | 只选一个有效包，409 |
 | `POST P/addenda` | Human | `Write + TenderFile` | `Job → Delta{changed,anchors}` | 按项目、类别与内容去重，开标后拒绝 |
+| `POST P/addendum-resolutions` | Human | `Write + anchorId + action + 可选 target` | `Change` | 存疑差异逐项处理，409/422 |
 | `GET P/tables`、`GET P/previews` | Member | `Revision / Anchor` | `SixTables / WatermarkedPage` | 只读，失效来源 409 |
 | `POST P/clause-confirmations` | Human | `Write + ClauseSet{items,mode,edits}` | `Change + Confirmed{accepted,skipped}` | 批量跳过关键或低置信度项，422 |
+| `GET /api/knowledge-assets`、`GET /api/history-bids` 及各自的 `/{id}` | Member | 关键词、分类或来源及结果 | 列表及全库统计或当前详情 | 限本组织，未清洗块不返回 |
+| 上述两库 `GET /{id}/previews` | Member | `revision, page` | `id, revision, page, imageBase64` | 按项、版本、页码与成员校验，返回账号水印 PNG |
+| `GET /api/retrievals` | Member | `keyword, kind, limit` | `Match[]` | 先校验来源有效性，再按关键词与向量召回 |
+| `GET /api/settings/rules` | Member | 无 | `RuleParams + revision` | 仅当前组织最新规则 |
 | `POST /api/knowledge-assets`、`POST /api/history-bids` | Human | `Write + AssetFile / FinishedBid` | `AssetRef / HistoryRef + Job` | 类型或大小不符 415/413，替换二次确认 |
 | `PATCH /api/knowledge-assets/{id}`、`PATCH /api/history-bids/{id}` | Human | `Write + ReviewFields / Outcome` | `Change + Job` | 带版本复核或更新，409 |
 | `DELETE /api/knowledge-assets/{id}`、`DELETE /api/history-bids/{id}` | Human | `Write + Confirmation` | `Change` | 二次确认，撤下索引，重复无副作用 |
 | `POST P/archives` | Human | `Write + Archive{mode,confirmation}` | `Change + 可选 HistoryRef` | 按项目防重复，中止不沉淀 |
-| `POST P/match-recalculations` | Member | `Write + RuleVersion` | `Job → MatchSet` | 过期规则 409 |
+| `GET P/matches` | Member | `revision` | `MatchSet` | 阶段 1 未确认拒绝，旧依据不可沿用 |
+| `POST P/match-recalculations` | Member | `Write + RuleVersion`，可选人工确认的材料全集 | `Job → MatchSet` | 202，同包同版发布，过期规则 409 |
 | `POST P/price-imports`、`PUT P/prices` | Human | `Write + Sheet / PriceRows + 确认` | `Preview / Change + PriceTotals` | 先预检再整批确认，错误行 422 |
-| `POST P/decisions` | Human | `Write + Choice{clause,action,reason}` | `Change + Risk` | 缺理由 422，说明不改风险颜色 |
-| `PUT P/outlines/{id}` | Human | `Write + OutlineTree` | `Change + Coverage` | 法定一级结构不可改，422 |
+| `POST P/price-trials` | Member | `Write + RuleVersion`，假设基准价或有效报价序列二选一 | 假设基准价、偏差率、得分 | 只读已保存报价 |
+| `POST P/decisions` | Human | `Write + RuleVersion`、匹配项、动作、确认及所需理由或证据 | `Change + Risk + ReviewStage` | 缺理由 422，说明不改风险颜色 |
+| `GET P/outlines/1`、`GET P/sections` | Member | `revision` | 当前目录与覆盖情况或当前章节集 | 前置未确认 409 |
+| `POST P/outline-plans`、`POST P/sections/{id}/drafts` | Member | `Write`，起草另带章节版本 | 202 规划或单章起草任务 | 输入变化禁止发布 |
+| `PUT P/outlines/1` | Human | `Write + OutlineTree` | `Change + Coverage` | 法定一级结构不可改，422 |
+| `GET P/sections/{id}/versions` | Member | `revision` | 本章正文历史、摘要与版本 | 按版本升序 |
+| `POST P/sections/{id}/confirmations` | Human | `Write + version + confirmed` | `Change + SectionVersion` | 仅改变核对状态 |
 | `PUT P/sections/{id}`、`POST P/sections/{id}/restorations` | Human | `Write + TextEdit / SourceVersion` | `Change + SectionVersion` | 表格禁止手改，旧版冲突 409 |
 | `POST P/stages/{no}/confirmations` | Human | `Write + Confirmation` | `StageState + Change` | 越级 409，阶段 6 随定稿提交 |
-| `POST P/layouts` | Human | `Write + LayoutConfig` | `Job → DiffProof` | 复验失败阻断，409 |
+| `GET P/layouts` | Member | `revision` | 当前版参数、建议、任务、页序、字体与证明 | 失效版隐藏页面与证明 |
+| `POST P/layouts` | Human | `Write + config + source` | 202 排版回执与任务号 | 采纳须匹配本版本机建议，复验失败留存阻断证明 |
+| `POST P/layout-suggestions/ignore` | Human | `Write` | 当前版与忽略回执 | 只记审计，不改变正文和版式 |
+| `GET P/layout-previews` | Member | `revision, page` | 受保护的账号水印 PNG | 附件失败禁览全部附件，分页或水印失败禁览全部页面 |
+| `POST P/draft-exports` | Human | `Write + proofId + confirmed` | 二次确认后返回逐页带水印的 DOCX | 证明缺失或过期拒绝，禁止缓存 |
 | `POST P/reviews`、`POST P/waivers` | Human | `Write + ProofRef / Waiver{issue,reason,confirmation}` | `ReviewReport / DecisionRef` | 过期证明 409，理由不足 422 |
 | `POST P/exports` | Human | `Write + Export{review,formats,confirmation}` | `Job → SnapshotRef` | 未放行 409，格式为空 422，同键取原快照 |
 | `GET P/exports/{id}` | Member | `SnapshotRef + Format` | `AuthorizedFile` | 只读，未发布或无权拒绝 |
 | `POST P/assistant-requests` | Member | `Write + SkillRequest{stage,skill,refs}` | `SuggestionStream / Job` | 技能或动作越权 403，阶段错误 409 |
 | `GET /api/jobs/{id}`、`POST /api/jobs/{id}/retries`、`POST /api/jobs/{id}/cancellations` | Member | `JobRef，变更附 Write` | `JobProgress / Job` | 断线续读，过期重试 409，取消丢弃迟到结果 |
-| `PUT /api/settings/rules`、`PUT /api/settings/offline-modes` | Human | `Write + RuleParams / OfflineFlag` | `Change + 可选 Job` | 四类参数白名单，越界 422，切换有审计 |
+| `PUT /api/settings/rules` | Human | `Write + RuleParams` | `{revision}` | 四类参数白名单，越界 422，按组织同步重算 |
+| `PUT /api/settings/offline-modes` | Human | `Write + OfflineFlag` | `Change + 可选 Job` | 切换有审计 |
 | `GET /api/settings/records` | Member | `RecordFilter{type,period}` | `RecordPage` | 只读，禁止跨组织筛选 |
 
 > 错误示例 `{ "code": "STALE_VERSION", "message": "项目已有更新，请刷新后核对改动。", "detail": {} }`。错误码仅供客户端分流，界面只显示中文提示。
@@ -255,16 +283,17 @@ sequenceDiagram
         D->>D: 本机 OCR 并标记低置信度字段
     end
     D-->>A: 返回锚点和候选包
-    alt 多包且尚未选包
+    alt 主文件尚未选包（含整本）
         A-->>U: 暂停在选包检查点
-        U->>A: 确认唯一标包
+        U->>A: 确认唯一标包或整本
+        A->>A: 保留公共及所选范围，排除其他包
     else 补遗
         A->>A: 只匹配已选包和公共条款的增量
     end
     A->>D: 解析章节、表格与范本边界
     D-->>A: 带坐标的文本、表格与第六章范本
     A->>A: 调用领域规则硬扫星号、否决词和表格
-    A->>G: 最小字段提取或离线演练
+    A->>G: 本机按文档与章节抽取候选
     G-->>A: 带来源的候选项
     A->>A: 核对输入版本、归并去重、更新六表与审计
     A-->>U: 高亮来源、变动项与需逐条确认项
@@ -272,6 +301,12 @@ sequenceDiagram
 
 - 主文件、补遗与成品历史限 PDF/DOCX ≤50 MB，知识库另收 PNG/JPG/JPEG ≤20 MB，报价模板限 CSV/XLSX/XLS ≤20 MB。检查扩展名、大小、MIME、适用的魔数与内部结构，CSV 验编码、表头和列类型。仅取数据值，不执行宏、公式、链接或内嵌指令。未知格式和压缩展开超限的文件不进入处理队列。
 - OCR 置信度取 0–1，条款置信度取 0–100，统一换算后比较 85% 门槛。缺置信度视为待核对。底表按项目和版本一次切换。补遗只替换新增、删除和变化的条款，保留旧版本及确认历史。取消、冲突或无法匹配时保留上一版，待核对差异未处理前不能沿用旧确认定稿。
+
+**M3 实现范围。** 保留无文件建项。主文件上传后先扫描，停在 `choose_package` 时六表为空，阶段一锁定。选包、补遗分别创建原项目的新版本和任务。异步结果按输入版本、领取版本、有效发起人与租约复核后同版发布。金额用正数万元十进制字符串，至多 12 位整数和 2 位小数。补遗回执按项目与内容去重，目标不明需人工消解。行号仅在单份文档内有效，原件与补遗的同号行用各自的文档标识区分。独立的纯章标题只提供上下文，不产生增删改。用项目当前版本和锚点读取带水印页，旧条款从差异的修改前一侧追溯。Word 节点无法唯一映射时不得猜测页码。
+
+工作台在服务端装配 `LocalTenders`、`OfflineExtractor`、`LocalDocuments` 和 `LocalEmbeddings`。`bid-m3-tenders:1` 复用本机 RapidOCR 和 Office，在无网环境处理招标文件。拆解沿用 60 秒租期，原发起人每 20 秒独立续租，发布前停止续租并复查版本及有效期。校正与确认当前条在一个事务内记录，不能触发整阶段确认。
+
+本批以本机 `OfflineExtractor` 按章生成规则线索，不能改写原文、生成法定范本或代替确认。单一明确线索的 80% 为未经校准的上限，OCR 只能调低。对证据不足或跨章有冲突的要求保留来源，缺分项逐条复核。真实离线路径不创建模型外发记录。模型编解码只用本机模拟样例验证。构建包仅显式收录本阶段的 `bidding-skills/tender-clause-extract/SKILL.md`，本机规则不依赖在线加载技能。
 
 **排版、终审与定稿**
 
@@ -315,9 +350,28 @@ sequenceDiagram
 3. **五类终检**。① 未闭环红项 ② 正文与表格剩余 `【待补充】` ③ 三大雷区 ④ 阶段 2 暂不响应遗留 ⑤ 0 字 Diff 复验。三大雷区分别检查全篇金额与大写、项目编号、招标人、工期及有效期同源一致，旧甲方与旧项目名残留为零，签章位齐备且公告日 ≤ 落款日 ≤ 开标日。结果携带规则编号、阶段、对象、锚点与处理状态，支持「打开位置」和整改后返回。
 4. **放行与归档**。未闭环红项默认阻断。逐条豁免需满足理由长度、二次确认及永久审计，不能绕过前置确认、版本一致性和正文 Diff。存在有效豁免时所有选定格式首页附《未闭环风险自查提示页》，重排目录并复验。先写私有候选对象，再校验版本、文件清单与权限，最后以单个数据库事务发布快照。失败清理未引用候选，重试按请求标识复用结果。归档引用定稿快照，线下已投须明确确认并关联成品，中止项目仅移出活跃列表。删除历史条目不得级联删除定稿、决策或审计。
 
+**M6 实现边界。** `domain/{assembly,layouts,verify_text}.py` 以已确认章、四表、范本和绑定原件为基线。路由 `routers/{layouts,layout_contract}.py` 经 `services/{layout,layout_files,layout_tasks,layout_views}.py` 接入 `repositories/layouts.py` 与 `clients/documents/assemble.py`。版式建议由本机规则给出，忽略不换版，采纳只提交参数并触发重排。阶段五不请求偏离表技能。原件及产物由服务端核对授权和摘要，单件读取上限 50 MiB。
+
+装配表格时在行属性写入 `w:cantSplit`，能在一页容纳的行整体移至下一页，超高行允许自然跨页。仍按原单元格顺序逐字核对，重试时沿用该次装配完成的检查点。
+
+`LocalRenderer.assemble` 先以无网 LibreOffice 预排，在目录页码域写入实际书签页码，成功写入私桶后才有 DOCX 检查点。预排前失败须重新装配，正式转换中断可从同一 DOCX 续做。两次同版保存均在事务锁后复核原成员、输入、领取版及未过期租约。确认推进项目一版并沿用原任务、文件和证明。`services/audit.py` 先取确认回执，防止重放重复读取文件和写审计。前四阶段的已确认依据换版后，旧排版仅供追溯，重新确认正文也须重排。
+
+`inspect` 只读取实际 DOCX 和 PDF。目录、标题、页码、水印及图页另验，正文及单元格的 12 pt 中文字符用于核实可见性、非零字形号及本页对应的唯一字体全名。同一全名可对应多个子集，每个子集均须核对嵌入流。字体名取去掉子集前缀后的自述名，不能由字体映射、地区后缀或水印推断原厂字形。缺失配置、实际字体或字形证据须阻断。已确认的本包或公共条款明确硬性指定正文字体时，替代字体即使零增删也不能通过。建议、标题用字及其他包不能冒充硬性指定。
+
+附件逐章核对冻结引用、源页顺序和原件 SHA-256。图像从 DOCX 解析实际关系及 PNG 字节摘要，再以宽高及 RGB 样本与 PDF 实页对照。缺失的整页不伪造页号，图页来源未核实则保留页号、隐藏章节及资料字段。仅在能定位时追加授权冻结引用的章节、资料号、版本与源页。禁止预览的页须在读取私桶或调用预览器前拒绝。阻断时保留差异理由，禁用确认和草稿导出。
+
+**M7 终审与正式成品。** 路由 `reviews`、`exports` 与 `review_contract` 经 `services/review_{state,tasks,views,files}`、`reviews`、`exports` 调用 `domain/{review,consistency,waivers,verify_text}` 和仓储端口。迁移 `007_review` 在同一组织、项目、标包和输入版上校验五个前置确认、证据与排版证明。仅终审从未启动或待复核进入处理中时可延续未变证明。重扫以新任务号隔离决定，上游变动须重新确认并扫描。任何情况下都不能人工豁免前置条件、有效终检和零字差异。
+
+红项和暂不响应必须逐项处理。豁免需二次确认和至少八个非空白字符。决定不可删，内部空白保留，业务日志不写理由。客户端从非绿色待补充和暂不响应项核对遗留数，含已豁免项。红项计入待处理，已闭环含人工决定。扫描只传缺失或冲突的同序代号，简报只取五组统计，处置后页面重读当前清单。已清洗本地历史可核对标题，不能据此推断旧甲方。有效系统归档可提供已确认的名称，排除当前项目和当前招标人。依据不足提示复核。整改标记绑定项目、标包、版次、扫描号、证明和问题号，回到来源和返回终审时重读授权结果。只有明确位置才选中段落或单元格。只读章按原换行与全角分隔符定位，焦点落在以章节和行列命名的组，组内唯一的当前高亮保留对应原文。无锚点、空分组和无落款日期保留待核范围。金额检查区分百分比阈值与金额。同句出现真实报价时仍与已确认总价核对。
+
+`LocalFinalizer` 以确认版 DOCX 生成候选，移除草稿标识，有豁免时附风险首页并重排目录。无论单选或双选均检查两份实物的 `noDraft`、`riskPage`、内容和版式。仅发布所选格式。仓储在同一事务复核任务领取版本和有效租约，写正式决定、文件绑定、不可变快照、任务与审计，项目版本从 N 推进到 N+1。保存后使用原领取版完成任务，再写发布审计并在提交前回读本次快照，任何失配均回滚。仅在确认未绑定时清理本次私桶候选，单件删除无请求体时省略内容类型。归档或排版清理时，已提交或归属未明的对象保留。清理异常只记固定事件，保留原业务错误。正式下载按快照重新授权，响应禁止缓存。发布任务成功仅触发重读，任务本身不赋予下载权。终审页先读取受权项目和报告，未发布时继续核对当前六表和选包。已发布和归档时读取冻结输入版 N 对应的成品，核对项目版 N+1 或 N+2、当前确认和快照。存在前一份报告时还须核对扫描号、标包和证明。
+
+定稿不代表已投。二次确认线下已投后才从选定格式复制独立私桶副本，双选优先 PDF，核对摘要和长度。归档记录、唯一历史行、一次解析任务、回执和审计一并提交，版本再增一。清洗达标后方可检索，历史撤下不影响原件。归档时刻与投标日分别保存，缺投标日显示未提供。中止不复制、不入历史库。
+
 ### 5.2 状态机与上游变更联动
 
 - **关键状态流转。** 只接受使用者明确确认。AI 无权替代任何阶段的人工决定。
+- **资料长任务。** 解析、转换与向量计算在业务事务外执行。原发起人每 20 秒经独立短事务续租。锁后按数据库实际时刻复核组织、发起人、输入版、领取版和运行状态，租约未到期才能续至当前时刻后 60 秒，领取版不变。失租停止发布，处理结束先回收续租线程，发布事务再次复核并原子更新索引。上海日期晚于证书到期日才失效，临期天数只影响预警。发布时过期的证书保留原件及复核结果，撤下旧索引并停止写入新块。跨日存量由 `private.eligible_sources` 在排名和截断前即时排除。物理清理由同组织下次企业库列表、普通详情、检索或写索引触发，也可调用 `Unit.prune_certificates()`。清理仅限当前版本的过期证照，不影响其他组织或新有效版本。
 - **上游改动联动与幂等保证。** 写入先核对请求和版本，重试复用原记录。长任务按租约与检查点恢复，完成后再验证输入，旧结果不得覆盖新版本。
 
 ```mermaid
@@ -330,10 +384,16 @@ stateDiagram-v2
     confirmed --> needs_review: 上游发生实质变更
     in_progress --> needs_review: 上游发生实质变更
     needs_review --> in_progress: 前置通过后复核
-    not_started --> locked: 前置确认失效
+    not_started --> needs_review: 已确认上游的实质变更生效或章节回退
+    locked --> needs_review: 已确认上游的实质变更生效或章节回退
+    not_started --> locked: 普通重开时前置未满足
 ```
 
-状态与访问权分开检查。每次操作锁定项目版本并核对阶段 1 至当前阶段之前均为 `confirmed`。本阶段修改重开本阶段，所有已开始或已确认的下游变为 `needs_review`，未开始的下游锁定。允许定位到最早可整改的位置，未满足前置时不得执行后续业务操作。重新确认逐级推进，旧确认、旧终检和旧豁免仅供追溯。阶段 6 的完成转换与快照发布同事务提交。
+状态与访问权分开检查。每次操作锁定项目版本并核对阶段 1 至当前阶段之前均为 `confirmed`。M5 首次编写沿用原顺序。已确认大纲发生实质修改时，阶段三重开为 `in_progress`，四至六均为 `needs_review`。已确认正文发生实质修改或执行章节回退时，阶段四为 `in_progress`，五、六均为 `needs_review`。原来未启动或锁定的下游也须标黄。允许定位到最早可整改的位置，未满足前置时不得执行后续业务操作。重新确认逐级推进，旧确认、旧终检和旧豁免仅供追溯。阶段 6 的完成转换与快照发布同事务提交。
+
+**普通重开和正式生效。** 以规格第 91 行为准。原架构中“未开始的下游锁定”适用于普通重开。通用 `reopen` 及补遗局部计算 `finalize` 的中间状态按原测试保留，最终状态由正式业务入口在发布时核对。已确认的阶段一撤销或有效补遗落地、已确认的阶段二改价或核算结果发生实质变化，须重开或标记受影响阶段，并将其后所有阶段改为 `needs_review`。保留原件、依据和历史结果，逐一重确前置前不能越级。首次编写、内容未变的原样大纲、待核且未生效的补遗不触发整段标黄。已确认报价按原值显式保存走普通重开，阶段二变为 `in_progress`，未启动下游锁定。仅规则换版且重算结果、材料和依据等价时保留原确认和裁决。
+
+**确认依据与正文版本。** F9 明确另存正文是版本变更，即使摘要相同也新增快照，原确认仅绑定旧版。阶段四原已确认时，另存将其重开并使五、六待复核。重放同一请求仅返回原回执。轮询、未采纳的独立建议、重复确认均不另存正文。
 
 | 阶段 | 人工确认的前提与结果 |
 | --- | --- |
@@ -343,6 +403,16 @@ stateDiagram-v2
 | 4 填充 | 人工选择追加或二次确认覆盖。草稿与正文分字段、分写入口。保存自动快照，回滚产生新版本。逐章确认，固化有序正文和表格基线，残留占位符进入终审清单 |
 | 5 排版 | 附件、模板、签章框、目录与字体检查通过，正文逐段内容、顺序和表格单元格一致，新增与删除字符数均为零，保存可展开证明 |
 | 6 终审 | 当前版本通过五类扫描并完成人工处置。导出须勾选 DOCX、PDF 至少一项，红项逐项处理并履行二次确认，生成成功后返回快照 |
+
+**M4 实现范围。** 当前标包和公共条款来自阶段一已确认快照。证据沿用私桶的类型、资料号、版本和页码，原文沿用项目版本与锚点。业绩按合同编号去重，人工补核签约日、电压和业务范围。读取非合同材料时，三列如随回执补齐必须全为空串，回填与再次提交只用资料号、版本和用途。候选按组织、项目版本及投标截止日先筛再排序截断。匹配任务每类检索取前三条，发布时再次核对证据。同版从 `processing` 进入 `ready` 只追加结果快照和绑定，沿用原报价明细。任务推进与结果在同一事务提交。换版后旧匹配与裁决失效，保留可编辑报价及仍有效的绑定。仅红黄项调用本机建议，显式打包两份技能说明。不得从建议推断符合性或更改金额。
+
+表格读值限 CSV、XLSX、XLS，按原件计最多 20 MiB。导入预检绑定成员、项目、选包、项目版本、规则版本和内容顺序，仅接受舍入的选择可以单独改变。手编先在页面预览。服务端逐行四舍五入到万元两位再相加，隐性舍入差异须明确接受，配件不重复计入总价。零整比使用单台整机单价。试算另走只读接口。
+
+F13 在保存规则的事务中按项目号依次重算本组织 `drafting`、`review` 范围内已确认阶段一且标包、招标快照和原件有效的项目，包括尚无旧匹配的项目。已中止、已归档和终审已确认的项目不参与。沿用原回执，失败整体回滚。旧任务发布前重新核对版本、状态、领取人与租约。
+
+**M5 实现范围。** 本机 `OfflineAuthor` 按法定一级目录与已确认依据代号规划二三级节点。无合适父章时保留未映射项。章节起草只接收本章类别、已确认引用、必要字段和至多三个已清洗历史代号。扫描只接收问题类别和位置代号，冲突提示不产生承诺。四表和人民币大写由服务端以已确认报价生成。独立建议区只展示本机结果，采纳和确认均需人工操作。
+
+每次普通编辑同时校验招标、匹配、规则、当前标包与证据有效性。仅上游内容未改变且仍获授权时，在同一事务延续原确认。规划期间页面节点为空，库内保留法定结构和可复用的人工章节。起草期间保留现有正文和建议。同版任务由原发起人凭有效租约发布，旧版本冲突后由人比较，不能静默覆盖。正文版本 0 不建历史，保存、恢复追加原始 UTF-8 正文与摘要，生成草稿和逐章确认不增加正文版本。章节回退将阶段四置为进行中，阶段五、六无论先前是否启动，均标黄待复核。主区、导航和助手共用阶段状态。重新确认四后方可进入五，六仍须等待五确认。保存冲突时保留当前页的本地修改，刷新后经人工比对、确认保留并另行保存。已撤回的历史引用及关联建议停止展示与采纳。
 
 **规则与金额**。默认临期 60 天（1–730），星号符号取 `*`、`★`、`▲`，限价临近提醒默认 95%（原型 50%–100%），合同关键页默认盖章、签订日期和供货范围。开放参数不能放宽招标文件硬约束。保存新规则版本后重算知识库及在编项目，按输入与结果变化标记待复核，定稿只读。证书以投标截止日核验，知识库独立按当日提示。业绩按有效合同去重，资格门槛内的合同不再加分。
 
@@ -409,7 +479,7 @@ flowchart TB
 | 凭据与输入 | 密钥只在服务端环境变量或受保护文件，DeepSeek 密钥不进入浏览器、仓库或演练。上传与解析按不可信数据处理。临时目录按组织和任务隔离，结束后清理。仅展示已授权水印原件 |
 | 可追溯性 | 改数据的事务同步追加操作者代号、动作、对象、时间和结果。拒绝的操作以独立事件记录，不能随失败事务回滚消失。审计、豁免、外发记录只追加，禁普通角色更新、删除及级联清理。人工理由只保留在受限业务记录，不复制到日志 |
 | 日志最小化 | 统一请求标识关联业务、任务和外发。白名单字段输出状态码、耗时、计数与定位代号。屏蔽原文、个人信息、真实客户、文件名、请求体、模型输出、签名链接和原始错误。设置页只读筛选，错误提示给中文原因与处理办法 |
-| 任务可靠性 | `async_jobs` 通过事务领取和限时租约防重复执行，分步保存进度。进程中断回收过期租约，从最后已提交步骤重试。写结果前比较输入版本，过期结果不可覆盖。刷新续接，取消停止后续步骤。监测排队时间、失败、重试、停滞、内存峰值与磁盘余量 |
+| 任务可靠性 | `async_jobs` 按发起人复核成员及 Auth 状态，刷新者不能代替停用的发起人。运行中缺租约视为过期。发布取得锁后按数据库当前时刻复核运行状态、领取版本和租约，租约须严格晚于该时刻。拒绝时业务结果随事务回滚。按限时租约防重复执行，分步保存进度。进程中断回收过期租约，从最后已提交步骤重试。写结果前比较输入版本，过期结果不可覆盖。刷新续接，取消停止后续步骤。监测排队时间、失败、重试、停滞、内存峰值与磁盘余量 |
 | 性能与告警 | 统计常规交互 P95 ≤1.5 秒、144 页纯文本解析 ≤90 秒且首进度 ≤10 秒、重算/雷区扫描/Diff 各 ≤2 秒。超时按步骤定位，OCR 与 Office 错峰限流。记录越权拒绝数、脱敏拦截数、外发请求与台账差额、Diff 失败和快照发布失败。台账不完整立即停用模型外发，证明缺失阻断发布 |
 | 备份恢复 | Supabase 定时备份与私有对象独立备份配对，保存清单和摘要。预发按同一时间点恢复，核验组织权限、决策、文件校验值与任务重试不重复发布。将演练结果移交发布与监控负责人 |
 

@@ -148,7 +148,7 @@ function DocumentBody() {
     case 'error':
       return previewPanel(failure(state.message, retry))
     case 'success':
-      return h(PageImage, { page: state.page, retry, key: state.page.anchorId })
+      return h(PageImage, { page: state.page, retry, key: state.page.anchorId + ':' + state.page.revision })
   }
 }
 
@@ -193,13 +193,13 @@ function Workspace({ ctx, connect }: { ctx: Context; connect: Connect }) {
   )
 }
 
-/** 输入已激活的 DSH 上下文和预览控制器工厂。注册、挂载视图，缺少真实槽位时拒绝加载。 */
-export function mount(ctx: Context, connect: Connect): void {
+/** 输入已激活的 DSH 上下文、预览工厂和可选工作台。注册、挂载视图，缺少真实槽位时拒绝加载。 */
+export function mount(ctx: Context, connect: Connect, workbench?: () => ReactNode): void {
   const container = document.getElementById('bid-preview')
   if (!container) throw new Error('预览容器不可用。')
   const frame = (props: PropsRenderSlots<'sidebar.right.pane.tab' | 'sidebar.right.pane.tab.title'>) => {
     if (!props.renderSlot) throw new Error('文档视图不可用。')
-    return h(Workspace, { ctx, connect })
+    return workbench ? h(workbench) : h(Workspace, { ctx, connect })
   }
   const tab = { kind: 'keyed', scope: 'session', inject: { hooks: { tabInfo: tabInfoFactory } } } as const
   ctx.slots.register(

@@ -1,0 +1,85 @@
+/* 招标文件拆解与阶段一对照布局。利用工作区实际宽度适应侧栏与助手收展。
+   行框随服务端页图同比缩放，动态位置只由 SVG 几何属性表达。 */
+.workspace .split > main { container-type: inline-size; }
+.tender { min-width: 0; overflow-wrap: anywhere; }
+.tender-note { color: var(--blue); margin-bottom: 10px; }
+.start-tender { display: grid; justify-items: center; gap: 16px; }
+.start-tender .empty { width: 100%; }
+.package-form { max-width: 740px; }
+.package-form fieldset { display: grid; gap: 10px; }
+.package-form label { padding: 14px; border-radius: 8px; border: 1px solid var(--line); cursor: pointer; }
+.package-form input { accent-color: var(--blue); }
+.package-form label:has(:checked) { border-color: var(--blue); background: color-mix(in srgb,var(--blue) 6%,var(--paper)); }
+.package-form .primary { align-self: flex-end; }
+.tender .line { flex-wrap: wrap; }
+.interpret-title { padding-top: 12px; border-top: 1px solid var(--line); }
+.interpret-title small { margin-left: auto; }
+.interpret-actions { margin: 12px 0; }
+.interpret-actions button { padding: 6px 9px; font-size: 12px; }
+.interpret-actions .primary { margin-left: auto; }
+.manual { background: color-mix(in srgb,var(--amber) 8%,var(--paper)); padding: 9px 12px; font-size: 12px; border-radius: 7px; }
+.read-grid { display: grid; grid-template-columns: 172px minmax(0,1fr) minmax(300px,1.16fr); gap: 12px; margin-top: 14px; align-items: start; }
+.read-grid > * { min-width: 0; }
+.read-grid > .empty { min-height: 300px; }
+.sections { padding: 6px; }
+.sections strong { display: block; font-size: 12px; margin: 6px; color: var(--muted); }
+.sections button {
+  width: 100%;
+  border: 0;
+  padding: 9px 6px;
+  font-size: 12px;
+  text-align: left;
+  justify-content: space-between;
+  white-space: normal;
+  box-shadow: none;
+  gap: 3px;
+}
+.sections button[aria-pressed=true] { font-weight: 650; background: var(--soft); }
+.sections small { font-size: 11px; }
+.clause-list { display: grid; gap: 10px; max-height: max(440px,calc(100dvh - 335px)); overflow-y: auto; }
+.clause-card { padding: 10px; min-width: 0; }
+.clause-card[data-selected=true] { border-color: var(--blue); background: color-mix(in srgb,var(--blue) 4%,var(--paper)); }
+.clause-card .clause-text { display: grid; justify-content: stretch; width: 100%; text-align: left; color: var(--ink); white-space: normal; }
+.clause-card .clause-text strong { white-space: pre-wrap; line-height: 1.7; max-height: 210px; overflow-y: auto; }
+.clause-card .source-link { color: var(--blue); font-size: 12px; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.clause-card .between { padding: 6px 6px 0; font-size: 12px; }
+.source-panel { display: grid; padding: 14px; gap: 8px; }
+.source-panel textarea { font: inherit; width: 100%; display: block; margin-top: 4px; resize: vertical; }
+.source-panel .line { justify-content: space-between; }
+.source-pane .line { justify-content: start; }
+.source-pane p { font-size: 12px; }
+.source-scroll { overflow: auto; max-height: clamp(215px,30dvh,390px); background: var(--soft); border-radius: 6px; margin-top: 8px; padding: 8px; }
+.source-scroll figure { position: relative; margin: 0 auto; max-width: 760px; background: white; }
+.source-scroll img { display: block; width: 100%; height: auto; }
+.source-scroll svg { position: absolute; width: 100%; height: 100%; inset: 0; pointer-events: none; }
+.source-scroll rect { stroke: #1d4ed8; stroke-width: 2; fill: #2563eb26; }
+.catalog-dialog .source-scroll { max-height: 60dvh; }
+.tender-table { margin-top: 14px; }
+.tender-table td button, .delta-row button { white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.tender-table th { white-space: nowrap; }
+.tender-table td:last-child { min-width: 130px; }
+.meta-table { margin: 0 0 12px; }
+.meta-table > div { display: grid; grid-template-columns: 132px auto; padding: 8px 12px; }
+.meta-table dt { color: var(--muted); }
+.meta-table dd { margin: 0; font-weight: 560; }
+.impact { padding: 8px; margin: 12px 0; }
+.impact summary { font-size: 13px; font-weight: 620; }
+.delta-row { border-top: 1px solid var(--line); margin-top: 10px; padding: 12px; }
+.delta-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.delta-pair > div { padding: 12px; min-width: 0; border-radius: 7px; background: var(--rail); }
+.delta-pair p { font-size: 13px; color: var(--ink); padding: 0; white-space: pre-wrap; }
+.resolve { margin-top: 10px; }
+.resolve fieldset { display: flex; gap: 10px; align-items: end; margin: 8px 0; }
+.resolve label { flex: 1; min-width: 0; }
+.resolve label select { display: block; width: 100%; }
+@container (max-width:780px) {
+ .read-grid { grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); }
+ .sections { grid-column: 1/-1; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+ .sections strong { grid-column: 1/-1; }
+}
+@container (max-width:525px) {
+ .read-grid, .delta-pair { grid-template-columns: minmax(0,1fr); }
+ .sections { grid-template-columns: repeat(2,minmax(0,1fr)); }
+ .resolve fieldset { display: grid; }
+ .interpret-actions .primary { margin-left: 0; }
+}

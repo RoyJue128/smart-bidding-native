@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import { type Anchor, isPageBox, type WatermarkedPage } from '../domain/anchor.ts'
 import type { PreviewResult } from '../domain/ports.ts'
+import { STAGE_CONFLICT } from '../domain/viewState.ts'
 import type { components } from './apiTypes.ts'
 
 // 严格同源脚本策略不允许动态求值，包括功能检测。
@@ -38,7 +39,7 @@ const ERRORS = {
   UNAUTHENTICATED: [401, '登录已失效，请重新登录。'],
   FORBIDDEN: [403, '无权查看此页，请联系项目负责人。'],
   STALE_VERSION: [409, '项目已有更新，请刷新后核对改动。'],
-  STAGE_CONFLICT: [409, '当前阶段尚未开放预览，请先确认上一阶段。'],
+  STAGE_CONFLICT: [409, STAGE_CONFLICT],
   INVALID_REQUEST: [422, '预览参数有误，请从条款重新打开。'],
   SERVICE_UNAVAILABLE: [503, '服务暂不可用，请稍后重试。'],
 } as const satisfies Record<components['schemas']['ErrorResponse']['code'], readonly [number, string]>

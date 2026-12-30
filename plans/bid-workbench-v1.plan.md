@@ -18,24 +18,24 @@
 
 **交付边界。** 两份修订稿经负责人确认、合入并明确启动开发后开始计时。各批在本地联调并交接，完整版本在负责人本机启动且复测通过后，提供地址、脱敏样本和一页清单。负责人从上传一份招标文件、核对拆解和原文开始集中试用。明确通过该版本后才安排阿里云预发，生产另行授权。
 
-**外部等待单列。** 每批独立验收、代码评审和负责人合并是前置条件。交付前还须拿到同版本独立全量验收与评审结果。这些环节由构建团队向外移交，不占开发对话，耗时未承诺。按提交验收至可以继续的实际阻塞时段计，重叠区间只算一次，扣除已计入的修复和复测。等待机器规格、外部服务恢复、资源批准及本地试用环境可用也按实顺延。负责人试用、反馈修订与云端发布另排。
+**外部等待单列。** M0 已单独合入。M1 起各里程碑按退出条件在本地衔接，完整版统一交接独立验收、代码评审和负责人合并。交付前还须拿到同版本独立全量验收与评审结果。这些环节由构建团队向外移交，不占开发对话，耗时未承诺。按提交验收至可以继续的实际阻塞时段计，重叠区间只算一次，扣除已计入的修复和复测。等待机器规格、外部服务恢复、资源批准及本地试用环境可用也按实顺延。负责人试用、反馈修订与云端发布另排。
 
 | 里程碑 | 核心交付目标 | 覆盖需求（F 编号） | 前置依赖 | 预估工期 | 验收与退出标准 | 可独立合并 |
 | --- | --- | --- | --- | --- | --- | --- |
 | M0 | 技术前提 PoC、工程骨架与 CI 门禁 | F1、F5、F12、F14、F15 的前提 | 两份规划获批合入且负责人明确启动 | 6.3–13.6 小时 | P1 两轮、P2 和质量检查通过。P3 按负责人授权延期补测 | 是 |
-| M1 | 登录、项目、任务、设置与助手外框 | F1、F2、F5、F12、F14、F15 | M0 | 4.8–10.2 小时 | 两组织互不可见，三种入口同判，重试仅一份结果 | 是 |
-| M2 | 企业资料、历史库与本机 OCR | F2、F4、F13、F15 | M1 | 4.7–10 小时 | 五类资料与两种历史来源可区分，未复核、未清洗或失效项零召回 | 是 |
-| M3 | 拆解、选包、补遗和阶段 1 | F2、F3、F5、F6、F12、F15 | M2 文件处理 | 5.2–11 小时 | 六表可追溯，错包为零，补遗增量可复核，批量误确认为零 | 是 |
-| M4 | 阶段 2 匹配、裁决和报价 | F5、F7、F12、F13、F14 | M2 资料、M3 条款 | 5.6–11.8 小时 | F7 全部断言通过，红项无静默放行，导入错误零写入 | 是 |
-| M5 | 阶段 3–4 大纲、正文与版本 | F5、F8、F9、F12 | M4 确认 | 5–10.8 小时 | 评分项覆盖 100%，必答齐全，空标题 0，四表同源，回滚留痕 | 是 |
-| M6 | 阶段 5 整本排版与草稿 | F5、F9、F10 | M5 正文基线 | 5.2–11.2 小时 | 正文增删 0 字，附件齐序，篡改一字必拦截 | 是 |
-| M7 | 阶段 6 终审、导出、归档与本地交付 | F2、F5、F10–F15，回归 F1–F15 | M6 成品证明 | 8.8–19.2 小时 | 五检与双格式通过，完成本地全量回归，交付可复现试用版 | 是 |
+| M1 | 登录、项目、任务、设置与助手外框 | F1、F2、F5、F12、F14、F15 | M0 | 4.8–10.2 小时 | 两组织互不可见，三种入口同判，重试仅一份结果 | 否 |
+| M2 | 企业资料、历史库与本机 OCR | F2、F4、F13、F15 | M1 | 4.7–10 小时 | 五类资料与两种历史来源可区分，未复核、未清洗或失效项零召回 | 否 |
+| M3 | 拆解、选包、补遗和阶段 1 | F2、F3、F5、F6、F12、F15 | M2 文件处理 | 5.2–11 小时 | 六表可追溯，错包为零，补遗增量可复核，批量误确认为零 | 否 |
+| M4 | 阶段 2 匹配、裁决和报价 | F5、F7、F12、F13、F14 | M2 资料、M3 条款 | 5.6–11.8 小时 | F7 全部断言通过，红项无静默放行，导入错误零写入 | 否 |
+| M5 | 阶段 3–4 大纲、正文与版本 | F5、F8、F9、F12 | M4 确认 | 5–10.8 小时 | 评分项覆盖 100%，必答齐全，空标题 0，四表同源，回滚留痕 | 否 |
+| M6 | 阶段 5 整本排版与草稿 | F5、F9、F10 | M5 正文基线 | 5.2–11.2 小时 | 正文增删 0 字，附件齐序，篡改一字必拦截 | 否 |
+| M7 | 阶段 6 终审、导出、归档与本地交付 | F2、F5、F10–F15，回归 F1–F15 | M6 成品证明 | 8.8–19.2 小时 | 五检与双格式通过，完成本地全量回归，交付可复现试用版 | 否 |
 
-各批在前置合入后独立验证，统一运行 `make lint`、`make test`、`make build`，未完成的后续功能不开放。每次只合一批，顺序复用 `feat/bid-workbench-v1`。除本次明确延期的 P3 外，M0 任一关键项失败或未验证，按[架构 §8](bid-workbench-v1.architecture.md#8-首步-poc-验证清单与回退门禁)暂停并处理。
+**交付方式变更（2026-12-30）。** M0 已通过 [PR #12](https://github.com/RoyJue128/smart-bidding-native/pull/12) 合入。按负责人决定，M1–M7 在 `feat/bid-workbench-v1` 上顺序集成，以一个完整版 PR 交付。各里程碑的范围和验收条件不变。支线做局部验证，联调自测汇合后在同一副本集中执行 `make lint && make test && make build` 和真实本地联调，未完成的功能不开放。除本次明确延期的 P3 外，M0 任一关键项失败或未验证，按[架构 §8](bid-workbench-v1.architecture.md#8-首步-poc-验证清单与回退门禁)暂停并处理。
 
 **一个需求主对话，按需复用执行对话**
 
-主对话负责接口、依赖、任务分配、集成、提交与交付。前端、后端、数据处理、AI 功能和联调自测是同一构建团队内的执行对话。只在获准开工且有任务时使用。每批固定一个主对话，另用 3–5 个执行对话。最多涉及 **6 个对话，同时执行最多 5 路**。主对话在并行开发期间等待交付，不占第六路。独立验收、评审和发布不在此列。
+主对话统筹接口、依赖、任务分配和交付，M1 起由联调自测负责集成验证。前端、后端、数据处理、AI 功能和联调自测是同一构建团队内的执行对话。只在获准开工且有任务时使用。每批固定一个主对话，另用 3–5 个执行对话。最多涉及 **6 个对话，同时执行最多 5 路**。主对话在并行开发期间等待交付，不占第六路。独立验收、评审和发布不在此列。
 
 | 批次 | 主对话 + 执行对话 | 峰值并发 | 先满足什么 | 可以同时做什么 | 何时汇合 |
 | --- | --- | --- | --- | --- | --- |
@@ -142,7 +142,7 @@ M0 含两次干净构建、离线与限额试验。M1–M4 含增量构建、单
 
 ## 会变动的文件
 
-本 PR 仅新增本文件 `plans/bid-workbench-v1.plan.md` 和 [技术架构](bid-workbench-v1.architecture.md)（`plans/bid-workbench-v1.architecture.md`）。基线为 [意图](../intent/bid-workbench-v1.md)、[获批规格](../specs/bid-workbench-v1.spec.md) 与 [交互原型](../specs/prototypes/bid-workbench-v1/index.html)。一期权限按规格 §10 的第 7、10 项执行，同组织内部成员共用，跨组织始终隔离。
+原规划 PR 仅新增本文件 `plans/bid-workbench-v1.plan.md` 和 [技术架构](bid-workbench-v1.architecture.md)（`plans/bid-workbench-v1.architecture.md`）。基线为 [意图](../intent/bid-workbench-v1.md)、[获批规格](../specs/bid-workbench-v1.spec.md) 与 [交互原型](../specs/prototypes/bid-workbench-v1/index.html)。一期权限按规格 §10 的第 7、10 项执行，同组织内部成员共用，跨组织始终隔离。
 
 <details>
 <summary>展开按四层和批次分组的实施文件清单</summary>
@@ -152,81 +152,101 @@ M0 含两次干净构建、离线与限额试验。M1–M4 含增量构建、单
 - **工程与门禁配置**：
   - M0 `apps/api/main.py`、`AGENTS.md`、`compose.yaml`、`.env.example`、`scripts/dev/test-app.sh`、`scripts/dev/lint-app.sh`、`scripts/dev/build-app.sh`、`scripts/dev/measure.sh`、`scripts/dev/check_dependencies.py`、`scripts/dev/check_limits.py`、`apps/web/Dockerfile`、`apps/web/package.json`、`apps/web/pnpm-lock.yaml`、`apps/web/pnpm-workspace.yaml`、`apps/web/tsconfig.json`、`apps/web/eslint.config.mjs`、`apps/web/prettier.config.mjs`、`apps/web/harness.lock`、`apps/web/cordis.patch.yml`、`apps/api/Dockerfile`、`apps/api/pyproject.toml`、`apps/api/uv.lock`、`apps/contracts/openapi.json`、`apps/web/playwright.config.ts`
   - M0 本地隔离容量实验专用 `scripts/dev/m0/Dockerfile`、`scripts/dev/m0/runtime.py`（离线装配与前置核验）、`scripts/dev/m0/gateway.py`（受保护的同源预览）、`scripts/dev/m0/browser.mjs`（macOS 沙箱浏览器驱动与交互计时）、`scripts/dev/m0/client_metrics.py`（仅采集本轮浏览器与 Node 驱动开销）、`scripts/dev/m0/host_client.py`（校准跨进程时钟、汇总客户端指标）、`scripts/dev/m0/ocr.py`、`scripts/dev/m0/documents.py`（同样本候选对照及串行扫描、转换、恢复）、`scripts/dev/m0/run.py`（驱动本机客户端，对齐任务时序并汇总服务与客户端采样）、`scripts/dev/m0/sampling.py`（按项目批量采集，分别报告同窗用量、生命周期峰值和后台负载）。限 P1、P2 通过后的本机独占试验，不提前实现 M1、M2 业务。
-  - M1 `scripts/dev/init_account.py`
+  - M1 `scripts/dev/init_account.py`、`scripts/dev/local_stack.py`（本机临时账号及隔离栈）、`apps/contracts/workbench.json`（独立业务契约）
+  - M2 `scripts/dev/prepare_documents.py`（本机离线镜像准备）、`scripts/dev/check_documents.py`（同页 OCR 对照和文档适配检查）
+  - M3 `scripts/dev/build-app.sh`（显式收录和校验本阶段技能说明）、`scripts/dev/test-app.sh`（保留原套件，追加招标解读单测和独立实栈入口）、`AGENTS.md`（本机复现条件）
   - M7 `scripts/dev/demo.sh`、`scripts/dev/local_acceptance.md`
 
 - **数据库与迁移（`db/`）**：
   - M1 `db/schema/01_identity.sql`、`db/schema/02_projects.sql`、`db/schema/03_jobs_audit.sql`、`db/schema/04_storage.sql`、`db/migrations/001_core.sql`
   - M2 `db/schema/05_library.sql`、`db/schema/06_rules.sql`、`db/migrations/002_library.sql`
-  - M3 `db/schema/07_tenders.sql`、`db/migrations/003_tenders.sql`
+  - M3 `db/schema/07_tenders.sql`、`db/migrations/003_tenders.sql`，沿用临时栈的顺序迁移。`scripts/dev/prepare_tenders.py` 离线准备解析镜像，`apps/api/{pyproject.toml,uv.lock}` 锁定依赖。
   - M4 `db/schema/08_matching.sql`、`db/migrations/004_matching.sql`
   - M5 `db/schema/09_sections.sql`、`db/migrations/005_sections.sql`
-  - M6 `db/schema/10_layout.sql`、`db/migrations/006_layout.sql`
+  - M6 `db/schema/10_layout.sql`、`db/migrations/006_layout.sql` 保存排版、绑定和有效版视图。
   - M7 `db/schema/11_review.sql`、`db/migrations/007_review.sql`
 
 - **后端 · 接入层（`routers`）**：
   - M0 `apps/api/routers/health.py`、`apps/api/routers/preview.py`、`apps/api/routers/schemas.py`
-  - M1 `apps/api/routers/sessions.py`、`apps/api/routers/projects.py`、`apps/api/routers/jobs.py`、`apps/api/routers/settings.py`、`apps/api/routers/errors.py`、`apps/api/routers/assistant.py`、`apps/api/routers/tasks.py`
+  - M1 `apps/api/routers/context.py`、`apps/api/routers/contract.py`（工作台响应契约）、`apps/api/routers/schemas.py`（仅统一阶段未开放提示）、`apps/api/routers/shell.py`、`apps/api/routers/sessions.py`、`apps/api/routers/projects.py`、`apps/api/routers/jobs.py`、`apps/api/routers/settings.py`、`apps/api/routers/errors.py`。助手请求归项目路由，任务操作归任务路由
   - M2 `apps/api/routers/assets.py`、`apps/api/routers/history.py`
-  - M3 `apps/api/routers/tenders.py`、`apps/api/routers/addenda.py`
-  - M4 `apps/api/routers/matches.py`、`apps/api/routers/prices.py`
-  - M5 `apps/api/routers/outlines.py`、`apps/api/routers/sections.py`
-  - M6 `apps/api/routers/layouts.py`
+  - M3 `apps/api/routers/{tenders,addenda,tender_contract}.py` 实现原件、选包、复核、补遗及样例。复用 `apps/api/main.py`、`apps/api/routers/{context,contract,errors,jobs,projects,shell}.py` 和 `apps/contracts/workbench.json` 接入业务契约、任务与直达路由。
+  - M4 `apps/api/routers/{matches,prices,match_contract}.py`，复用 `apps/api/main.py`、`apps/api/routers/{context,contract,errors,jobs,shell,tenders}.py` 和 `apps/contracts/workbench.json`
+  - M5 `apps/api/routers/{outlines,sections,author_contract}.py` 提供大纲与章节契约，复用 `apps/api/routers/{context,contract,errors,jobs,shell,tenders}.py`、`apps/api/main.py` 和 `apps/contracts/workbench.json`。
+  - M6 `apps/api/routers/{layouts,layout_contract}.py` 提供任务、实页与草稿契约。复用 `apps/api/main.py`、`apps/api/routers/{context,contract,errors,jobs,shell,tenders}.py` 和 `apps/contracts/workbench.json`，保持 M0 契约。
   - M7 `apps/api/routers/reviews.py`、`apps/api/routers/exports.py`
 
 - **后端 · 编排层（`services`）**：
   - M0 `apps/api/services/preview.py`
-  - M1 `apps/api/services/projects.py`、`apps/api/services/jobs.py`、`apps/api/services/audit.py`、`apps/api/services/settings.py`、`apps/api/services/sessions.py`、`apps/api/services/workflow.py`、`apps/api/services/outbound.py`
-  - M2 `apps/api/services/uploads.py`、`apps/api/services/library.py`、`apps/api/services/history.py`、`apps/api/services/retrieval.py`
-  - M3 `apps/api/services/tenders.py`、`apps/api/services/addenda.py`、`apps/api/services/skills.py`、`bidding-skills/tender-clause-extract/SKILL.md`
-  - M4 `apps/api/services/matching.py`、`apps/api/services/decisions.py`、`apps/api/services/imports.py`、`bidding-skills/gap-remediation-advisor/SKILL.md`、`bidding-skills/deviation-table-draft/SKILL.md`
-  - M5 `apps/api/services/outline.py`、`apps/api/services/sections.py`、`bidding-skills/outline-planner/SKILL.md`、`bidding-skills/section-draft-writer/SKILL.md`、`bidding-skills/consistency-and-placeholder-scan/SKILL.md`
-  - M6 `apps/api/services/layout.py`
+  - M1 `apps/api/services/access.py`、`apps/api/services/projects.py`、`apps/api/services/jobs.py`、`apps/api/services/audit.py`、`apps/api/services/settings.py`、`apps/api/services/sessions.py`。阶段授权由项目编排调用领域规则，M1 不执行模型外发
+  - M2 `apps/api/services/catalog.py`（事务与工具装配）、`apps/api/services/library_lease.py`（资料任务续租）、`apps/api/services/library_tasks.py`（领取和发布）、`apps/api/services/library_views.py`（授权列表与水印预览）、`apps/api/services/rules.py`（规则版本）、`apps/api/services/uploads.py`、`apps/api/services/library.py`、`apps/api/services/history.py`、`apps/api/services/retrieval.py`
+  - M3 `apps/api/services/{tenders,addenda,skills,tender_state,tender_tasks,tender_views}.py`、`bidding-skills/tender-clause-extract/SKILL.md`。复用 `apps/api/services/{jobs,projects}.py` 接入任务、选包与阶段校验。
+  - M4 `apps/api/services/{matching,decisions,imports,match_state,match_tasks,match_types,match_views}.py`（核算、裁决、任务、版本与展示），复用 `apps/api/services/{access,jobs,projects,rules}.py`、`bidding-skills/gap-remediation-advisor/SKILL.md`、`bidding-skills/deviation-table-draft/SKILL.md`
+  - M5 `apps/api/services/{outline,sections,author_state,author_tasks,author_views}.py` 处理确认、任务及证据时效，复用 `apps/api/services/{jobs,projects}.py`。`apps/api/services/{addenda,imports,matching,tender_state,tender_tasks,tenders}.py` 在正式写入时区分有效变更与普通重开。打包 `bidding-skills/outline-planner/SKILL.md`、`bidding-skills/section-draft-writer/SKILL.md`、`bidding-skills/consistency-and-placeholder-scan/SKILL.md`
+  - M6 `apps/api/services/{layout,layout_files,layout_tasks,layout_views}.py` 负责冻结输入、私桶、续做、回执和预览。复用 `apps/api/services/{audit,jobs,projects,sections}.py`，确认请求重放先读回执。
   - M7 `apps/api/services/review.py`、`apps/api/services/export.py`、`bidding-skills/supervisor-review-brief/SKILL.md`
 
 - **后端 · 核心领域层（`domain`）**：
   - M0 `apps/api/domain/anchors.py`、`apps/api/domain/ports.py`
-  - M1 `apps/api/domain/workflow.py`、`apps/api/domain/errors.py`
-  - M2 `apps/api/domain/certificates.py`、`apps/api/domain/contracts.py`、`apps/api/domain/clean_blocks.py`
-  - M3 `apps/api/domain/clauses.py`、`apps/api/domain/changes.py`、`apps/api/domain/redaction.py`
-  - M4 `apps/api/domain/eligibility.py`、`apps/api/domain/scoring.py`、`apps/api/domain/pricing.py`、`apps/api/domain/decisions.py`
-  - M5 `apps/api/domain/coverage.py`、`apps/api/domain/tables.py`、`apps/api/domain/versions.py`
-  - M6 `apps/api/domain/assembly.py`、`apps/api/domain/verify_text.py`
+  - M1 `apps/api/domain/records.py`、`apps/api/domain/operations.py`（任务归属与私桶访问协议）、`apps/api/domain/workflow.py`、`apps/api/domain/errors.py`
+  - M2 `apps/api/domain/library.py`（两库数据及本机文档、向量与仓储端口）、`apps/api/domain/certificates.py`、`apps/api/domain/contracts.py`、`apps/api/domain/clean_blocks.py`
+  - M3 `apps/api/domain/{tenders,tender_input,clauses,changes,redaction,errors}.py` 定义解析端口、作用域、置信度、变更、脱敏与业务错误。
+  - M4 `apps/api/domain/matches.py`（报价、匹配快照与适配端口）、`apps/api/domain/eligibility.py`、`apps/api/domain/scoring.py`、`apps/api/domain/pricing.py`、`apps/api/domain/decisions.py`，复用 `apps/api/domain/{clauses,errors}.py`
+  - M5 `apps/api/domain/{authoring,coverage,planning,tables,versions,writing}.py` 定义协议、评分覆盖、表格、版本与草稿约束，复用 `apps/api/domain/{errors,workflow,pricing}.py` 处理错误、阶段传播和报价等价判断。
+  - M6 `apps/api/domain/{assembly,layouts,verify_text,errors}.py` 定义装配和复验协议、差异位置、版式建议与阶段门禁。
   - M7 `apps/api/domain/consistency.py`、`apps/api/domain/review.py`、`apps/api/domain/waivers.py`
 
 - **后端 · 数据与适配层（`repositories` / `clients`）**：
   - M0 `apps/api/clients/documents/preview.py`、`apps/api/clients/documents/Dockerfile`
-  - M1 `apps/api/clients/auth.py`、`apps/api/clients/storage.py`、`apps/api/repositories/projects.py`、`apps/api/repositories/jobs.py`、`apps/api/repositories/audit.py`、`apps/api/repositories/settings.py`、`apps/api/repositories/outbound.py`、`apps/api/repositories/workflow.py`
-  - M2 `apps/api/clients/documents/parse.py`、`apps/api/clients/documents/ocr.py`、`apps/api/repositories/library.py`、`apps/api/repositories/history.py`、`apps/api/repositories/vectors.py`、`apps/api/clients/embeddings.py`
-  - M3 `apps/api/clients/documents/split.py`、`apps/api/clients/documents/templates.py`、`apps/api/clients/deepseek.py`、`apps/api/clients/offline.py`、`apps/api/repositories/tenders.py`
-  - M4 `apps/api/clients/documents/import_sheet.py`、`apps/api/repositories/matches.py`、`apps/api/repositories/pricing.py`
-  - M5 `apps/api/repositories/sections.py`
-  - M6 `apps/api/clients/documents/assemble.py`、`apps/api/clients/documents/render.py`、`apps/api/repositories/layouts.py`
+  - M1 `apps/api/repositories/core.py`、`apps/api/repositories/database.py`、`apps/api/clients/auth.py`、`apps/api/clients/storage.py`（内部读取同组织私桶对象）、`apps/api/repositories/projects.py`、`apps/api/repositories/jobs.py`、`apps/api/repositories/audit.py`。阶段状态归项目仓储，离线偏好和两类记录归审计仓储
+  - M2 `apps/api/clients/documents/parse.py`、`apps/api/clients/documents/ocr.py`、`apps/api/clients/documents/{fields,render,worker}.py`（候选字段、分页水印和无网解析）、`apps/api/repositories/rules.py`、`apps/api/repositories/library.py`、`apps/api/repositories/history.py`、`apps/api/repositories/vectors.py`、`apps/api/clients/embeddings.py`
+  - M3 `apps/api/clients/documents/{split,templates,tender_layout,word_nodes,ocr,worker}.py` 核对排版、章节和位置，`apps/api/clients/{deepseek,offline,tender_cues}.py` 提供受控协议和本机线索。`apps/api/repositories/{tenders,tender_files,tender_rows,database,jobs,projects}.py` 记录版本成员、原件、回执与租约。
+  - M4 `apps/api/clients/offline.py`、`apps/api/clients/matching_advice.py`（按技能和缺失字段代号提供本机建议）、`apps/api/clients/documents/{import_sheet,binary_sheet,xml_sheet}.py`（本机按值读表）、`apps/api/repositories/{matches,pricing,match_evidence}.py`（匹配、报价和证据快照），复用 `apps/api/repositories/{database,jobs,vectors}.py` 和 `apps/api/{pyproject.toml,uv.lock}`
+  - M5 `apps/api/repositories/{sections,section_rows,section_changes,section_evidence}.py`（版本、快照、发布与证据复验），复用 `apps/api/repositories/{database,jobs,matches,vectors}.py`。`apps/api/clients/{authoring,offline}.py` 提供本机技能。
+  - M6 `apps/api/clients/documents/{assemble,layout_office,layout_word,layout_pdf,layout_read}.py` 将原定转换实现按预排、拼装与实物复读拆分。`apps/api/repositories/{layouts,database,jobs,projects}.py` 核对文件与版次。`apps/api/{pyproject.toml,uv.lock}` 锁定 DOCX 和 XML 依赖。
   - M7 `apps/api/repositories/decisions.py`、`apps/api/repositories/exports.py`、`apps/api/repositories/reviews.py`
 
 - **前端（`apps/...`）**：
   - M0 `apps/web/src/index.ts`、`apps/web/src/ui/preview.ts`、`apps/web/src/application/openPreview.ts`、`apps/web/src/domain/anchor.ts`、`apps/web/src/adapters/client.ts`、`apps/web/src/adapters/guard.ts`、`apps/web/src/adapters/apiTypes.ts`、`apps/web/src/domain/ports.ts`、`apps/web/src/adapters/schemas.ts`
-  - M1 `apps/web/src/ui/shell.ts`、`apps/web/src/ui/theme.css`、`apps/web/src/ui/projects.ts`、`apps/web/src/ui/workspace.ts`、`apps/web/src/ui/settings.ts`、`apps/web/src/ui/assistant.ts`、`apps/web/src/application/session.ts`、`apps/web/src/application/projects.ts`、`apps/web/src/application/jobs.ts`、`apps/web/src/domain/viewState.ts`、`apps/web/src/adapters/http.ts`、`apps/web/src/adapters/jobs.ts`、`apps/web/src/ui/login.ts`
-  - M2 `apps/web/src/ui/upload.ts`、`apps/web/src/ui/library.ts`、`apps/web/src/ui/history.ts`、`apps/web/src/ui/ocr.ts`、`apps/web/src/application/library.ts`、`apps/web/src/application/history.ts`、`apps/web/src/adapters/uploads.ts`
-  - M3 `apps/web/src/ui/decompose.ts`、`apps/web/src/ui/interpret.ts`、`apps/web/src/ui/addenda.ts`、`apps/web/src/application/interpret.ts`、`apps/web/src/adapters/preview.ts`、`apps/web/src/ui/tables.ts`
-  - M4 `apps/web/src/ui/matching.ts`、`apps/web/src/ui/pricing.ts`、`apps/web/src/application/matching.ts`、`apps/web/src/application/imports.ts`、`apps/web/src/domain/priceInput.ts`
-  - M5 `apps/web/src/ui/outline.ts`、`apps/web/src/ui/sections.ts`、`apps/web/src/application/outline.ts`、`apps/web/src/application/sections.ts`、`apps/web/src/domain/editorState.ts`
-  - M6 `apps/web/src/ui/layout.ts`、`apps/web/src/application/layout.ts`、`apps/web/src/adapters/render.ts`
+  - M1 `apps/web/src/ui/shell.ts`、`apps/web/src/ui/theme.css`、`apps/web/src/ui/projects.ts`、`apps/web/src/ui/workspace.ts`、`apps/web/src/ui/settings.ts`、`apps/web/src/ui/assistant.ts`、`apps/web/src/application/session.ts`、`apps/web/src/application/projects.ts`、`apps/web/src/application/jobs.ts`、`apps/web/src/domain/viewState.ts`、`apps/web/src/adapters/http.ts`、`apps/web/src/adapters/jobs.ts`、`apps/web/src/ui/login.ts`、`apps/web/src/ui/controls.ts`、`apps/web/src/ui/theme.ts`。构建入口增加 `login.js` 和 `theme.css`，预览及守卫沿用 M0 入口
+  - M2 `apps/web/src/ui/upload.ts`、`apps/web/src/ui/library.ts`、`apps/web/src/ui/history.ts`、`apps/web/src/ui/ocr.ts`、`apps/web/src/application/library.ts`、`apps/web/src/application/history.ts`、`apps/web/src/adapters/uploads.ts`、`apps/web/src/adapters/catalogSchemas.ts`（业务响应校验）、`apps/web/src/domain/{catalog,history,library,rules}.ts`（两库规则与状态）、`apps/web/src/ui/{catalog,libraryJobs,retrieval,rules}.ts`、`apps/web/src/ui/catalog.css`（共用控件、任务、检索、规则与样式）
+  - M3 `apps/web/src/` 内 `ui/{decompose,interpret,addenda,clausePreview,tables,tenderForm,flow}.ts` 与 `ui/interpret.css` 展示进度、选包和原件。`application/{interpret,tenderFiles}.ts`、`domain/{interpret,tenders}.ts`、`adapters/{preview,tenderSchemas}.ts` 提供调用和状态校验。复用 `index.ts`、`ui/{assistant,projects,shell,workspace}.ts`、`ui/theme.css`、`application/library.ts`、`adapters/{http,uploads}.ts`。
+  - M4 `apps/web/src/ui/{matching,matchDetail,matchFlow,decisions,materials,pricing,priceFields,priceTrials}.ts`、`apps/web/src/ui/matching.css`、`apps/web/src/application/{matching,imports}.ts`、`apps/web/src/domain/{matching,matchSources,priceInput}.ts`、`apps/web/src/adapters/{matching,matchSchemas}.ts`。复用 `apps/web/src/index.ts`、`apps/web/src/adapters/{http,uploads}.ts`、`apps/web/src/ui/{assistant,decompose,rules,shell,workspace}.ts` 和 `apps/web/src/ui/theme.css`
+  - M5 `apps/web/src/ui/{authoring,outline,outlineMapping,sections,drafts,versions,writingFlow,writingSource}.ts`、`apps/web/src/ui/writing.css` 提供大纲与正文编辑、来源、冲突和版本确认。复用 `apps/web/src/index.ts`、`apps/web/src/ui/{assistant,decompose,matchDetail,shell,workspace}.ts` 和 `apps/web/src/ui/theme.css`。
+  - M5 `apps/web/src/application/{outline,sections}.ts`、`apps/web/src/domain/{editorState,writing}.ts`、`apps/web/src/adapters/{http,writing,writingSchemas}.ts` 处理两阶段读写、人工编辑和任务回执。
+  - M6 `apps/web/src/ui/{layout,layoutFlow,layoutForm,layoutPreview,layoutProof}.ts` 及 `apps/web/src/ui/{layout,theme}.css` 展示参数、实页、差异与阻断。`apps/web/src/application/layout.ts`、`apps/web/src/domain/layout.ts`、`apps/web/src/adapters/{http,layoutSchemas,render}.ts` 核对回执。复用 `apps/web/src/index.ts` 和 `apps/web/src/ui/{assistant,decompose,shell,workspace}.ts`。
   - M7 `apps/web/src/ui/review.ts`、`apps/web/src/ui/exports.ts`、`apps/web/src/application/review.ts`、`apps/web/src/application/exports.ts`
 
 - **测试（`tests/`）**：
   - M0 `tests/conftest.py`、`tests/test_poc.py`、`tests/test_guard.py`、`tests/test_contracts.py`、`tests/test_boundaries.py`、`tests/e2e/poc.spec.ts`、`tests/test_capacity.py`（服务帧内同步客户端采样）、`tests/test_sampling.py`（离线验证错峰、容器去重和缺测处理）、`tests/test_anchors.py`（验证会话到期、版本及阶段授权边界）、`tests/unit/anchor.test.ts`（验证页内行框边界和高亮坐标换算）、`tests/test_host_client.py`（离线核对双用户隔离、时间重叠、服务去重、客户端归属与缺测拒绝）、`tests/unit/host-client.macos.test.ts`（macOS 专项，拦截浏览器启动，核对真实驱动的校时、保活、错序和断管）
-  - M1 `tests/test_identity.py`、`tests/test_rls.py`、`tests/test_workflow.py`、`tests/test_jobs.py`、`tests/e2e/shell.spec.ts`、`tests/test_audit.py`
-  - M2 `tests/test_uploads.py`、`tests/test_library.py`、`tests/test_history.py`、`tests/test_ocr.py`、`tests/test_retrieval.py`、`tests/e2e/library.spec.ts`
-  - M3 `tests/test_tenders.py`、`tests/test_addenda.py`、`tests/test_anchors.py`、`tests/test_outbound.py`、`tests/e2e/interpret.spec.ts`
-  - M4 `tests/test_risks.py`、`tests/test_pricing.py`、`tests/test_decisions.py`、`tests/test_rules.py`、`tests/e2e/matching.spec.ts`
-  - M5 `tests/test_outline.py`、`tests/test_sections.py`、`tests/test_tables.py`、`tests/e2e/authoring.spec.ts`
-  - M6 `tests/test_layout.py`、`tests/test_diff.py`、`tests/test_render.py`、`tests/e2e/layout.spec.ts`
+  - M1 `tests/test_identity.py`、`tests/test_rls.py`、`tests/test_workflow.py`、`tests/test_jobs.py`、`tests/e2e/shell.spec.ts`、`tests/test_audit.py`、`tests/test_workbench_contract.py`（核对工作台 OpenAPI）、`tests/m1/fixtures.py`（内存夹具）、`tests/m1/server.py`（独立工作台进程）、`tests/m1/scenarios.py`（跨组织 HTTP 验收）、`tests/m1/leases.py`（实库锁与租约）、`tests/m1/live.py`（隔离栈、私桶与重启联调）、`tests/unit/workbench.test.ts`、`tests/unit/workbenchGuard.test.ts`、`tests/unit/workbenchHttp.test.ts`（工作台状态、守卫与 HTTP 边界）
+  - M2 `tests/test_uploads.py`、`tests/test_library.py`、`tests/test_history.py`、`tests/test_ocr.py`、`tests/test_retrieval.py`、`tests/test_rules.py`、`tests/test_library_rls.py`（双组织与索引实库矩阵）、`tests/e2e/library.spec.ts`、`tests/e2e/libraryStack.ts`（沙箱页面与临时栈控制）、`tests/unit/{library,libraryHttp,history,rules}.test.ts`（字段、请求、结果与规则边界）
+  - M2 `tests/m2/test_contract.py`、`tests/m2/test_materials.py`（路由与样本检查），`tests/m2/materials.py`、`tests/m2/limits.py`、`tests/m2/calibration.py`（内存样本、解码限额、固定置信度），`tests/m2/live.py`、`tests/m2/service.py`、`tests/m2/wire.py`（本地装配与 HTTP 核验），`tests/m2/assets.py`、`tests/m2/history.py`、`tests/m2/retrieval.py`、`tests/m2/expiry.py`、`tests/m2/rules.py`、`tests/m2/leases.py`（两库、召回、重算与续租）
+  - M3 `tests/test_tenders.py`、`tests/test_addenda.py`、`tests/test_tender_rls.py`、`tests/test_tender_documents.py`、`tests/test_tender_extractor.py`、`tests/test_outbound.py`、`tests/m3/`、`tests/e2e/interpret.spec.ts`、`tests/e2e/{interpretStack,interpretSource}.ts`、`tests/unit/{interpret,interpretHttp}.test.ts`。复用既有锚点测试，新增脱敏输入、像素参照、隔离栈和阶段一浏览器验收
+  - M3 `tests/m3/__init__.py`（隔离同名测试模块）、`tests/m3/{test_contract,test_materials,test_evidence}.py`（公开契约、样本与预标反例），`tests/m3/{materials,wire,controlled,scope}.py`（内存件、版本化响应、置信度和候选范围），`tests/m3/{projects,review,sources}.py`（选包、逐项确认与原件核验），`tests/m3/{runtime,live,observations,leases}.py`（真实工作台重启、回环服务、快照审计与租约）
+  - M4 `tests/test_risks.py`、`tests/test_pricing.py`、`tests/test_decisions.py`、`tests/e2e/matching.spec.ts`（保留 M2 的 `tests/test_rules.py`，增加规则重算独立回归）
+  - M4 `tests/test_matching_advice.py`（红黄建议边界）、`tests/test_match_import.py`（表格与舍入）、`tests/test_matching_rls.py`、`tests/match_versions.py`（组织与版本隔离）、`tests/unit/matching{,Http,Materials,Sources}.test.ts`（交互、接口与来源）、`tests/m4/__init__.py`（模块名隔离）、`tests/m4/{test_contract,test_materials,materials}.py`（接口与独立预标）、`tests/m4/{wire,evidence,prices,sheets,decisions,publish,recompute}.py`（阶段、证据、核价、处置与规则范围）、`tests/m4/{runtime,live,browser}.py`、`tests/e2e/matchingStack.ts`（本机装配与隔离回读）。复用 `scripts/dev/{test,build}-app.sh` 的测试和技能归档入口。
+  - M5 `tests/test_trial_terms.py`（期限冲突和同值对照）、`tests/test_author_changes.py`（确认前后状态与权限）、`tests/test_effective_changes.py`（阶段一、二变更判定与正式发布）、`tests/test_outline.py`、`tests/test_sections.py`、`tests/test_tables.py`、`tests/e2e/authoring.spec.ts`
+  - M5 `tests/unit/{writing,writingHttp}.test.ts`（编辑与传输）、`tests/test_authoring_skills.py`（技能输入与候选）、`tests/test_sections_rls.py`、`tests/section_races.py`（隔离、版本与迟到发布）、`tests/e2e/authoringStack.ts`（匿名管道与临时栈）。
+  - M5 `tests/m5/__init__.py` 隔离模块名。`tests/m5/{test_contract,test_materials,materials,wire}.py` 核对契约和独立样本，`tests/m5/{runtime,prepare,observer,observations}.py` 装配双组织、观测技能和实库，`tests/m5/{outline,sections,late,upstream,amendments,early}.py` 复核人工门禁、回退、失租与上游失效，`tests/m5/{live,browser}.py` 串联服务和页面。复用 `scripts/dev/{test-app,build-app}.sh` 和 `AGENTS.md`。
+  - M6 `tests/test_{layout,diff,render,layout_rls,layout_pagination}.py`、`tests/unit/{layout,layoutAccess,layoutHttp,layoutProof}.test.ts` 和 `tests/e2e/{layout.spec,layoutStack}.ts` 核对契约、实际转换、授权及页面。
+  - M6 `tests/m6/{__init__,test_contract,test_samples,prepare,baseline,damage}.py` 提供隔离用例、冻结样本与差异对照，`tests/m6/{paper,pdf,attachments,results}.py` 独立核对原页、正文、字体与证明，`tests/m6/{wire,access,jobs,probe,records,upstream,runtime,live,browser}.py` 观测真实队列、事务、权限与前后版。更新 `scripts/dev/test-app.sh` 和 `AGENTS.md`，现有构建范围覆盖新增样式与脚本。
   - M7 `tests/test_review.py`、`tests/test_export.py`、`tests/test_offline.py`、`tests/test_performance.py`、`tests/e2e/review.spec.ts`、`tests/e2e/offline.spec.ts`、`tests/e2e/visual.spec.ts`、`tests/test_archive.py`
 
 </details>
 
 ---
+
+### M7 实施文件与交接
+
+沿用上文 M1–M7 一个完整版 PR 的决定。以下为集成时按实际职责拆分和复用的路径。终审扫描、导出、归档事务分离，正式归档只在人工确认线下已投后发生。此前的临时归档夹具和排版水印草稿不作为定稿证据。
+
+- 接入层使用 `apps/api/main.py`、`routers/{context,contract,errors,exports,jobs,layout_contract,review_contract,reviews,shell}.py` 和 `apps/contracts/workbench.json`。网页在 `apps/web/src/index.ts` 和 `ui/{archive,assistant,decompose,drafts,exports,flow,history,interpret,layoutFlow,matchFlow,matching,outline,projects,remedy,review,reviewFlow,reviewIssues,sections,settings,shell,waiver,workspace,writingFlow}.ts` 接线，样式为 `ui/{review,theme}.css`。
+- 编排层为 `services/{exports,jobs,layout_tasks,projects,review_files,review_state,review_tasks,review_views,reviews}.py` 和 `application/{review,remedy}.ts`。领域层为 `domain/{consistency,errors,review,verify_text,waivers}.py` 和 `domain/{review,reviewReport,remedy}.ts`。
+- 适配层使用 `repositories/{archives,database,decisions,exports,jobs,projects,reviews}.py`、`clients/{offline,review_brief,storage}.py`、`clients/documents/{finalize,layout_pdf,layout_read}.py`、`adapters/{http,review,reviewSchemas}.ts`。数据库对应 `db/schema/11_review.sql` 和 `db/migrations/007_review.sql`。更新一致性扫描说明，新增终审简报说明。构建显式核对七项。
+- 测试含 `tests/test_{review,review_amounts,export,release,archive,cleanup_failures,export_rls,final_documents,offline,performance}.py`、`tests/export_lease.py`、`tests/m7/`、`tests/unit/review*.test.ts` 和 `tests/e2e/{reviewStack,reviewActions,reviewRemedy,review.spec,offline.spec,visual.spec}.ts`。脚本为 `scripts/dev/{build-app.sh,test-app.sh,demo.sh,demo.py,demo_browser.mjs}`，命令和试用说明见 `AGENTS.md` 与 [本地复验清单](../scripts/dev/local_acceptance.md)。
+- 同一版重扫须更换扫描号。理由按非空白字符数核对，保留内部空白。遗留数排除绿色检查项，保留已豁免的待补充和暂不响应项。简报固定为扫描时汇总。无投标日的系统归档在列表和详情保留空值。发布后项目推进一版，已投归档再推进一版。终审页按授权报告显示成品，保持六表冻结。全量验证、实物与浏览器分列证据，容量 P3 另验。
+- F9 的快填用于普通文字章。缺依据的范本单位槽位、没有对应条款的关键和技术偏离组均保留待补充，只能核对现有来源。未增加任意单位赋值或空组适用性裁决。F11 有可靠位置时核对原章节及段落或单元格，缺少旧主体或落款日依据时提供范围提示。可导出、遗留数为零和所有检查通过分别验收。
 
 ## 工作顺序
 
@@ -234,24 +254,24 @@ M0 含两次干净构建、离线与限额试验。M1–M4 含增量构建、单
 
 | 对话 | 独占修改范围 | 交付条件 |
 | --- | --- | --- |
-| 需求主对话 | `apps/contracts/`、生成的 `apps/web/src/adapters/apiTypes.ts`、项目启动入口、依赖与锁文件、工程配置、文档及公共脚本 | 发出基线、接口版本、分工清单与脱敏样例，集中集成、运行门禁并交付同一版本 |
-| 前端 | `apps/web/src/` 页面、前端编排、视图状态和适配，排除主对话维护的 `index.ts` 和生成类型。负责 `cordis.patch.yml` | 空、加载、错误、成功四态可复现，接真实接口后核对主题、风险文字及原型截图 |
+| 需求主对话 | 只统筹，不写代码和文档 | 明确基线、接口版本、分工和脱敏样例，接收联调证据并组织交付 |
+| 前端 | `apps/web/src/` 页面、前端编排、视图状态和适配，负责 `index.ts`、业务生成类型及 `cordis.patch.yml` | 空、加载、错误、成功四态可复现，接真实接口后核对主题、风险文字及原型截图 |
 | 后端 | `apps/api/routers/`、`services/`、`domain/`、认证和存储客户端，排除下列技能编排文件。M0 独占预览适配和文档容器 | 台账、权限、事务、状态机与定点计算有单测，接口与契约一致 |
 | 数据处理 | `db/`、`apps/api/repositories/`、`apps/api/clients/documents/` 和 `embeddings.py`，从 M1 起接管文档适配 | 空库与升级可复跑，组织隔离、文档锚点、索引和成品清单可核验 |
 | AI 功能 | `bidding-skills/`、`apps/api/services/skills.py`、`apps/api/clients/deepseek.py` 和 `offline.py` | 技能有阶段限定、最小脱敏输入、离线结果和拒绝用例。仅通过后端外发接口调用 |
 | 联调自测 | `tests/e2e/`、`tests/conftest.py`、`scripts/dev/measure.sh` 及下述跨模块测试 | 固定样本和预期，汇合后对真实本地服务跑回归，提交复现步骤、脱敏证据和修后结果 |
 
-主对话保管 `apps/api/main.py`、`apps/web/src/index.ts`、构建配置和公共脚本，表内指定专属脚本除外。`tests/` 下的 Python 测试按文件划分。联调自测负责 `test_poc.py`、`test_guard.py`、`test_contracts.py`、`test_boundaries.py`、`test_capacity.py`、`test_performance.py`。数据处理负责 `test_rls.py`、`test_ocr.py`、`test_retrieval.py`、`test_anchors.py`、`test_render.py`。AI 功能负责 `test_outbound.py`、`test_offline.py`。其余领域和接口测试由后端负责。联调自测对话负责编排和核对 F7 全套断言，领域测试的修订仍由后端完成。
+M1 起后端负责 `apps/api/main.py` 和工作台业务契约，前端负责页面构建源码，数据处理负责隔离栈与账号初始化，联调自测负责构建检查入口、集成副本、`AGENTS.md` 及两份规划中的变更说明。`tests/` 下的 Python 测试按文件划分。联调自测负责 `test_poc.py`、`test_guard.py`、`test_contracts.py`、`test_boundaries.py`、`test_capacity.py`、`test_performance.py` 及 M1 的身份、阶段、任务、审计、业务契约与 `tests/m1/` 联调用例。数据处理负责 `test_rls.py`、`test_ocr.py`、`test_retrieval.py`、`test_anchors.py`、`test_render.py`。AI 功能负责 `test_tender_extractor.py`、`test_outbound.py`、`test_offline.py`。数据处理负责 M3 的 `test_tender_rls.py`，联调负责 `tests/m3/` 和 `tests/e2e/interpret*.ts`。其余领域和接口测试由后端负责。联调自测对话负责编排和核对 F7 全套断言，领域测试的修订仍由后端完成。
 
 **每批如何联调**
 
-1. **对齐输入和输出。** 主对话先列验收用例，在 `apps/contracts/openapi.json` 冻结请求、响应、状态、错误和脱敏样例。执行对话只读同一契约。接口变化先暂停有关任务，由主对话同步样例与生成类型，再放行依赖方。
-2. **并行实现。** 每批给出允许修改的具体路径和明确的交付条件。各对话先写失败测试或验收样例，再实现分配内容。一个文件同一时间只交给一个对话。遇到共享文件由主对话收集变更并串行修改，移交前先核对未提交差异。执行对话不得自行合并或推送。
-3. **按依赖汇合。** 主对话接收文件差异、契约版本、测试输出与未通过项，逐项核对归属。依次集成数据库与文件适配、后端规则与接口、可用的受控技能、页面和回归用例。每批从已合入的上批版本升级，使用本批迁移验证空库和升级库，完成构建再交联调。
+1. **对齐输入和输出。** 主对话先确定验收用例。M0 保留 `apps/contracts/openapi.json`，M1 起后端按 `create_workbench().openapi()` 输出 `apps/contracts/workbench.json`。执行对话只读同一契约。接口变化先暂停有关任务，由主对话协调责任支线同步样例与生成类型，再放行依赖方。
+2. **并行实现。** 每批给出允许修改的具体路径和明确的交付条件。各对话先写失败测试或验收样例，再实现分配内容。一个文件同一时间只交给一个对话。主对话明确共享文件唯一写入方，联调自测接收各支线增量并保留新增文件。执行对话不得自行合并或推送。
+3. **按依赖汇合。** 主对话接收文件差异、契约版本、测试输出与未通过项，逐项核对归属。依次集成数据库与文件适配、后端规则与接口、可用的受控技能、页面和回归用例。每批从已验证的上批版本升级，使用本批迁移验证空库和升级库，完成构建再交联调。
 4. **真实联调。** 前端停用模拟接口，接通本地 API、数据库、私桶和任务队列。模型走明确标注的离线模式。先走正常路径，再验证拒绝访问、旧版本冲突和失败重试。改价在 M4 核对界面与数据库，M5 对照四张表和人民币大写，M6、M7 再查待复核与旧定稿失效。
-5. **修复与交接。** 失败用例回到原文件责任对话，由联调自测先复测再回归。主对话核对接口与实现，整理 F 编号、提交号、脱敏证据和剩余风险。独立验收和评审收到同一候选版本，提出问题则退回本地修复并重交。批次验收、评审与负责人合并完成后再进下一批。
+5. **修复与交接。** 失败用例回到原文件责任对话，由联调自测先复测再回归。主对话核对接口与实现，整理 F 编号、提交号、脱敏证据和剩余风险。独立验收和评审收到同一候选版本，提出问题则退回本地修复并重交。每个里程碑达到退出条件再进下一阶段，完整版统一交接。
 
-每个里程碑单独开一个 PR。用独立 worktree，从最新 `origin/main` 建 `feat/bid-workbench-v1`。上一里程碑获批合并并清理旧 worktree 后，基于更新后的 main 重建同名分支，序号只写在 PR 标题中。每批先写验收测试，再实现并跑全量回归。数据库迁移随声明式 Schema 提交，同批验证空库与上一版本升级。偏离计划同提交更新本文，架构变化同 PR 更新架构文档并说明理由。代码合并后经后续 PR 将架构摘要补入 `AGENTS.md`「目录与架构」，全文保持一页。
+M1 从 M0 合并后的 `7debd33` 及本批起步稿开始。各支线在独立副本中只改各自的文件，按里程碑保留回归证据。每批先写验收测试，再实现并跑全量回归。数据库迁移随声明式 Schema 提交，同批验证空库与上一版本升级。偏离计划同提交更新本文，架构变化同 PR 更新架构文档并说明理由。代码合并后经后续 PR 将架构摘要补入 `AGENTS.md`「目录与架构」，全文保持一页。
 
 **合并与部署分开控制。** 主分支已接入同版本预发门禁。功能和修复 PR 合并后仅进入本地回归。完整版经负责人本地试用通过后，预发入口核对同版本记录和放行授权。生产另行授权。
 
@@ -276,7 +296,8 @@ M0 含两次干净构建、离线与限额试验。M1–M4 含增量构建、单
 1. 先写能复现未登录访问、组织隔离和非法阶段转换的失败测试，再实现领域规则。
 2. 后端按契约接入双组织访问策略，打通会话、项目、队列与设置，验证失败路径和重试。
 3. 前端按原型实现四态，接真实本地接口联调。登录失败后重试，创建项目并刷新。
-4. **完成标志与命令**：`make lint && make test && make build` 通过。未登录只能访问登录和健康检查。同组织可共享，另一组织无法读取项目、文件或任务。M2 建索引后补测向量隔离。手点、直达 URL、助手都不能越级。刷新、取消、重启再试只生成一次业务结果。后续每次加表和路由都扩充同一套隔离用例。
+4. **完成标志与命令**。在同一候选版本执行 `make lint && make test && make build`，随后运行 `scripts/dev/test-app.sh --m1-local`。缺镜像、浏览器或真实服务时保留未验证状态。未登录只能访问登录和健康检查。同组织可共享，另一组织无法读取项目、文件或任务。M2 建索引后补测向量隔离。手点、直达 URL、助手都不能越级。刷新、取消、重启再试只生成一次业务结果。后续每次加表和路由都扩充同一套隔离用例。
+5. **复现边界**。两个组织各用临时成员，同组织两人复用同一请求号各建一项。正常建项先只读审计确认自动完成，避免任务查询唤醒原队列后误判。取消和停用场景先由服务层建待执行任务，在首次查询前操作，重启工作台再刷新。页面用已领取的任务验证取消、重试和刷新。实库验证缺租约、等待行锁跨过到期点时拒绝发布并回滚，有效租约只发布一次。离线操作有审计，外发记录为零。
 
 ### M2 · 企业知识库与历史投标书冷启动（预估：4.7–10 小时）
 
@@ -287,6 +308,8 @@ M0 含两次干净构建、离线与限额试验。M1–M4 含增量构建、单
 3. 前端按原型实现四态，接真实本地接口联调。复核扫描件，更新资料并查历史块。
 4. **完成标志与命令**：`make lint && make test && make build` 通过。84.99% 与 85% 分界明确，证书过期、临期、缺页可追溯。覆盖、更新和删除须二次确认、写审计，旧索引失效并切走已删详情。历史原件和可复用块分离，清洗存疑的块不能进入召回结果。
 
+**M2 接入与验收。** 构建后运行 `scripts/dev/test-app.sh --m2-local`，同一隔离栈分组执行。用固定解析结果核对置信度分界，另用扫描图和 Word 文件走真实无网处理。受控延迟解析跨过首个 60 秒租期，实库核对续租、版本、迟到发布与停止。对照同词不同向量、相关项与干扰项，并区分接口不可见和索引实际撤销。分别验证首次已过期、跨日失效、到期当天和临期。跨日用临时库同版日期前移，在原索引仍存时先核对有效来源视图，再以 `limit=1` 检查召回和按需清理。M0 暂缓的同页 OCR 对照在 M2 完成，选型证据见架构 §2，P3 容量仍未验证。沙箱浏览器走正式上传、复核、双栏预览及二次确认。系统归档由服务层写入合成成品，定稿入口留到 M7。规则重算先验知识库，F13 进行中项目重算由 M4 接续并实测。
+
 ### M3 · 新建、选包、拆解和阶段 1 确认（预估：5.2–11 小时）
 
 上传置顶，元数据选填。解析后人工选一个包，保留公共条款，硬扫星号、否决词、金额日期及表格。分章抽取只补候选，按包、来源锚点与约束去重。落项目卡、红线、评分、资格、供货参数和第六章官方范本六张底表。P4 按原型 12 板块展示，点击章/条/页定位高亮。补遗按原版本增量比较，保留差异和旧锚点，重开受影响确认，联动下游。
@@ -295,6 +318,10 @@ M0 含两次干净构建、离线与限额试验。M1–M4 含增量构建、单
 2. 后端按契约接入任务到选包的检查点、六表、锚点与确认历史，验证失败路径和重试。
 3. 前端按原型实现四态，接真实本地接口联调。在预览中定位原文，更正字段，刷新核对更正、原件与审计。
 4. **完成标志与命令**：`make lint && make test && make build` 通过。两包数据隔离，原型第二包限价 165 万、报价 148 万仅作交互回归。批量确认限非关键且置信度 ≥85% 的项，红项和低置信度项逐条核对。重复导入同一补遗不重复建条款，过期任务不覆盖新版本。
+
+**M3 接入与验收。** 保留 M1 无文件建项和后续补传。空项目及待选包项目的页面、直达地址和助手均不能开始解读。整本也要人工选择。扫描、选包与补遗由独立任务处理，失败重启后按原任务号重试。补遗中的独立纯章标题不产生变更，实际内容定位不明时保留原版，人工消解后才可推进。原文页成功加载后，保存校正前须提示本次同时确认当前条，刷新和审计均可查证，整阶段仍需另行确认。
+
+同一次构建后运行 `scripts/dev/test-app.sh --m3-local`。脱敏主样本用于构造两包 PDF、显式换页 Word 和纯图页。核对双组织、私桶、六表出处、校正与撤销、补遗重放、同序号不同文件定位及重确认。受控输入验证 OCR 0.8499 / 0.8500 与候选 84.99% / 85.00% 的分界。真实本机规则与模拟模型协议分列，交互和解析结果不得当作外部模型、识别准确率或 P3 容量证明。F13 进行中项目重算在 M4 接续，定稿归档在 M7 验收。
 
 ### M4 · 阶段 2 排雷、报价与四选一（预估：5.6–11.8 小时）
 
@@ -305,6 +332,10 @@ M0 含两次干净构建、离线与限额试验。M1–M4 含增量构建、单
 3. 前端按原型实现四态，接真实本地接口联调。先改一笔单价，再导入一份含错行的表格。
 4. **完成标志与命令**：`make lint && make test && make build` 通过。离线断言全部通过，绿项零请求。说明或复用历史后红项仍在。超限、规则重算结果变化或上游补件触发相应复核，报价与后续表格同源。重算失败可重试，旧结果不得当作新结果用于定稿。
 
+**M4 接入与验收。** 沿用 M3 的原件、人工确认和选包，合同的签约日期、电压与业务范围在本阶段由人补核，按资料版本及关键页绑定。技能只收规则和缺口代号，本机候选不参与合规、计价或确认。手编由页面预览，导入先经服务端预检，试算使用单独的只读操作。两种保存路径均复核版本和舍入选择。
+
+同一次构建后执行 `scripts/dev/test-app.sh --m4-local`。实库分别验证底层取 1 条和服务取 3 条时截止日过滤先于排名截断，再以主样本原截止日和两包 PDF 对照 F7。核对同版发布只写一次报价，拒绝旧领取版本时任务与结果一起回滚。浏览器验证证书与合同混选、回填重算、改价、错误行、导入、试算、原文核对及裁决。F13 用同组织在编、复核、无旧结果项目核对重算与报价保留，对比其他组织、未确认、已中止、已归档及终审确认记录。未来截止日副本仅检验筛选和补遗。临时库状态对照不替代 M7 定稿归档，P3 容量仍待验证。
+
 ### M5 · 阶段 3–4 锁定大纲与人工正文（预估：5–10.8 小时）
 
 锁定第六章一级目录。二三级节点可增删、改名、调序、绑定材料及评分项。按去重后的评分项集合计算覆盖，缺项可定位。文字章只取已确认引用与清洗通过的历史块 Top-3，建议流入独立草稿区，人工逐段追加或二次确认覆盖。缺数据写黄色 `【待补充：说明】` 并支持清单跳转。官方范本按字段套打，四种表格由后端渲染。每次保存创建新版本，回滚复制旧内容为新版本，重新逐章确认。
@@ -314,6 +345,16 @@ M0 含两次干净构建、离线与限额试验。M1–M4 含增量构建、单
 3. 前端按原型实现四态，接真实本地接口联调。删章、恢复旧版，核对正文与助手建议互不覆盖。
 4. **完成标志与命令**：`make lint && make test && make build` 通过。漏一评分项、缺必答章或空标题均挡住阶段 4。晚到的建议不覆盖手改正文。并发保存报告冲突，回滚保留旧版并标黄下游。改数量或单价后，表格、大写与总价一致，缺值不能猜填。
 
+**M5 接入与验收。** 同一构建后执行 `scripts/dev/test-app.sh --m5-local`。在 M4 脱敏双包原件上补入法定目录、另包对照与有冲突的试运行期限。核对范本和证据水印、空标题与去重覆盖、人工正文与草稿隔离、任务持有期间修改和回滚、历史版本与审计。按五台整机每台增加 100 元独立核对合计从 462.00 万元变为 462.05 万元。三项本机技能说明随原清单逐项归档。冲突只提示人工核实，历史块不构成本项目事实，未验证外部模型。
+
+用独立项目区分首次编写和确认后的实质修改，另设同文另存对照。改已确认大纲重开阶段三，四至六全部待复核。改已确认正文重开阶段四，五、六全部待复核。核对实际状态、业务审计、当前版本和三入口权限。
+
+阶段四确认后，分别保留第五阶段未启动和在临时库启动的前态。正式回退追加正文版本，五、六阶段均标黄待复核。点击、直达和助手请求仍须校验所有前置确认。启动对照只验证状态与操作权限，真实排版留 M6，定稿归档留 M7，P3 容量另列。
+
+**实现与原架构的差异。** 已确认的上游发生实质变更时，正式发布遵循规格第 91 行，全部下游待复核。原架构的未开始下游锁定语义仅用于普通重开。保留 `tests/test_workflow.py` 的普通重开断言和 `tests/test_addenda.py` 的补遗局部计算断言。实库分别对照待核补遗和人工生效、阶段二首次报价和确认后改价。已确认报价按原值显式提交走普通重开，未启动下游保持锁定。仅规则换版且重算等价时，原确认和裁决保留。核对接口、项目阶段、依据版本和三入口权限。
+
+F9 在已确认后明确另存同文也会产生新版本，旧确认不沿用，五、六待复核。同请求重放、未采纳草稿、轮询及重复确认不多写正文版本。已确认大纲原样提交不触发整段复核。
+
 ### M6 · 阶段 5 排版与逐字复验（预估：5.2–11.2 小时）
 
 冻结已确认的章节、确定性表格和附件版本。按架构 §5 拼装 DOCX，提供页面、字体、行距、签章位与 A4 三区预览。样式建议只能更改版式。重新抽取成品文本，与阶段 4 基线逐段比对并展示差异位置。草稿二次确认后导出，逐页加「草稿-仅供内部核对」水印。
@@ -322,6 +363,16 @@ M0 含两次干净构建、离线与限额试验。M1–M4 含增量构建、单
 2. 后端按契约接入冻结版本、拼装、复验、转换队列和证明存储，验证失败路径和重试。
 3. 前端按原型实现四态，接真实本地接口联调。切换版式并点开差异，检查预览和附件顺序。
 4. **完成标志与命令**：`make lint && make test && make build` 通过。仅换版式正文零差异，篡改一字、调换段序、漏一个表格单元格或缺附件均拦截并定位。改排版参数触发阶段 6 待复核，转换失败可从检查点续跑。
+
+**M6 实施与复现。** 复用 M5 双包、正式四阶段确认、已复核证书与合同。运行工程检查后执行 `scripts/dev/test-app.sh --m6-local`，使用两个组织的临时栈、实际私桶、无网 `bid-m3-tenders:1` 和沙箱浏览器。大纲和正文使用本机规则，阶段五的建议只改样式，偏离表沿用已确认的确定性表格，阶段五不调用偏离技能。
+
+离线复现先按 `apps/api/uv.lock` 为当前平台准备 python-docx 1.2.0、lxml 6.2.1 的原始 wheel 及带 SHA-256 的清单。继承 M5 环境时可用 `uv --no-config --offline --no-python-downloads --no-cache pip install --python apps/api/.venv/bin/python --no-index --find-links "$WHEELS" --no-deps --no-build --require-hashes -r "$WHEELS/docs-locked.txt"`，其中 `WHEELS` 为本次已核对的本机目录。随后执行 `uv --no-config --offline --no-python-downloads sync --project apps/api --locked --no-build`。本轮在 macOS arm64 与 CPython 3.12 上先从缓存准备再锁定同步。lxml 的初始解包缓存缺少原包哈希，随后单独核对两份原始 wheel 与锁文件，并逐字节核对当前安装的 123 项和 173 项有效载荷。包、清单和转换产物均不入库。
+
+联调从成品 DOCX 按真实段序和单元格复算文字与摘要，保留空段、空格、金额和大小写。将目录域缓存与 PDF 书签、中文标题和页序核对。原件按授权页重绘后对照 DOCX 媒体与 PDF 图像的尺寸和 RGB 内容。字体证据限正文和表格中文字符对应的实际嵌入流及字形号，所选字体、实测自述名和替代提示分列，不能推断地区字形标准或原厂合规。硬性字体识别限已确认的本包或公共明确条款。原件和成品私桶读取单件上限 50 MiB。
+
+本轮在上边距 2.20 厘米、宋体、1.25 倍行距、保留签章位的样本中复现报价行跨页导致的文字错序。修复后用相同输入重新装配，正式转换重试复用新检查点。19 页样本的 129 处内容、4 张附件图与原输入一致，正文与表格的 893 个非空白字符顺序、12 个目录目标页均相符。DOCX 逐项原文及 SHA-256 另行核对，分页回归覆盖可整行换页与超高行。
+
+故障对照在装配预排前和 DOCX 检查点后分别中断，重试分别重新装配和复用原 DOCX。控制失租、重领及正文改稿时序，核对旧任务不能发布。真实排版确认后回退正文与 M5 的临时前态分开记录。分页、水印、配置和字体缺证使用受控撤证，文字、单元格、整页缺失和图像不符使用改动后的真实文档。同一确认请求重放不重复读成品或记审计。M7 终审和正式归档、P3 容量各自另验。
 
 ### M7 · 阶段 6 终审、导出与归档（预估：8.8–19.2 小时）
 
@@ -379,7 +430,7 @@ M0 含两次干净构建、离线与限额试验。M1–M4 含增量构建、单
 | F7 | M4 合规与报价 | `tests/test_risks.py`、`tests/test_pricing.py`、`tests/test_decisions.py`、`tests/e2e/matching.spec.ts`。逐行复算下表，整批导入失败不写入，四选一保留原风险，绿项零调用 | P4 阶段 2 五组左右对照、报价编辑与导入 |
 | F8 | M5 大纲 | `tests/test_outline.py`、`tests/e2e/authoring.spec.ts`。重复映射不虚增覆盖，缺评分项、缺必答章或空标题均拦截 | P4 阶段 3 一级目录锁定、删章二次确认 |
 | F9 | M5 正文、套表和快照 | `tests/test_sections.py`、`tests/test_tables.py`、`tests/e2e/authoring.spec.ts`。手改不被覆盖，回滚新增版本，四表与大写同源 | P4 阶段 4 分区、待补充跳转和版本切换 |
-| F10 | M6 拼装与复验 | `tests/test_layout.py`、`tests/test_diff.py`、`tests/test_render.py`、`tests/e2e/layout.spec.ts`。段序、单元格和字数逐项比对，错一字即停，附件页序正确 | P4 阶段 5 A4 三区预览、差异定位和草稿水印 |
+| F10 | M6 拼装与复验 | `tests/test_layout.py`、`tests/test_diff.py`、`tests/test_render.py`、`tests/test_layout_pagination.py`、`tests/e2e/layout.spec.ts`。段序、单元格和字数逐项比对，错一字即停，附件页序正确 | P4 阶段 5 A4 三区预览、差异定位和草稿水印 |
 | F11 | M7 终审及导出 | `tests/test_review.py`、`tests/test_export.py`、`tests/e2e/review.spec.ts`。五检和三大雷区逐类触发，7/8 字边界、二次确认、并发改稿、未选格式、风险首页均覆盖 | P4 阶段 6 整改回跳、简报、红项阻断与风险首页 |
 | F12 | M0–M7 插件与七项技能 | `tests/test_poc.py`、`tests/test_guard.py`、`tests/test_outbound.py`、`tests/e2e/poc.spec.ts`。逐阶段校验七项技能，拒绝越权与文件内指令，脱敏出站逐笔匹配台账 | P4 助手建议与任务，P5 只读连接状态 |
 | F13 | M2、M4 参数与重算 | `tests/test_rules.py`、`tests/test_decisions.py`。1 与 730 有效，0 与 731 拒绝，保存有审计，重算影响知识库和在编项目 | P5 校验规则，P2 临期统计同步变化 |
@@ -417,4 +468,4 @@ M0 含两次干净构建、离线与限额试验。M1–M4 含增量构建、单
 | 人工复核 | 按架构 §1 检查命名、注释、异常、脱敏及单一职责。禁止用忽略指令隐藏问题。确有必要须同行说明理由并经评审确认，项目例外在 `AGENTS.md` 说明。不得跳过、删改原测试使结果转绿 |
 
 - **本次规划**。运行 `git diff --check`、`make lint`、`make test`、`make build` 以及 `python3 scripts/gates/check_pr.py --base origin/main --head HEAD --branch plan/bid-workbench-v1`。两份修订稿均为待审批，待项目负责人明确确认本次修订，再按届时生效的仓库门禁办理状态更新。本批只验证文档、制品链与现有治理测试。
-- **实施各批**。本地 `docker compose up -d`，运行 `make lint`、`make test`、`make build` 和 `python3 scripts/gates/check_pr.py --base origin/main --head HEAD --branch feat/bid-workbench-v1`。M0 起用 `scripts/dev/measure.sh` 保存脱敏测量结果，M7 用 `scripts/dev/demo.sh` 复演无密钥全流程。业务测试入口必须实际运行已落地的测试，失败不得跳过。PR 原样附验证输出，标注未通过项与偏离。
+- **实施各批**。按本批清单准备本机隔离栈，M1 由 `scripts/dev/test-app.sh --m1-local` 启停本轮临时服务。运行 `make lint`、`make test`、`make build` 和 `python3 scripts/gates/check_pr.py --base origin/main --head HEAD --branch feat/bid-workbench-v1`。M0 起用 `scripts/dev/measure.sh` 保存脱敏测量结果，M7 用 `scripts/dev/demo.sh` 复演无密钥全流程。业务测试入口必须实际运行已落地的测试，失败不得跳过。PR 原样附验证输出，标注未通过项与偏离。

@@ -194,12 +194,16 @@ from pathlib import Path
 
 target = Path(sys.argv[1])
 web = Path("apps/web")
-files = [Path("apps/contracts/openapi.json")]
+files = [Path("apps/contracts/openapi.json"), Path("apps/contracts/workbench.json")]
 files.extend(web / name for name in (
     "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "harness.lock", "cordis.patch.yml", "tsconfig.json",
     "playwright.config.ts", "eslint.config.mjs", "prettier.config.mjs",
 ))
 files.extend((web / "src").rglob("*.ts"))
+styles = web / "src/ui"
+if not (styles / "theme.css").is_file():
+    sys.exit("缺少工作台主题入口")
+files.extend(styles.glob("*.css"))
 files.extend(Path("tests/e2e").rglob("*.ts"))
 # 额外检查输入只进 lint 副本，构建和 P1 不依赖容量实验驱动或单元测试。
 if sys.argv[2] == "lint":
@@ -208,7 +212,7 @@ if sys.argv[2] == "lint":
     files.extend(path for path in web.glob("*.mjs") if path not in files)
     files.extend((web / "src").rglob("*.mjs"))
 for source in files:
-    if source.is_symlink() or not source.is_file():
+    if not source.is_file() or source.is_symlink() or any(p.is_symlink() for p in source.parents):
         sys.exit("Web 构建输入不完整")
     (target / source.parent).mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, target / source)

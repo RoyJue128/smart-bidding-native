@@ -1,0 +1,52 @@
+/* 阶段三、四采用章树和右侧核对区，正文与建议保持独立。
+   小宽度切换为上下分区，颜色始终配合符号和文字。 */
+.authoring { container-type: inline-size; overflow-wrap: anywhere; }
+.authoring :is(.line,.between) { flex-wrap: wrap; }
+.authoring button, .author-sources button { white-space: normal; overflow-wrap: anywhere; }
+.authoring :is(.toolbar,.coverage,.gaps,.book-total) { margin-bottom: 12px; }
+.coverage, .book-total, .gaps { padding: 12px 15px; }
+.coverage .line { padding-top: 8px; }
+.gaps, .book-total { border-radius: 8px; background: var(--soft); }
+.book-total { color: var(--ink); font-variant-numeric: tabular-nums; }
+.author-grid { display: grid; grid-template-columns: minmax(180px,25%) minmax(0,1fr); align-items: start; gap: 14px; }
+.chapter-tree { padding: 10px; position: sticky; top: 0; max-height: 68dvh; overflow: auto; }
+.chapter-tree strong { display: block; padding: 6px 8px 12px; }
+.chapter-tree button {
+  width: 100%; display: grid; gap: 2px; text-align: left; justify-content: stretch;
+  border-color: transparent; padding: 8px; box-shadow: none; margin: 2px 0;
+}
+.chapter-tree .level-2 { padding-left: 20px; }
+.chapter-tree .level-3 { padding-left: 32px; }
+.chapter-tree [aria-pressed=true] { background: var(--soft); box-shadow: inset 3px 0 var(--blue); }
+.chapter-tree [aria-pressed=true] span { font-weight: 650; }
+.chapter-body, .author-options, .human-copy, .candidate { display: grid; gap: 12px; min-width: 0; grid-template-columns: minmax(0,1fr); align-content: start; }
+.chapter-body { padding: 16px; }
+.chapter-body details { border-block: 1px solid var(--line); padding: 4px 0; }
+.author-option { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding-block: 6px; border-bottom: 1px solid var(--line); }
+.author-option label { flex: 1 1 165px; }
+.author-options label input:not([type=checkbox]) { width: 100%; margin-top: 5px; }
+.author-sources { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; }
+.drafts, .comparison { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+.comparison { margin-block: 14px; }
+.comparison > div, .candidate { padding: 12px; background: var(--rail); border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+.authoring pre, .draft-line label { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.85; }
+.authoring pre { max-height: 48dvh; overflow: auto; font-family: inherit; }
+.human-copy textarea { width: 100%; line-height: 1.85; resize: vertical; min-height: 180px; }
+.candidate { gap: 8px; }
+.candidate p { margin: 0; }
+.draft-line { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.draft-line button { justify-self: end; font-size: 12px; }
+.gaps, .authoring .gap, .authoring mark { color: var(--amber); background: color-mix(in srgb,var(--amber) 9%,var(--paper)); }
+.gaps button { text-align: left; }
+.review-flags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12px; }
+.review-flags span { color: var(--amber); }
+@container (max-width:760px) {
+  .drafts { grid-template-columns: minmax(0,1fr); }
+  .author-grid { grid-template-columns: 164px minmax(0,1fr); gap: 10px; }
+}
+@container (max-width:550px) {
+  .author-grid, .comparison { grid-template-columns: minmax(0,1fr); }
+  .chapter-tree { position: static; max-height: 200px; }
+}
+.collapsed .nav.stage.needs_review { flex-direction: column; gap: 2px; }
+.collapsed .nav.stage.needs_review small { display: block; margin-inline: auto; font-size: 10px; white-space: nowrap; }

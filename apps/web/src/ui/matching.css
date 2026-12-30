@@ -1,0 +1,68 @@
+/* 材料匹配沿用工作台主题。按主栏实际宽度切换布局，避免助手开合挤压表单。
+   风险语义沿用三色和文字，数值原样显示。 */
+.matching, .price-editor, .decision { min-width: 0; overflow-wrap: anywhere; }
+.matching :is(.between,.line), .price-editor .line, .decision .line { flex-wrap: wrap; }
+.matching button { white-space: normal; }
+.matching .toolbar { margin: 12px 0; gap: 6px; }
+.matching .toolbar button { padding: 6px 9px; font-size: 12px; }
+.matching .toolbar .primary { margin-left: auto; }
+.match-nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.match-nav button { flex: 1 0 auto; font-size: 12px; padding: 7px 9px; }
+.match-nav button[aria-pressed=true] { border-color: var(--blue); color: var(--blue); }
+.match-nav small { font-size: 11px; }
+.match-grid { display: grid; grid-template-columns: minmax(204px, .84fr) minmax(0, 1.65fr); gap: 12px; align-items: start; }
+.match-list { display: grid; align-content: start; gap: 8px; max-height: max(380px,calc(100dvh - 315px)); overflow-y: auto; }
+.match-list button { display: grid; justify-content: stretch; width: 100%; text-align: left; padding: 12px; gap: 7px; }
+.match-list button[aria-pressed=true] { border-color: var(--blue); background: color-mix(in srgb,var(--blue) 5%,var(--paper)); }
+.match-list small { line-height: 1.45; }
+.match-detail { min-width: 0; padding: 16px; }
+.match-detail h2 { margin: 8px 0; }
+.match-detail h3, .price-editor h3 { margin: 12px 0 6px; font-size: 13px; }
+.match-detail :is(ol,ul) { padding-left: 18px; margin: 8px 0; }
+.match-detail li { margin-bottom: 4px; }
+.match-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.match-pair > div { padding: 10px; border-radius: 8px; background: var(--rail); border: 1px solid var(--line); }
+.match-pair p { color: var(--ink); white-space: pre-wrap; }
+.match-pair button { text-align: left; font-size: 12px; padding: 5px; }
+.match-detail .resolution { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.match-totals { margin: 10px 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit,minmax(min(100%,118px),1fr)); }
+.match-totals > div { background: var(--rail); border: 1px solid var(--line); border-radius: 7px; padding: 9px 12px; }
+.match-totals dt { color: var(--muted); font-size: 12px; }
+.match-totals dd { margin: 2px 0 0; font-weight: 620; }
+.matching .notice, .price-editor .notice { margin: 10px 0; }
+.price-editor section { margin-bottom: 16px; }
+.price-editor table { width: 100%; }
+.price-lines :is(input,select) { width: 100%; }
+.price-lines td:is(:nth-child(3),:nth-child(4)) { width: 16%; }
+.price-lines td:nth-child(5) { width: 18%; }
+.price-lines td:last-child { width: 1%; }
+.price-editor .price-fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); }
+.price-fields input, .decision textarea { display: block; width: 100%; margin: 5px 0; }
+.price-editor .table { margin: 10px 0; }
+.price-editor .table th { white-space: nowrap; }
+.price-editor .price-review { padding: 10px 12px; background: var(--rail); border-radius: 8px; }
+.price-editor footer { position: sticky; bottom: -20px; background: var(--paper); padding: 12px 0; }
+.decision .options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.decision .options label { display: flex; align-items: center; gap: 6px; padding: 9px; border-radius: 7px; cursor: pointer; border: 1px solid var(--line); }
+.decision .options label:has(:checked) { border-color: var(--blue); }
+.decision input { accent-color: var(--blue); }
+.decision textarea { resize: vertical; }
+.evidence-list { max-height: 32dvh; overflow: auto; margin: 12px 0; }
+.evidence-list article { padding: 9px; border-top: 1px solid var(--line); }
+.evidence-list button { white-space: normal; text-align: left; }
+.evidence-list select { width: 100%; }
+@container (max-width:720px) {
+ .match-grid { grid-template-columns: minmax(185px,.8fr) minmax(0,1.55fr); gap: 8px; }
+ .match-detail { padding: 12px; }
+ .match-list button { padding: 9px; }
+ .match-nav button { padding: 6px; }
+}
+@container (max-width:600px) {
+ .match-pair { grid-template-columns: minmax(0,1fr); }
+}
+@container (max-width:530px) {
+ .match-grid { grid-template-columns: minmax(0,1fr); }
+ .match-list { max-height: 230px; }
+}
+.rules .notice a, .notice a[href="/projects"], .evidence-list a, [aria-label="可用材料"] a { color: var(--blue); text-decoration: underline; margin-inline: 4px; }
+.match-detail .proof-gaps { margin-top: 8px; font-size: 12px; }
