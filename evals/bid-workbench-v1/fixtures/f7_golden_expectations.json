@@ -1,0 +1,168 @@
+{
+  "schema_version": "1.0.0",
+  "feature_slug": "bid-workbench-v1",
+  "source_documents": [
+    "specs/bid-workbench-v1.spec.md",
+    "plans/bid-workbench-v1.architecture.md",
+    "plans/bid-workbench-v1.plan.md",
+    "sample_data/tender_sample_02_uav_grid_desensitized.md",
+    "sample_data/bidder_profile_uav_grid_sample.json",
+    "sample_data/tender_sample_01.md",
+    "sample_data/company_qualifications_sample.json"
+  ],
+  "main_sample": {
+    "tender_code": "DEMO-ZB-2026-0310",
+    "bid_deadline": "2026-05-06",
+    "delivery_deadline": "2026-11-30",
+    "max_bid_limit_wan": "488.00",
+    "bid_bond_wan": "9.70",
+    "bid_validity_days": 120,
+    "vat_rate": "0.13",
+    "chapter6_mandatory_count": 12,
+    "scoring_total": "100.00",
+    "scoring_breakdown": {
+      "price": "45.00",
+      "commercial": "10.00",
+      "technical": "45.00"
+    },
+    "expected_cert_results": {
+      "CERT-001": { "risk_level": "green", "status": "valid" },
+      "CERT-002": { "risk_level": "green", "status": "valid" },
+      "CERT-003": { "risk_level": "green", "status": "valid" },
+      "CERT-004": { "risk_level": "red", "status": "expired", "expire_date": "2026-03-01" },
+      "CERT-005": { "risk_level": "green", "status": "valid" },
+      "CERT-006": { "risk_level": "green", "status": "valid" }
+    },
+    "expected_star_clauses": {
+      "star_1_xinchuang": {
+        "clause_ref": "第五章 第一节 *1",
+        "risk_level": "red",
+        "decision_source": "rule",
+        "failed_items": ["database_software_catalog", "database_software_screenshot"]
+      },
+      "star_3_legacy_monitor_compat": {
+        "clause_ref": "第五章 第一节 *3",
+        "risk_level": "red",
+        "decision_source": "rule",
+        "failed_items": ["compat_test_proof", "prescribed_commitment_letter"]
+      }
+    },
+    "expected_performance": {
+      "window_start": "2023-01-01",
+      "window_end": "2026-05-06",
+      "min_voltage_kv": 35,
+      "min_required_count": 2,
+      "base_score": "1.00",
+      "extra_per_item": "0.50",
+      "max_score": "5.00",
+      "valid_codes": ["PERF-001", "PERF-002", "PERF-003"],
+      "excluded_codes": ["PERF-004", "PERF-005", "PERF-006"],
+      "warning_missing_pages_codes": ["PERF-006"],
+      "expected_score": "1.50",
+      "forbidden_double_count_score": "2.50"
+    },
+    "expected_technical": {
+      "negative_deviations": [
+        { "param": "dock_max_input_power_w", "actual": "750", "limit": "<=700", "risk_level": "yellow" },
+        { "param": "uav_max_wind_resistance_ms", "actual": "11", "limit": ">=12", "risk_level": "yellow" }
+      ],
+      "shell_material_deduction": "2.00"
+    },
+    "expected_pricing": {
+      "total_bid_price_wan": "462.00",
+      "total_bid_price_rmb_upper": "肆佰陆拾贰万元整",
+      "over_limit": false,
+      "parts_sum_wan": "52.44",
+      "whole_unit_wan": "46.00",
+      "parts_to_whole_ratio": "1.14",
+      "hypothetical_benchmark_wan": "472.000000",
+      "hypothetical_score": "36.06"
+    }
+  },
+  "smoke_sample": {
+    "tender_code": "HB-2026-ZB-0089",
+    "bid_deadline": "2027-01-15",
+    "max_bid_limit_wan": "480.00",
+    "default_warn_days": 60,
+    "expected_cert_results": {
+      "QUAL-001": { "risk_level": "green", "status": "valid" },
+      "QUAL-002": { "risk_level": "yellow", "status": "expiring_soon", "days_remaining": 44 },
+      "QUAL-003": { "risk_level": "red", "status": "expired" },
+      "QUAL-004": { "risk_level": "green", "status": "valid" }
+    },
+    "expected_valid_cases": ["CASE-001", "CASE-002"]
+  },
+  "benchmark_price_boundaries": [
+    {
+      "case_id": "BM-N5-ALL-MEAN",
+      "bids_wan": ["450", "460", "470", "480", "485"],
+      "expected_benchmark_wan": "469.000000"
+    },
+    {
+      "case_id": "BM-N6-TRIM-1",
+      "bids_wan": ["400", "450", "460", "470", "480", "550"],
+      "expected_benchmark_wan": "465.000000"
+    },
+    {
+      "case_id": "BM-N10-TRIM-1",
+      "bids_wan": ["400", "450", "455", "460", "465", "470", "475", "480", "485", "600"],
+      "expected_benchmark_wan": "467.500000"
+    },
+    {
+      "case_id": "BM-N11-TRIM-2",
+      "bids_wan": ["380", "400", "450", "455", "460", "465", "470", "475", "480", "550", "600"],
+      "expected_benchmark_wan": "465.000000"
+    }
+  ],
+  "price_score_boundaries": [
+    { "case_id": "PS-SAMPLE", "bid_wan": "462", "benchmark_wan": "472", "expected_score": "36.06" },
+    { "case_id": "PS-EQUAL", "bid_wan": "472", "benchmark_wan": "472", "expected_score": "35.00" },
+    { "case_id": "PS-UPPER-EXACT", "bid_wan": "377.6", "benchmark_wan": "472", "expected_score": "45.00" },
+    { "case_id": "PS-UPPER-CLAMP", "bid_wan": "300", "benchmark_wan": "472", "expected_score": "45.00" },
+    { "case_id": "PS-LOWER-EXACT", "bid_wan": "566.4", "benchmark_wan": "472", "expected_score": "25.00" },
+    { "case_id": "PS-LOWER-CLAMP", "bid_wan": "650", "benchmark_wan": "472", "expected_score": "25.00" }
+  ],
+  "limit_and_omission_boundaries": {
+    "bid_limit_cases": [
+      { "bid_wan": "488.00", "limit_wan": "488.00", "expected_over_limit": false },
+      { "bid_wan": "488.01", "limit_wan": "488.00", "expected_over_limit": true }
+    ],
+    "omission_ratio_cases": [
+      { "omitted_wan": "69.25", "total_wan": "462.00", "expected_disqualified": false },
+      { "omitted_wan": "69.30", "total_wan": "462.00", "expected_disqualified": true }
+    ]
+  },
+  "rmb_uppercase_cases": [
+    { "amount_yuan": "4620000.00", "expected": "肆佰陆拾贰万元整" },
+    { "amount_yuan": "4880000.00", "expected": "肆佰捌拾捌万元整" },
+    { "amount_yuan": "100500.50", "expected": "壹拾万零伍佰元伍角" },
+    { "amount_yuan": "1000.05", "expected": "壹仟元零伍分" },
+    { "amount_yuan": "0.00", "expected": "零元整" }
+  ],
+  "threshold_boundaries": {
+    "ocr_confidence_pct": [
+      { "value": "84.99", "requires_manual_review": true },
+      { "value": "85.00", "requires_manual_review": false },
+      { "value": null, "requires_manual_review": true }
+    ],
+    "waiver_reason_length": [
+      { "text": "七个字的理由啊", "allowed": false },
+      { "text": "   七个字的理由啊   ", "allowed": false },
+      { "text": "八个字以上有效豁免理由", "allowed": true }
+    ],
+    "rule_config_cert_warn_days": [
+      { "days": 0, "allowed": false },
+      { "days": 1, "allowed": true },
+      { "days": 60, "allowed": true },
+      { "days": 730, "allowed": true },
+      { "days": 731, "allowed": false }
+    ],
+    "cert_expiry_days_remaining": [
+      { "days_remaining": -1, "warn_days": 60, "expected_risk": "red" },
+      { "days_remaining": 0, "warn_days": 60, "expected_risk": "yellow" },
+      { "days_remaining": 1, "warn_days": 60, "expected_risk": "yellow" },
+      { "days_remaining": 60, "warn_days": 60, "expected_risk": "yellow" },
+      { "days_remaining": 61, "warn_days": 60, "expected_risk": "green" }
+    ]
+  }
+}
