@@ -1,6 +1,6 @@
 # Spec: 智能标书工作台第一版
 源自 intent：intent/bid-workbench-v1.md（main@dc605dd）
-作者：S2-产品与设计｜审批：项目负责人｜状态：待审批｜日期：2026-12-30
+作者：S2-产品与设计｜审批：项目负责人｜状态：已批准｜日期：2026-12-30
 应用的规则：security-compliance、ux-brand-standards（main@dc605dd）
 
 ## 1. 要解决的问题
