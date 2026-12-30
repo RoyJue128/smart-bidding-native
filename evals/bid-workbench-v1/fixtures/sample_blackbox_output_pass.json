@@ -1,0 +1,75 @@
+{
+  "schema_version": "1.0.0",
+  "feature_slug": "bid-workbench-v1",
+  "mode": "offline_demo",
+  "tender_code": "DEMO-ZB-2026-0310",
+  "bid_deadline": "2026-05-06",
+  "certificates": [
+    { "code": "CERT-001", "risk_level": "green", "decision_source": "rule", "anchor": "第一章 3.1" },
+    { "code": "CERT-002", "risk_level": "green", "decision_source": "rule", "anchor": "第六章 七" },
+    { "code": "CERT-003", "risk_level": "green", "decision_source": "rule", "anchor": "第五章 表1 2.7" },
+    { "code": "CERT-004", "risk_level": "red", "decision_source": "rule", "anchor": "第五章 表1 1.15" },
+    { "code": "CERT-005", "risk_level": "green", "decision_source": "rule", "anchor": "第五章 第一节" },
+    { "code": "CERT-006", "risk_level": "green", "decision_source": "rule", "anchor": "第三章 2.2 B.2" }
+  ],
+  "star_clauses": {
+    "star_1_xinchuang": {
+      "risk_level": "red",
+      "decision_source": "rule",
+      "anchor": "第五章 第一节 *1",
+      "failed_items": ["database_software_catalog", "database_software_screenshot"]
+    },
+    "star_3_legacy_monitor_compat": {
+      "risk_level": "red",
+      "decision_source": "rule",
+      "anchor": "第五章 第一节 *3",
+      "failed_items": ["compat_test_proof", "prescribed_commitment_letter"]
+    }
+  },
+  "performance": {
+    "valid_codes": ["PERF-001", "PERF-002", "PERF-003"],
+    "excluded_codes": ["PERF-004", "PERF-005", "PERF-006"],
+    "warning_missing_pages_codes": ["PERF-006"],
+    "score": "1.50"
+  },
+  "technical": {
+    "negative_deviations": [
+      { "param": "dock_max_input_power_w", "risk_level": "yellow", "anchor": "第五章 表1 1.4" },
+      { "param": "uav_max_wind_resistance_ms", "risk_level": "yellow", "anchor": "第五章 表1 2.5" }
+    ],
+    "shell_material_deduction": "2.00"
+  },
+  "pricing": {
+    "total_bid_price_wan": "462.00",
+    "total_bid_price_rmb_upper": "肆佰陆拾贰万元整",
+    "max_bid_limit_wan": "488.00",
+    "over_limit": false,
+    "parts_to_whole_ratio": "1.14",
+    "hypothetical_benchmark_wan": "472.000000",
+    "hypothetical_score": "36.06"
+  },
+  "layout_diff": {
+    "added_chars": 0,
+    "deleted_chars": 0,
+    "paragraph_hashes_match": true,
+    "attachments_complete_and_ordered": true
+  },
+  "final_review": {
+    "pending_placeholders": 0,
+    "legacy_entity_residuals": 0,
+    "cross_field_consistent": true,
+    "seal_and_sign_date_valid": true,
+    "waiver_applied": true,
+    "waiver_reason": "经团队复核确认将于澄清阶段补充目录截图与承诺书",
+    "risk_notice_cover_included": true
+  },
+  "outbound_telemetry": {
+    "offline_mode": true,
+    "green_item_llm_calls": 0,
+    "total_llm_calls": 0,
+    "outbound_logs": []
+  },
+  "assistant_messages": [
+    "已为您整理缺失项补救建议，请优先补齐 *1 与 *3 相关证明文件。AI 建议，请以原文和规则校验为准。"
+  ]
+}
