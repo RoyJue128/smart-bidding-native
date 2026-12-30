@@ -1,75 +1,156 @@
-# Architecture: 智能标书工作台第一版（源自 specs/bid-workbench-v1.spec.md，main@60e0382）
-作者：S3-构建工程师（只读规划模式产出）｜审批：项目负责人｜状态：草稿
+# Architecture: 智能标书工作台第一版（源自 specs/bid-workbench-v1.spec.md，main@ee06657）
+作者：S3-构建工程师（只读规划模式产出）｜审批：项目负责人｜状态：待审批｜日期：2026-12-30
 
-依据 [规格 §6–§10](../specs/bid-workbench-v1.spec.md) 和 [实现计划](bid-workbench-v1.plan.md)。本稿说明拟实施的设计。版本候选、资源余量与性能目标均待 M0 及后续里程碑验证。
+<!-- 标准：遵循 team-coding-standards 四层边界与安全红线；一个新工程师光凭本架构文档 + plan.md 就能理解全系统边界并动手实现。 -->
 
-## 1. 系统总览与职责
+## 1. 系统总览与目录分层
 
-一个项目只处理一个标包。用户在同一个网页工作区核对来源、作出选择并导出文件。AI 提供候选和草稿，确定性服务负责计算与门禁，人工确认产生可追溯的版本。
+### 1.1 系统上下文与容器图
+
+一个项目只处理一个标包。AI 只提供候选和草稿，确定性规则计算风险，人工决定产生版本记录。**先在本地跑通完整工作台，项目负责人本地验收通过后才允许交付阿里云预发。** 具体岗位、并行排期与联调责任见[工作顺序](bid-workbench-v1.plan.md#工作顺序)。
+
+```mermaid
+flowchart LR
+    U["组织内成员"] --> W["工作台 Web<br/>页面和受控助手"]
+    W -->|同源 HTTPS| S["FastAPI<br/>鉴权和业务编排"]
+    S --> R["领域规则<br/>阶段、金额与终审"]
+    S --> D[("Supabase<br/>Auth、PostgreSQL、私桶")]
+    S --> Q["持久任务与检查点"]
+    Q --> C["本机文件处理<br/>OCR、解析、Office"]
+    C -->|受限对象| D
+    Q --> V["本机向量化"]
+    V -->|清洗后索引| D
+    S --> G["字段白名单<br/>脱敏与审计"]
+    G -.->|仅在线时| Ext["DeepSeek API"]
+```
+
+本机边界包括数据库、pgvector、文件处理和受控助手。任务队列由 PostgreSQL 的 `async_jobs` 承载。模型只产出候选结果，工作台校验通过后再展示。详见[获批规格](../specs/bid-workbench-v1.spec.md)和[开发计划](bid-workbench-v1.plan.md)。
+
+### 1.2 目录结构与四层职责边界（严格遵循 `team-coding-standards`）
+| 架构层级 | 目录路径 | 核心职责 | 严禁做什么 | 允许依赖的下层 |
+| --- | --- | --- | --- | --- |
+| 接入层（UI / Router） | `apps/web/src/ui/`、`apps/api/routers/` | 页面交互，HTTP、助手和任务入口，鉴权、入参校验、结果封装 | 页面或路由直接查库、拼 SQL、计算评分或判断废标 | 编排层 |
+| 编排层（Service / UseCase） | `apps/web/src/application/`、`apps/api/services/` | 前端管理交互顺序与请求状态，后端负责权限复核、事务、版本、任务检查点、审计与跨模块协调 | 把业务公式写进流程，直接调用具体数据库、模型或文件 SDK | 领域规则与接口，通过注入接口使用适配层 |
+| 核心领域层（Domain / Rules） | `apps/web/src/domain/`、`apps/api/domain/` | 前端只处理纯展示状态与输入格式。后端独占阶段转换、有效期、金额、评分、覆盖和放行规则，以值对象为输入输出。`ports.py` 声明需要的抽象接口，随模块增长拆分 | 依赖框架、数据库、网络、外部 SDK 或直接读取系统时间。业务日期由用例传入，规则可离线复现 | 无，纯逻辑 |
+| 数据与适配层（Repository / Client） | `apps/web/src/adapters/`、`apps/api/repositories/`、`apps/api/clients/` | 前端封装 HTTP 和流式响应。后端仓储按组织读写，`clients/documents/` 提供解析、OCR 与转换，模型客户端负责受控出口和离线实现 | 反向调用页面、路由或用例，替用户确认、定稿，或在客户端另算权威报价 | 实现领域接口，封装基础设施与 SDK |
 
 ```mermaid
 flowchart TB
-    U["内部成员 · 浏览器"] --> W["HTTPS 入口与会话校验"]
-    W --> UI["DSH Web UI<br/>项目、知识库、历史、设置"]
-    W --> API["FastAPI · 身份与组织校验"]
-    UI --> G["单一助手 · 技能白名单"]
-    G --> API
-    API --> S["状态机 · 规则、版本与审计"]
-    API --> A["Supabase Auth"]
-    S --> DB[("PostgreSQL · RLS 与 pgvector")]
-    S --> J["持久任务 · 限流与重试"]
-    J --> D["本机解析与 OCR<br/>拼装与转 PDF"]
-    D --> B[("私有 Storage · 原件与定稿")]
-    J --> S
-    API --> B
-    S --> R["按用途取字段、脱敏、记账"]
-    R --> O["离线演练 · 本地结果"]
-    R --> L["DeepSeek API"]
+    Web["前端接入 · 页面与助手"] --> Front["前端编排 · 操作与请求状态"]
+    Front --> View["前端领域 · 纯视图状态"]
+    Front --> Port["前端领域 · 请求接口"]
+    Http["前端适配 · 校验与 HTTP"] -.->|实现| Port
+    Http ==>|同源 HTTPS| Entry["后端接入 · API 与任务入口"]
+    Entry --> Use["后端编排 · 事务与用例"]
+    Use --> Rules["领域 · 阶段与报价"]
+    Use --> Ports["领域接口 · 存取与外部能力"]
+    Store["数据适配 · RLS"] -.->|实现| Ports
+    Docs["文件适配 · OCR 与排版"] -.->|实现| Ports
+    Model["模型适配 · 脱敏与离线"] -.->|实现| Ports
 ```
 
-| 边界 | 职责及限制 |
-| --- | --- |
-| 浏览器与 DSH 插件 | 只展示授权视图。统一侧栏承载三项主导航、项目切换、六阶段与七组产物（招标资料、解析、匹配、大纲、章节、排版、审查与导出），底部为主题、设置、账号与退出。右侧助手支持对话与任务。预览按锚点申请带水印页面 |
-| FastAPI 应用层 | 从有效会话解析组织、成员与角色。页面、工具、异步执行均走同一个动作校验器。拒绝客户端指定组织、代签确认、修改规则结论或直接写数据库。仅人工入口可选包、裁决、采纳、确认、豁免、导出 |
-| 领域层 | 管理阶段、条款依赖、规则版本、材料引用、价格、正文、排版证明和终审快照。规则先算，检索只补候选，模型不能改变事实字段和判断 |
-| 任务与文档层 | 在自有环境按任务读取限定对象。解析、OCR、清洗、检索索引、套打与 PDF 转换各自保存检查点。业务结果回交应用层校验版本后写入，文档进程不能直接定稿 |
-| 数据层 | Supabase Auth、PostgreSQL、pgvector、私有 Storage。交易数据和审计成对提交，原件、预览、草稿、定稿分开授权。浏览器和模型均不持有服务密钥 |
+实线表示源码依赖，虚线表示适配器实现内层接口，粗线表示浏览器与服务器的通信。后端根目录为 `apps/api/`，前端根目录为 `apps/web/src/`。各层内按项目、资料、招标、匹配、编写、排版和终审分模块。只在启动入口 `main.py` 和 `index.ts` 装配依赖，入口不计算业务结果。
 
-## 2. 技术栈与版本
+**跨层示例。** 改价时页面只提交十进制字符串和期望版本。接入层验证格式，编排层从仓储接口读取该组织的报价版本，领域函数返回分项、总价、人民币大写和风险。编排层把结果、下游待复核状态及审计写入同一事务。四种表格和终检读取该版本。替换数据库或前端预览组件，无需改动计价规则。
 
-规格 §7 选定方案 A。下列候选用于复现首轮验证，不能据此宣称已兼容。合入实现时以提交号、依赖锁和镜像摘要为准，变更需重跑 M0 对应用例并在同一 PR 更新本表。
+**文件与模型边界。** 文档进程按任务读取限定对象，解析结果经校验后交给用例，不直接发布成品。模型适配器只能接收按用途提炼、脱敏并已记账的字段。浏览器不持有服务密钥。统一侧栏保留三项业务导航、项目切换、六阶段与七组产物，底部为主题、设置、账号与退出。右侧助手展示对话和任务，按锚点申请带水印预览。
 
-| 组件 | 拟用基线与锁定方式 | 验证责任 |
-| --- | --- | --- |
-| DeepSeek Harness Web UI | 首轮候选 [dsh-v0.4.1-alpha.1](https://github.com/deepseek-ai/deepseek-harness/commit/c66d0951286d8351e85186dc50d660ae2703ba4c)，锁 `c66d0951286d8351e85186dc50d660ae2703ba4c`。按[该提交清单](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/package.json) 选 Node.js 24.22.3、pnpm 11.28.5，记录于 `harness.lock`、`pnpm-lock.yaml` | 这是预发布候选。M0 检查插件打包、预览、工具裁剪、版本锁与许可证清单，禁止跟随浮动分支 |
-| 独立业务 API | Python 3.12，FastAPI，精确补丁版本与传递依赖写 `uv.lock` | 与仓库 CI 的 Python 主次版本一致。M0 验证最小服务与离线测试 |
-| 解析、OCR 和导出 | PyMuPDF、pdfplumber、DOCX XML、python-docx、docxtpl、PaddleOCR 或 RapidOCR、LibreOffice Headless 和中文字体包 | M0 相同样本比对 OCR 字段准确率、峰值和耗时，选择一套本机引擎。锁 Python 包、模型校验值、字体和转换镜像，M6 再验分页与字符一致性 |
-| 数据与检索 | Supabase Auth / PostgreSQL / Storage，pgvector，声明式 SQL。向量按规格 `vector(1536)` | 规格未指定发行号。M0 记录配套镜像摘要与数据库、扩展版本。拟在本机生成 1536 维向量，核验维数、资源和召回，不增加外部嵌入服务 |
-| 模型与演练 | DeepSeek API，模型标识由服务端配置。离线用本地脱敏样本和规则结果 | 上线前记录实际模型标识及技能版本。无密钥或手动离线时禁止模型出站，不能伪造在线成功记录 |
-| 运行与验收 | Docker Compose，浏览器端采用 Playwright，后端采用 pytest | M0 记录工具、浏览器和基础镜像版本。每批使用同一锁定环境验证 |
+**团队编码要求**
+
+- Python 函数与变量用 `snake_case`，TypeScript 用 `camelCase`，类型和类用 `PascalCase`。库表列用小写 `snake_case`，REST 资源用小写复数与连字符，常量用 `UPPER_SNAKE`。阈值、状态和值域集中为具名常量或枚举，拒绝拼音与无意义缩写。
+- 业务文件顶部用 2–3 行写清职责与边界。公开 API、服务方法和核心函数注明参数、返回值与可能的业务异常。行内注释只解释原因、规则依据和边界，随逻辑更新。优先提前返回，同类逻辑第三次出现时检查能否抽为共用模块。
+- 体量上限为文件 300 行（纯类型定义或自动生成文件除外）、函数 50 行、条件嵌套 3 层。按职责拆分，禁止换成一个无边界的公共工具文件。跨模块通过公开用例或接口协作，禁止循环导入。
+- Python 核心模块和公开接口全量类型注解，前端严格类型且禁止新增 `any`。请求、上传解析值、接口及模型返回值在边界经 Schema 校验。金额、价格、费率、税率和评分只用定点数或最小整数单位，网页按十进制字符串传递，禁止用 `float` 或 `number` 做精确运算。
+- 异常必须明确处理、转换或记录后上抛，不得空捕获。只记录允许的结构化字段，日志、错误和普通响应不携带秘密、个人信息或文档正文。授权原件另走水印预览。按[质量门禁](bid-workbench-v1.plan.md#2-提-pr-前必跑清单)执行自动检查和逐项评审。
+
+---
+
+## 2. 技术栈与锁定版本
+
+规格 §7 选定方案 A。下列候选用于复现首轮验证，不能据此宣称已兼容。合入实现时以提交号、依赖锁和镜像摘要为准，变更需重跑 M0 对应用例并在同一 PR 更新本表。 版本或资源有阻断时按 §8 处理，改变规格选型须暂停并交项目负责人决定。
+
+| 领域 | 技术 / 框架 | 锁定版本 | 选择依据（对应 Spec 节） | 约束与注意点 |
+| --- | --- | --- | --- | --- |
+| 前端 | DeepSeek Harness Web UI、TypeScript | 拟优先在本地验证 [dsh-v0.4.0-rc.2](https://github.com/deepseek-ai/deepseek-harness/commit/29eacede0b60be1d4943f53ab40854d55a207ffd)，锁 `29eacede0b60be1d4943f53ab40854d55a207ffd`。按[清单](https://github.com/deepseek-ai/deepseek-harness/blob/29eacede0b60be1d4943f53ab40854d55a207ffd/package.json)选 Node.js 24.22.3、pnpm 11.28.5，记录于 `harness.lock`、`pnpm-lock.yaml` | Spec §7.1、§7.3 | 预发布候选。若遇可复现兼容阻断且原候选 [dsh-v0.4.1-alpha.1](https://github.com/deepseek-ai/deepseek-harness/commit/c66d0951286d8351e85186dc50d660ae2703ba4c) 有对应修复，再隔离对照。禁止混装、浮动升级，换版重跑全部检查 |
+| 后端 | FastAPI | Python 3.12，M0 在镜像中固定补丁版本，FastAPI 和传递依赖写 `uv.lock` | Spec §7.1 | 与仓库 CI 的 Python 主次版本一致。M0 验证最小服务与离线测试 |
+| 数据库与存储 | Supabase Auth、PostgreSQL、Storage、pgvector | `vector(1536)`，M0 锁定数据库、扩展版本和镜像摘要 | Spec §6.1、§7.1 | 本机生成 1536 维向量，记录模型和校验值，核验维数、资源与召回，无外部嵌入服务 |
+| AI / OCR / 外部能力 | DeepSeek API、本机 PaddleOCR 或 RapidOCR | M0 对照 OCR 并固定一套引擎和模型校验值。云端联通前由服务端锁模型标识和技能版本 | Spec §6.2、§7.1 | 同样本比较字段准确率、耗时和峰值。无密钥或主动离线零模型请求 |
+| 解析与导出 | PyMuPDF、pdfplumber、DOCX XML、python-docx、docxtpl、LibreOffice Headless | M0 锁 Python 包、转换镜像摘要、字体包版本 | Spec §7.2 | M3 验定位，M6 验分页和字符一致性 |
+| 运行与验收 | Docker Compose、Playwright、pytest | M0 记录运行时、浏览器版本及镜像摘要 | Spec §7.3、§8 | 本地同一锁定环境复跑，每次发布可按清单回退 |
+| 质量与 CI 门禁 | Ruff、mypy、ESLint、Prettier、TypeScript | M0 固定于 `uv.lock`、`pnpm-lock.yaml` | `team-coding-standards` §8 | 接入 `scripts/dev/lint-app.sh`，检查格式、复杂度、类型、层级依赖与体量 |
+
+上述两个 DSH 版本均为预发布候选，未确认为可上线版本。基于[上游发布记录](https://github.com/deepseek-ai/deepseek-harness/releases)与对应提交核对，规划阶段未确认可用的稳定版。M0 记录实际通过的镜像和锁文件，缺少证据的版本不写成已锁定。
+
+---
 
 ## 3. 数据模型、表结构与权限隔离
 
-### 表与约束
+### 3.1 核心实体关系图（ER）
+```mermaid
+erDiagram
+    direction LR
+    organizations ||--o{ user_profiles : members
+    organizations ||--o{ projects : owns
+    organizations ||--o{ kb_nodes : groups
+    kb_nodes ||--o{ kb_assets : versions
+    projects ||--|{ project_stage_states : stages
+    projects |o--o{ async_jobs : schedules
+    projects ||--o{ tender_documents : receives
+    tender_documents ||--o{ tender_clauses : anchors
+    tender_documents ||--o{ tender_official_templates : contains
+    tender_clauses ||--o{ clause_matches : evaluates
+    projects ||--o{ bid_pricing_items : prices
+    projects ||--o{ bid_sections : orders
+    bid_sections ||--o{ bid_section_versions : saves
+    projects ||--o{ review_decisions : records
+    projects ||--o{ export_snapshots : freezes
+    projects |o--o{ history_bids : archives
+```
 
-业务主键默认 `bigint generated always as identity`，用户主键匹配 Auth 的 UUID。每张业务表都有非空 `org_id`，组织根表以自身 `id` 定义边界，提供等值 `org_id` 列。时间采用 `timestamptz`，业务日按中国标准时间判定，枚举用 `text` 与 CHECK。下表省略公共主键、组织键与时间列，括号内为关键列。
+图中仅列主要业务关系。索引来源、审计与配置等关联见下表。归档来源可绑定项目，历史上传及组织级任务允许无项目。
 
-| 范围 | 表、关键字段与不变量 |
-| --- | --- |
-| 组织与成员 | `organizations(name)`，`user_profiles(id→auth.users, role, display_name_alias, active)`。角色限定 specialist、supervisor、admin。成员不可自改组织、角色或启停状态 |
-| 项目与阶段 | `projects(owner_user_id, title, tender_code, selected_package_name, max_bid_limit_wan, bid_deadline, current_stage, status, revision, is_historical_archive)`，`project_stage_states(project_id, stage_no, state, confirmed_by, confirmed_at, input_revision)`。每项目六行，阶段号 1–6 唯一，第 0 步用任务表示 |
-| 持久任务 | `async_jobs(project_id, actor_id, job_type, status, progress_pct, current_step, checkpoint_json, input_revision, request_id, lease_until, error_message)`。允许知识库任务无项目，按组织、任务类型和请求标识去重。检查点仅存对象引用、游标和版本 |
-| 文件、条款与范本 | `tender_documents(project_id, doc_kind, storage_path, file_hash, page_count, ocr_confidence, revision)`，类型 primary_tender / addendum。`tender_clauses(doc_id, package_ref, section_group, chapter, clause_no, page_no, anchor, is_star_clause, confidence, requirement_text, structured_constraint, source_type, confirmed)`。`tender_official_templates(doc_id, template_code, template_name, storage_path, field_schema)` |
-| 企业知识库 | `kb_nodes(parent_id, category_tab, title, wiki_markdown)` 五类树，`kb_assets(node_id, asset_type, title, storage_path, structured_meta, ocr_review_status, version)`。新版本保留历史绑定，旧版停止新召回，删除或失效触发在编项目复核 |
-| 历史与向量 | `history_bids(project_id, source_kind, bid_outcome, title, bid_code, submitted_at, storage_path, reusable_blocks, sanitized_legacy_entities)`，来源 system_archive / local_upload，结果 won / submitted / lost。`knowledge_embeddings(source_type, source_id, source_version, chunk_index, content_excerpt, embedding)`，只存清洗后的可复用片段，按来源版本和块序号去重 |
-| 匹配与定价 | `clause_matches(project_id, clause_id, matched_asset_ids, risk_level, decision_source, rule_code, rule_version, reasoning_chain, human_action, human_reason, confirmed_by, confirmed_at)` 记录依据与裁决两条线。`bid_pricing_items(project_id, item_name, qty, unit_price_wan, subtotal_wan, is_spare_part_group, revision)` 统一供排雷、套表和终审使用 |
-| 章节与排版 | `bid_sections(project_id, parent_id, sort_order, title, is_mandatory, render_mode, mapped_scoring_ids, bound_asset_ids, human_content, ai_draft_content, placeholder_count, content_sha256, confirmed, version)` 分叙述、确定性表格、官方范本。`bid_section_versions(section_id, version, human_content, content_sha256, saved_by)` 每章版本唯一。`layout_configs(project_id, page_settings, input_revision, last_diff_chars, last_diff_verified_at)` |
-| 终审与不可变导出 | `review_decisions(project_id, reviewer_id, decision, waived_clause_ids, issue_refs, reason, input_revision, snapshot_export_path)` 逐项追加，豁免理由去空白后至少 8 字。拟补 `export_snapshots(project_id, request_id, input_revision, manifest, created_by)`，清单含决策引用、版本、格式、文件路径与校验值，记录一经发布不再修改 |
-| 设置与台账 | `rule_configs(version, cert_warn_days, star_symbols, limit_warn_pct, required_pages)`，另设组织级 `engine_settings(offline_enabled)`。`audit_logs(actor_id, action, target_type, target_id, request_id, result)`，`llm_outbound_logs(actor_id, project_id, skill_name, doc_id, segment_ref, request_id, redacted, status, latency_ms)` 只追加，发起与结果以同一请求标识关联 |
+### 3.2 核心表结构与约束
+
+业务主键默认 `bigint generated always as identity`，用户主键匹配 Auth 的 UUID。每张业务表都有非空 `org_id`，组织根表以自身 `id` 定义边界，提供等值 `org_id` 列。时间采用 `timestamptz`，业务日按中国标准时间判定，枚举用 `text` 与 CHECK。下表 `id` 默认上述整数类型，用户外键用 UUID，其他对象外键用 bigint。除组织根外，各表 `org_id` 指向组织，提供 `(org_id,id)` 唯一键。索引和唯一键默认以组织开头，外键默认限制删除，业务删除标记失效。除显式说明外不级联删除。
+
+| 表名 | 主键 | 核心字段与类型（金额/分值用 `NUMERIC` / 定点数） | 关键索引与唯一约束 | 外键与级联策略 |
+| --- | --- | --- | --- | --- |
+| `organizations` | `id` | `name text, created_at timestamptz` | org_id 唯一且等于 id | 组织根，禁止物理删除 |
+| `user_profiles` | `id uuid` | `role text, display_name_alias text, active boolean` | 组织、active | id → auth.users，停用保留记录 |
+| `projects` | `id` | `owner_user_id uuid, title text, tender_code text, selected_package_name text, max_bid_limit_wan numeric(14,2), bid_deadline timestamptz, current_stage smallint, status text, revision bigint, is_historical_archive boolean` | status, bid_deadline | owner_user_id → user_profiles，归档留存 |
+| `project_stage_states` | `id` | `stage_no smallint, state text, confirmed_by uuid, confirmed_at timestamptz, input_revision bigint` | project_id, stage_no 唯一，限定 1–6 | project_id → projects，confirmed_by → user_profiles |
+| `async_jobs` | `id` | `job_type text, status text, progress_pct smallint, current_step text, checkpoint_json jsonb, input_revision bigint, request_id uuid, lease_until timestamptz, error_message text, updated_at timestamptz` | job_type, request_id 唯一，status, lease_until 支持领取 | project_id 可空 → projects，actor_id → user_profiles，检查点只存引用、游标和版本 |
+| `tender_documents` | `id` | `doc_kind text, storage_path text, file_hash text, page_count int, ocr_confidence numeric(5,4), revision bigint` | project_id, doc_kind, file_hash 唯一 | project_id → projects，主文和补遗分开保留 |
+| `tender_clauses` | `id` | `package_ref text, section_group text, chapter text, clause_no text, page_no int, anchor jsonb, is_star_clause boolean, confidence numeric(5,2), requirement_text text, structured_constraint jsonb, source_type text, confirmed boolean` | doc_id, package_ref, section_group，按锚点和约束去重 | doc_id → tender_documents，旧锚点只读 |
+| `tender_official_templates` | `id` | `template_code text, template_name text, storage_path text, field_schema jsonb` | doc_id, template_code 唯一 | doc_id → tender_documents，已引用版保留 |
+| `kb_nodes` | `id` | `category_tab text, title text, wiki_markdown text` | category_tab, parent_id | parent_id → 本表，禁环，非空节点禁止删除 |
+| `kb_assets` | `id` | `asset_type text, title text, storage_path text, structured_meta jsonb, ocr_review_status text, asset_key uuid, version int` | asset_key, version 唯一，元数据 GIN | node_id → kb_nodes，替换保留旧绑定 |
+| `history_bids` | `id` | `source_kind text, bid_outcome text, title text, bid_code text, submitted_at date, storage_path text, reusable_blocks jsonb, sanitized_legacy_entities boolean` | source_kind, bid_outcome, submitted_at，系统归档每项目唯一 | project_id 可空 → projects，撤下时同步禁用索引，保留原快照 |
+| `knowledge_embeddings` | `id` | `source_type text, source_id bigint, source_version int, chunk_index int, content_excerpt text, embedding vector(1536)` | 来源、版本、块序号唯一，向量 HNSW | 逻辑引用 kb_assets 或 history_bids，校验后入库，来源失效即撤销检索 |
+| `clause_matches` | `id` | `matched_asset_ids bigint[], risk_level text, decision_source text, rule_code text, rule_version int, reasoning_chain jsonb, human_action text, human_reason text, confirmed_by uuid, confirmed_at timestamptz` | project_id, risk_level，保留规则和人工依据 | project_id → projects，clause_id → tender_clauses，confirmed_by → user_profiles |
+| `bid_pricing_items` | `id` | `line_no int, item_name text, qty numeric(12,2), unit_price_wan numeric(14,4), subtotal_wan numeric(14,2), is_spare_part_group boolean, revision bigint` | project_id, revision, line_no 唯一 | project_id → projects，按版本留痕 |
+| `bid_sections` | `id` | `sort_order int, title text, is_mandatory boolean, render_mode text, mapped_scoring_ids bigint[], bound_asset_ids bigint[], human_content text, ai_draft_content text, placeholder_count int, content_sha256 text, confirmed boolean, version int` | project_id, parent_id, sort_order | project_id → projects，parent_id → 本项目章节，禁环 |
+| `bid_section_versions` | `id` | `version int, human_content text, content_sha256 text, saved_by uuid` | section_id, version 唯一 | section_id → bid_sections，saved_by → user_profiles，只追加 |
+| `layout_configs` | `id` | `page_settings jsonb, input_revision bigint, last_diff_chars int, last_diff_verified_at timestamptz` | project_id, input_revision 唯一 | project_id → projects，保留复验证明 |
+| `review_decisions` | `id` | `reviewer_id uuid, decision text, waived_clause_ids bigint[], issue_refs jsonb, reason text, input_revision bigint, snapshot_export_path text` | project_id, input_revision，豁免理由去空白后至少 8 字 | project_id → projects，reviewer_id → user_profiles，只追加 |
+| `export_snapshots` | `id` | `request_id uuid, input_revision bigint, manifest jsonb, created_by uuid` | request_id 唯一，清单绑定决定、版本、格式、存储键及校验值 | project_id → projects，created_by → user_profiles，只追加 |
+| `rule_configs` | `id` | `version int, cert_warn_days int, star_symbols text[], limit_warn_pct numeric(5,2), required_pages text[]` | version 唯一，天数 1–730 | 归属组织，只追加，恢复也生成新版本 |
+| `engine_settings` | `id` | `offline_enabled boolean, version int` | version 唯一 | 归属组织，按版本追加，禁止存密钥 |
+| `audit_logs` | `id` | `actor_id uuid, action text, target_type text, target_id text, request_id uuid, result text` | created_at desc，request_id 关联动作 | actor_id → user_profiles，目标仅引用代号，永久追加 |
+| `llm_outbound_logs` | `id` | `actor_id uuid, project_id bigint, skill_name text, doc_id bigint, segment_ref text, request_id uuid, redacted boolean, status text, latency_ms int` | request_id, status，按请求关联发起与结果 | actor_id → user_profiles，项目和文档按需引用，只追加 |
+
+`export_snapshots` 与 `engine_settings` 是为不可变快照和组织离线开关拟增的支撑表。阶段 0 用任务表示，每个项目初始化六条阶段记录。成员角色限定 `specialist / supervisor / admin`，文档类型限定 `primary_tender / addendum`。历史来源限定 `system_archive / local_upload`，结果限定 `won / submitted / lost`。章节渲染模式限定 `narrative / deterministic_table / official_template`。清洗通过前 `sanitized_legacy_entities` 默认为假，历史内容不进检索。
 
 六张底表是**同一版数据的六个查询视图**。项目元数据来自 `projects`。红线、评分、资格、供货与参数分别来自按类型筛选的 `tender_clauses` 和结构化约束。第六章范本来自 `tender_official_templates`。同一条款可被多个视图引用，同一事实只改一处。章、条、页、坐标或 XML 节点、文档版本与包号组成锚点。DOCX 先保留节点路径，再用锁定的字体和渲染器映射预览页，定位不唯一时提示人工核对。
 
-### RLS 与文件隔离
+### 3.3 权限隔离（RLS）与文件隔离矩阵
+| 角色 | 业务表读/写范围 | 文件存储桶访问范围 | 校验实现位置（数据库 RLS + 后端鉴权） |
+| --- | --- | --- | --- |
+| 未登录或已停用 | 无业务访问 | 无 | 接入层拒绝，数据库及私桶默认拒绝 |
+| 同组织有效成员（专员、主管、管理员） | 一期共享业务数据，由后端办理写入和人工确认，台账只读 | 本组织经授权的上传、带水印预览和定稿下载 | 会话、成员有效性、组织 RLS、服务端阶段与版本复核 |
+| 受控账号管理者 | 仅通过认证后台或管理脚本建号、停用和重置 | 管理操作不额外授予原件读取权 | 服务端受控通道，成员不得自改角色、组织和状态 |
+| 后台任务和助手 | 任务按发起成员权限与对象授权执行，助手只能提出建议 | 限本次任务的对象，助手不持有桶凭据 | 发起、领取和落库均复核，隔离任务目录与模型出口 |
+| 其他组织成员 | 不得读写、关联、召回或查看任务 | 不可下载或签发链接 | 查询条件、复合外键、存储策略与 RLS 同时约束 |
 
 1. 除 `/login`、`/health` 外，页面、插件、API、流式连接和下载一律验证会话及有效成员，未登录返回 401，网页跳回登录。关闭公开注册。每次写入、任务领取和发布前复核成员状态。
 2. 所有业务表启用 RLS，策略限定 `authenticated`，用 `(select auth.uid())` 取当前成员组织。读用 USING，写同时检查 WITH CHECK。需要避免成员表递归时使用 `private` 下最小权限函数，固定空 `search_path`，回收公共执行权，只授予策略需要的权限。组织内共享，`owner_user_id` 与 `role` 先用于留痕和二期收紧。
@@ -77,25 +158,59 @@ flowchart TB
 4. 私桶按 `orgs/{org_id}/` 加随机对象键存放，存储策略与业务记录双检。授权后由服务端取最长 5 分钟的签名访问权，原文核对走账户别名水印预览，禁止公开桶、跨组织链接和日志记录签名参数。停用后不能再申请或经代理访问。
 5. 外键及 RLS 列建 B-tree，常用复合索引为 `(org_id,status,bid_deadline)`、`(org_id,project_id,risk_level)`、`(org_id,created_at desc)`。资产元数据用 GIN `jsonb_path_ops`，向量用 HNSW `vector_cosine_ops`。先按组织、来源、版本及清洗状态限定候选，再合并关键词与向量排名并去重。回归同时检查召回率及另一组织返回 403 或空集。
 
-## 4. 模块间接口、外部服务与外发范围
+---
 
-### 应用接口
+## 4. 模块接口契约与外部服务边界
 
-下表为拟定的同源接口，项目路径前缀 `/api/projects/{id}` 简写为 `P`。每个修改请求带唯一请求标识，已有对象带期望版本。成功回传新版本及受影响阶段，长任务返回 202 与任务标识，版本冲突返回 409 并提示刷新，越权返回 403 或空集，参数错误仅给出位置和中文修正办法。界面不显示异常栈。
+### 4.1 核心 API 契约
 
-| 调用 | 输入与返回 | 服务端约束 |
-| --- | --- | --- |
-| `POST /login`、`POST /api/logout`、`GET /api/projects` | 会话、项目过滤与进度摘要 | 受控建号，组织来自有效成员。退出销毁会话 |
-| `POST /api/projects`、`POST P/package`、`POST P/addenda` | 招标文件与选填元数据 → 项目和任务。包号 → 拆解任务。补遗 → 差异与受影响条款 | 一项目一包。文档按项目、类型与内容摘要去重。选包限人工，补遗仅在开标前进入在编版本 |
-| `GET P/tables`、`GET P/preview`、`POST P/clauses/confirm` | 版本、锚点、条款集合 → 六表、带水印页面或已确认与跳过清单 | 只接受有效来源。批量过滤所有关键或低置信度项，逐条操作写入操作者与时间 |
-| `POST /api/kb/assets`、`POST /api/history-bids`、`POST P/archive` | 资料、新版本、成品或归档方式 → 资产、历史记录或清洗任务 | 版本覆盖、删改与归档二次确认，中止不沉淀。清洗与索引成功后才能复用 |
-| `POST P/matches/recompute`、`POST P/pricing/import`、`POST P/decisions` | 生效规则、报价参数、证据、取舍与理由 → 分项结果、依据、风险与遗留 | 先校验整批再写入。报价由人确认，人工说明不能改变规则颜色 |
-| `PUT P/outline`、`PUT P/sections/{sid}`、`POST P/sections/{sid}/restore` | 目录、引用、正文或旧版本 → 覆盖缺口、占位符、快照与版本 | 拒绝修改法定一级目录和确定性表格。新版本与阶段联动在同一事务提交 |
-| `POST P/stages/{n}/confirm`、`POST P/layout`、`POST P/review`、`POST P/exports` | 当前版本、排版配置、人工决定与格式 → 状态、证明、问题或导出任务 | 阶段 6 确认只随定稿成功提交。人工二次确认绑定具体对象、动作和版本，重放请求返回原结果 |
-| `POST P/assistant`、`GET /api/jobs/{id}`、`POST /api/jobs/{id}/retry`、`POST /api/jobs/{id}/cancel` | 阶段、技能、引用 → 建议流或任务进度与检查点 | 任务归属及阶段重验，断线可续读。取消后丢弃迟到结果 |
-| `PUT /api/settings/rules`、`PUT /api/settings/offline`、`GET /api/settings/records` | 参数、离线开关、分类筛选 → 规则版本、重算任务、只读状态或台账 | 仅四类规则参数可调，配置及切换均有审计。后台任务在独立页签查看 |
+下表为拟定的同源接口，项目路径前缀 `/api/projects/{id}` 简写为 `P`。每个业务修改请求带唯一请求标识，已有对象带期望版本。成功回传新版本及受影响阶段，长任务返回 202 与任务标识，版本冲突返回 409 并提示刷新，越权返回 403 或空集，参数错误仅给出位置和中文修正办法。统一返回业务错误 `{code, message, detail}`，`code` 仅用业务枚举，`message` 说明发生了什么和如何处理，`detail` 只给可公开的字段位置或请求代号。禁止返回原始堆栈、SQL、内部路径和系统错误码。登录页与健康检查沿用规格固定路径，登录提交通过 `/login` 同源处理。
 
-### 对话与七项技能
+以下 Schema 名称为接口约定，详细字段与样例按批写入 `apps/contracts/openapi.json`。`Member` 为本组织有效会话，`Human` 另要求明确人工动作。`Write` 表示请求标识和已有对象的期望版本，`Change` 返回版本及待复核阶段，`Job` 含任务标识与状态。修改请求同键同参数返回首次结果，同键不同内容拒绝并返回 409。
+
+| Method & Path | 角色/鉴权 | 入参 Schema | 成功出参 Schema | 幂等性 / 典型错误码 |
+| --- | --- | --- | --- | --- |
+| `GET /health` | 公开 | `无` | `Health{status}` | 只读，503 不暴露依赖明细 |
+| `POST /login` | 公开 | `LoginForm` | `Session{alias,expiresAt}` | 401，失败限流，重复提交不重复建会话 |
+| `DELETE /api/sessions/{id}` | Member | `当前非凭证代号` | `204` | 重复退出无副作用 |
+| `GET /api/projects` | Member | `ProjectFilter{keyword,status}` | `ProjectPage{items,progress,risks}` | 只读，401 |
+| `POST /api/projects` | Human | `Write + TenderFile + 选填元数据` | `Project{id,revision} + Job` | 413/415，按请求去重 |
+| `POST P/packages` | Human | `Write + PackageRef` | `Job` | 只选一个有效包，409 |
+| `POST P/addenda` | Human | `Write + TenderFile` | `Job → Delta{changed,anchors}` | 按项目、类别与内容去重，开标后拒绝 |
+| `GET P/tables`、`GET P/previews` | Member | `Revision / Anchor` | `SixTables / WatermarkedPage` | 只读，失效来源 409 |
+| `POST P/clause-confirmations` | Human | `Write + ClauseSet{items,mode,edits}` | `Change + Confirmed{accepted,skipped}` | 批量跳过关键或低置信度项，422 |
+| `POST /api/knowledge-assets`、`POST /api/history-bids` | Human | `Write + AssetFile / FinishedBid` | `AssetRef / HistoryRef + Job` | 类型或大小不符 415/413，替换二次确认 |
+| `PATCH /api/knowledge-assets/{id}`、`PATCH /api/history-bids/{id}` | Human | `Write + ReviewFields / Outcome` | `Change + Job` | 带版本复核或更新，409 |
+| `DELETE /api/knowledge-assets/{id}`、`DELETE /api/history-bids/{id}` | Human | `Write + Confirmation` | `Change` | 二次确认，撤下索引，重复无副作用 |
+| `POST P/archives` | Human | `Write + Archive{mode,confirmation}` | `Change + 可选 HistoryRef` | 按项目防重复，中止不沉淀 |
+| `POST P/match-recalculations` | Member | `Write + RuleVersion` | `Job → MatchSet` | 过期规则 409 |
+| `POST P/price-imports`、`PUT P/prices` | Human | `Write + Sheet / PriceRows + 确认` | `Preview / Change + PriceTotals` | 先预检再整批确认，错误行 422 |
+| `POST P/decisions` | Human | `Write + Choice{clause,action,reason}` | `Change + Risk` | 缺理由 422，说明不改风险颜色 |
+| `PUT P/outlines/{id}` | Human | `Write + OutlineTree` | `Change + Coverage` | 法定一级结构不可改，422 |
+| `PUT P/sections/{id}`、`POST P/sections/{id}/restorations` | Human | `Write + TextEdit / SourceVersion` | `Change + SectionVersion` | 表格禁止手改，旧版冲突 409 |
+| `POST P/stages/{no}/confirmations` | Human | `Write + Confirmation` | `StageState + Change` | 越级 409，阶段 6 随定稿提交 |
+| `POST P/layouts` | Human | `Write + LayoutConfig` | `Job → DiffProof` | 复验失败阻断，409 |
+| `POST P/reviews`、`POST P/waivers` | Human | `Write + ProofRef / Waiver{issue,reason,confirmation}` | `ReviewReport / DecisionRef` | 过期证明 409，理由不足 422 |
+| `POST P/exports` | Human | `Write + Export{review,formats,confirmation}` | `Job → SnapshotRef` | 未放行 409，格式为空 422，同键取原快照 |
+| `GET P/exports/{id}` | Member | `SnapshotRef + Format` | `AuthorizedFile` | 只读，未发布或无权拒绝 |
+| `POST P/assistant-requests` | Member | `Write + SkillRequest{stage,skill,refs}` | `SuggestionStream / Job` | 技能或动作越权 403，阶段错误 409 |
+| `GET /api/jobs/{id}`、`POST /api/jobs/{id}/retries`、`POST /api/jobs/{id}/cancellations` | Member | `JobRef，变更附 Write` | `JobProgress / Job` | 断线续读，过期重试 409，取消丢弃迟到结果 |
+| `PUT /api/settings/rules`、`PUT /api/settings/offline-modes` | Human | `Write + RuleParams / OfflineFlag` | `Change + 可选 Job` | 四类参数白名单，越界 422，切换有审计 |
+| `GET /api/settings/records` | Member | `RecordFilter{type,period}` | `RecordPage` | 只读，禁止跨组织筛选 |
+
+> 错误示例 `{ "code": "STALE_VERSION", "message": "项目已有更新，请刷新后核对改动。", "detail": {} }`。错误码仅供客户端分流，界面只显示中文提示。
+
+### 4.2 外部服务与大模型调用外发边界
+| 外部服务 / 模型 | 触发场景 | 允许外发的脱敏字段 | 严禁外发的内容（PII / 密钥 / 原文） | 超时、限流、重试与降级策略 |
+| --- | --- | --- | --- | --- |
+| Supabase Auth / PostgreSQL / Storage | 登录、存取、签名和检索 | 仅同环境私网按组织处理授权对象，无公网外发 | 向第三方传原件、身份、凭据或签名链接 | 常规读取超时 5 秒，单请求最多重试 1 次。长任务异步，写超时先查请求记录，鉴权异常拒绝访问 |
+| DeepSeek API | 阶段内建议、解读、起草与简报 | 当前技能必需的去标识化事实、类别、位置代号 | 原文、原图、PII、真实客户、密钥、链接和完整历史 | 每组织先限 1 路，首响应 15 秒、总计 60 秒。限流或超时转本地规则，人工重试另记账 |
+| 本机 OCR、解析和向量化 | 扫描、建索引、页码定位 | 同机处理授权页与清洗片段，无外发 | 原图、片段、凭据传第三方 | OCR 单页 60 秒，初始并发 1，瞬时故障按检查点重试 1 次，再失败转人工复核 |
+| 本机 LibreOffice | 预览与导出 | 仅本机读取冻结清单 | 原件、正文与链接传第三方 | 每任务初始 180 秒，单并发，隔离重试 1 次，失败保留上个已验证版本 |
+
+超时和并发数均为拟测的保护上限，性能验收仍按规格 §8。M0 校准资源限额，M7 复核完整负载。每次重试先验证权限、输入版本和幂等条件。
+
+**对话与七项技能**
 
 `skill-filesystem` 只读加载 `bidding-skills/<name>/SKILL.md` 中当前阶段需要的技能。`skill-office` 仅在通过裁剪验证后处理授权对象。网页与助手共享状态机，助手无确认、豁免或导出工具。所有回复标注「AI 建议，请以原文和规则校验为准」，引用不足则提示核对。
 
@@ -114,9 +229,13 @@ flowchart TB
 - **台账与离线**。出站前先追加时间、组织、操作者代号、用途、项目/文件/段落代号和脱敏状态，失败则禁止发送。结束追加状态和延时，不记录正文。无密钥、选择离线或服务不可用时保留本地确定性功能。演示只展示明确标注的样本结果，真实项目缺信息保持待补充。离线开关不能在缺密钥时强制联网。
 - **其他服务**。Supabase 承担认证、私有文件与结构化数据。本机 OCR、嵌入、Office 转换无公网外发。外部电子招投标平台无接口、无账号托管，人工下载后自行交标。
 
-## 5. 关键流程与一致性
+---
 
-### 上传、选包与增量复核
+## 5. 关键业务流程与状态一致性
+
+### 5.1 核心主流程时序图
+
+**上传、选包与增量复核**
 
 ```mermaid
 sequenceDiagram
@@ -140,8 +259,9 @@ sequenceDiagram
     else 补遗
         A->>A: 只匹配已选包和公共条款的增量
     end
-    A->>D: 切章并硬扫星号、否决词和表格
-    D-->>A: 规则事实与第六章范本
+    A->>D: 解析章节、表格与范本边界
+    D-->>A: 带坐标的文本、表格与第六章范本
+    A->>A: 调用领域规则硬扫星号、否决词和表格
     A->>G: 最小字段提取或离线演练
     G-->>A: 带来源的候选项
     A->>A: 核对输入版本、归并去重、更新六表与审计
@@ -151,37 +271,7 @@ sequenceDiagram
 - 主文件、补遗与成品历史限 PDF/DOCX ≤50 MB，知识库另收 PNG/JPG/JPEG ≤20 MB，报价模板限 CSV/XLSX/XLS ≤20 MB。检查扩展名、大小、MIME、适用的魔数与内部结构，CSV 验编码、表头和列类型。仅取数据值，不执行宏、公式、链接或内嵌指令。未知格式和压缩展开超限的文件不进入处理队列。
 - OCR 置信度取 0–1，条款置信度取 0–100，统一换算后比较 85% 门槛。缺置信度视为待核对。底表按项目和版本一次切换。补遗只替换新增、删除和变化的条款，保留旧版本及确认历史。取消、冲突或无法匹配时保留上一版，待核对差异未处理前不能沿用旧确认定稿。
 
-### 阶段转换与确定性规则
-
-```mermaid
-stateDiagram-v2
-    [*] --> locked
-    locked --> not_started: 拆解及前置就绪
-    not_started --> in_progress: 人工开始
-    in_progress --> confirmed: 人工确认
-    confirmed --> in_progress: 修改
-    confirmed --> needs_review: 上游发生实质变更
-    in_progress --> needs_review: 上游发生实质变更
-    needs_review --> in_progress: 前置通过后复核
-    not_started --> locked: 前置确认失效
-```
-
-状态与访问权分开检查。每次操作锁定项目版本并核对阶段 1 至当前阶段之前均为 `confirmed`。本阶段修改重开本阶段，所有已开始或已确认的下游变为 `needs_review`，未开始的下游锁定。允许定位到最早可整改的位置，未满足前置时不得执行后续业务操作。重新确认逐级推进，旧确认、旧终检和旧豁免仅供追溯。阶段 6 的完成转换与快照发布同事务提交。
-
-| 阶段 | 人工确认的前提与结果 |
-| --- | --- |
-| 1 解读 | 12 板块按原型导航，展示判断来源、置信度、风险、章/条/页和高亮。未核对关键项或低置信度项不得通过。确认条款只表示读懂要求，材料风险仍由阶段 2 计算 |
-| 2 匹配 | 先算规则，再混合召回，仅请模型解释红黄缺口。材料、报价与缺口处理均有人确认。补件须重算变绿才闭环，查历史或人工说明保留原色。暂不响应理由至少 8 字并在终审复核 |
-| 3 大纲 | 第六章一级目录锁定。已映射有效评分项的去重集合等于应覆盖集合，必答章节齐全，空标题为零，删除二次确认。无评分项时核对来源，禁止把抽取失败当成全覆盖 |
-| 4 填充 | 人工选择追加或二次确认覆盖。草稿与正文分字段、分写入口。保存自动快照，回滚产生新版本。逐章确认，固化有序正文和表格基线，残留占位符进入终审清单 |
-| 5 排版 | 附件、模板、签章框、目录与字体检查通过，正文逐段内容、顺序和表格单元格一致，新增与删除字符数均为零，保存可展开证明 |
-| 6 终审 | 当前版本通过五类扫描并完成人工处置。导出须勾选 DOCX、PDF 至少一项，红项逐项处理并履行二次确认，生成成功后返回快照 |
-
-**规则与金额**。默认临期 60 天（1–730），星号符号取 `*`、`★`、`▲`，限价临近提醒默认 95%（原型 50%–100%），合同关键页默认盖章、签订日期和供货范围。开放参数不能放宽招标文件硬约束。保存新规则版本后重算知识库及在编项目，按输入与结果变化标记待复核，定稿只读。证书以投标截止日核验，知识库独立按当日提示。业绩按有效合同去重，资格门槛内的合同不再加分。
-
-数量 `numeric(12,2)`、万元单价 `numeric(14,4)`、万元小计与限价 `numeric(14,2)`。服务端使用 Decimal，接口以十进制字符串传递。按招标精度统一计算分项并求和，若输入会导致隐性舍入差异则提示核对后再确认。总价统一换算人民币大写，驱动《开标一览表》《分项报价表》《商务偏离表》《技术偏离表》及封面与终审。报价导入、人工更改、补遗限价变更均需刷新依赖。主样本有效报价数 ≤5 取全体均值，6–10 两端各剔一项，>10 两端各剔两项，基准价精确到万元小数点后六位。试算得分为 `35 − 0.5 × 偏差百分数`，限 25–45 分，保留两位。基准价及整机价不得用零作除数，假设试算单独标注，不能写回真实报价。
-
-### 排版、终审与定稿
+**排版、终审与定稿**
 
 ```mermaid
 sequenceDiagram
@@ -223,14 +313,56 @@ sequenceDiagram
 3. **五类终检**。① 未闭环红项 ② 正文与表格剩余 `【待补充】` ③ 三大雷区 ④ 阶段 2 暂不响应遗留 ⑤ 0 字 Diff 复验。三大雷区分别检查全篇金额与大写、项目编号、招标人、工期及有效期同源一致，旧甲方与旧项目名残留为零，签章位齐备且公告日 ≤ 落款日 ≤ 开标日。结果携带规则编号、阶段、对象、锚点与处理状态，支持「打开位置」和整改后返回。
 4. **放行与归档**。未闭环红项默认阻断。逐条豁免需满足理由长度、二次确认及永久审计，不能绕过前置确认、版本一致性和正文 Diff。存在有效豁免时所有选定格式首页附《未闭环风险自查提示页》，重排目录并复验。先写私有候选对象，再校验版本、文件清单与权限，最后以单个数据库事务发布快照。失败清理未引用候选，重试按请求标识复用结果。归档引用定稿快照，线下已投须明确确认并关联成品，中止项目仅移出活跃列表。删除历史条目不得级联删除定稿、决策或审计。
 
-## 6. 部署架构
+### 5.2 状态机与上游变更联动
+
+- **关键状态流转。** 只接受使用者明确确认。AI 无权替代任何阶段的人工决定。
+- **上游改动联动与幂等保证。** 写入先核对请求和版本，重试复用原记录。长任务按租约与检查点恢复，完成后再验证输入，旧结果不得覆盖新版本。
 
 ```mermaid
+stateDiagram-v2
+    [*] --> locked
+    locked --> not_started: 拆解及前置就绪
+    not_started --> in_progress: 人工开始
+    in_progress --> confirmed: 人工确认
+    confirmed --> in_progress: 修改
+    confirmed --> needs_review: 上游发生实质变更
+    in_progress --> needs_review: 上游发生实质变更
+    needs_review --> in_progress: 前置通过后复核
+    not_started --> locked: 前置确认失效
+```
+
+状态与访问权分开检查。每次操作锁定项目版本并核对阶段 1 至当前阶段之前均为 `confirmed`。本阶段修改重开本阶段，所有已开始或已确认的下游变为 `needs_review`，未开始的下游锁定。允许定位到最早可整改的位置，未满足前置时不得执行后续业务操作。重新确认逐级推进，旧确认、旧终检和旧豁免仅供追溯。阶段 6 的完成转换与快照发布同事务提交。
+
+| 阶段 | 人工确认的前提与结果 |
+| --- | --- |
+| 1 解读 | 12 板块按原型导航，展示判断来源、置信度、风险、章/条/页和高亮。未核对关键项或低置信度项不得通过。确认条款只表示读懂要求，材料风险仍由阶段 2 计算 |
+| 2 匹配 | 先算规则，再混合召回，仅请模型解释红黄缺口。材料、报价与缺口处理均有人确认。补件须重算变绿才闭环，查历史或人工说明保留原色。暂不响应理由至少 8 字并在终审复核 |
+| 3 大纲 | 第六章一级目录锁定。已映射有效评分项的去重集合等于应覆盖集合，必答章节齐全，空标题为零，删除二次确认。无评分项时核对来源，禁止把抽取失败当成全覆盖 |
+| 4 填充 | 人工选择追加或二次确认覆盖。草稿与正文分字段、分写入口。保存自动快照，回滚产生新版本。逐章确认，固化有序正文和表格基线，残留占位符进入终审清单 |
+| 5 排版 | 附件、模板、签章框、目录与字体检查通过，正文逐段内容、顺序和表格单元格一致，新增与删除字符数均为零，保存可展开证明 |
+| 6 终审 | 当前版本通过五类扫描并完成人工处置。导出须勾选 DOCX、PDF 至少一项，红项逐项处理并履行二次确认，生成成功后返回快照 |
+
+**规则与金额**。默认临期 60 天（1–730），星号符号取 `*`、`★`、`▲`，限价临近提醒默认 95%（原型 50%–100%），合同关键页默认盖章、签订日期和供货范围。开放参数不能放宽招标文件硬约束。保存新规则版本后重算知识库及在编项目，按输入与结果变化标记待复核，定稿只读。证书以投标截止日核验，知识库独立按当日提示。业绩按有效合同去重，资格门槛内的合同不再加分。
+
+数量 `numeric(12,2)`、万元单价 `numeric(14,4)`、万元小计与限价 `numeric(14,2)`。服务端使用 Decimal，接口以十进制字符串传递。按招标精度统一计算分项并求和，若输入会导致隐性舍入差异则提示核对后再确认。总价统一换算人民币大写，驱动《开标一览表》《分项报价表》《商务偏离表》《技术偏离表》及封面与终审。报价导入、人工更改、补遗限价变更均需刷新依赖。主样本有效报价数 ≤5 取全体均值，6–10 两端各剔一项，>10 两端各剔两项，基准价精确到万元小数点后六位。试算得分为 `35 − 0.5 × 偏差百分数`，限 25–45 分，保留两位。基准价及整机价不得用零作除数，假设试算单独标注，不能写回真实报价。
+
+---
+
+## 6. 部署架构与环境配置
+
+### 6.1 部署拓扑（本地跑通 → 预发 → 生产）
+```mermaid
 flowchart TB
-    L["本地 Docker Compose<br/>脱敏样本、离线验收"] --> T["阿里云 HTTPS 预发<br/>容量、权限、备份恢复演练"]
-    T --> H{"负责人授权发布"}
-    H -->|通过| P["已有域名与 HTTPS 入口"]
-    subgraph Host["阿里云自有服务器 · 私有网络"]
+    L["本地部署 · Docker Compose"] --> I["团队联调、独立复测和评审"]
+    I --> U{"项目负责人本地试用通过？"}
+    U -->|未通过| F["本地修复并重新验证"]
+    F --> I
+    U -->|未确认| Wait["留在本地等待"]
+    U -->|明确通过该版本| T["阿里云 HTTPS 预发<br/>同版本复测与恢复演练"]
+    T --> H{"预发复测通过<br/>且负责人授权生产？"}
+    H -->|否| Stop["停止发布"]
+    H -->|是| P["生产域名与 HTTPS 入口"]
+    subgraph Host["阿里云自有服务器 · 生产私网"]
         P --> Web["DSH 与 FastAPI"]
         Web --> Data["Supabase 私有数据与存储"]
         Web --> Jobs["限流队列"]
@@ -241,11 +373,29 @@ flowchart TB
     Out --> Model["DeepSeek API"]
 ```
 
-- **本地**。按锁文件启动独立环境。无密钥跑双组织与六阶段回归，样本只读挂载。检查整条访问路径和中文字体。同一构建产物进入预发。
-- **预发**。与生产分离账号、组织、私桶和数据库。为满足扫描原图不外发，本稿按自有服务器内的 Supabase 私有存储与数据服务估算容量，包含本地向量模型开销。若目标规格不足，先报告分项峰值与可选部署方式，不能把原图迁往未获批的外部服务。
-- **生产交接**。S5 按批准后的部署流程执行，须项目负责人明确授权。仅 HTTPS 入口对外，TLS 1.2+，会话 Cookie 启用 `HttpOnly`、`Secure`、`SameSite=Lax`。数据库、存储与任务端口限私网。发布前备份数据库与对象清单，校验恢复后能按快照重新取件。异常先停新任务与导出，回退至兼容镜像并核对迁移和检查点。S3 不持有生产凭证，不执行生产发布。
+1. **本地开发与部署。** S3 用 Docker Compose 在本机启动网页、API、数据库、认证、私有存储、队列及文档处理。端口只绑定回环地址，浏览器走同源本地入口。开发库和负责人试用库分开，样本只读挂载，默认无模型密钥、无外发。M0 用本地资源限额模拟目标机，全程不连接阿里云环境。
+2. **本地集中验收。** 先由团队在干净环境验证构建、启动、双组织、离线全流程、重启恢复和中文字体。S3 在负责人本机启动相同版本，给出本地地址、脱敏样本和一页清单。按[本地交付步骤](bid-workbench-v1.plan.md#工作顺序)完成实际操作。记录候选提交、镜像摘要、迁移版本、验收日期和负责人明确结论，不保存凭据及文件正文。
+3. **上云前核对。** 功能或修复 PR 合并只代表代码获批。现有合并路由会通知 S5 部署预发，须在首次代码合并前核实 S5 能检查上述记录并在缺失时停止。路由通知、团队测试通过与负责人未回复均不能替代授权。版本不符或验收失败先在本地修复，复测后重新确认。通过前禁止向阿里云预发或生产部署，也不上传试用数据。
+4. **阿里云预发。** S5 仅在本地验收明确通过后交付同一版本，隔离账号、组织、私桶和数据库，重新配置环境，不复制本地业务数据。按自有服务器内的数据服务、私有存储与本地向量模型验证实际容量，复测 HTTPS、权限、OCR、文档转换及备份恢复。容量不足先限流复测，新增费用、改变数据边界或整体方案另报负责人决定。
+5. **生产交接。** 预发复测通过后仍须项目负责人另行明确授权生产，由发布岗核对 `RELEASE_APPROVAL` 和版本。仅 HTTPS 入口对外，TLS 1.2+，会话 Cookie 启用 `HttpOnly`、`Secure`、`SameSite=Lax`。数据库、存储与任务端口限私网。发布前备份数据库与对象清单，校验恢复后能按快照重新取件。异常先停新任务与导出，回退至兼容镜像并核对迁移和检查点。S3 不持有生产凭证，不执行生产发布。
 
-## 7. 安全、日志与监控
+### 6.2 资源预算与环境变量清单（只列变量名，严禁写真实值）
+| 环境 | 承载组件 | 预估 CPU / 内存峰值 | 必需环境变量名 | 用途 |
+| --- | --- | --- | --- | --- |
+| 本地 | Web、API、任务、OCR、Office、认证、数据库、存储、嵌入 | 分档试验上限 4 vCPU / 8 GiB、8 vCPU / 16 GiB，峰值待测 | `APP_BASE_URL`、`DATABASE_URL`、`SUPABASE_URL`、`SUPABASE_ANON_KEY`、`STORAGE_BUCKET`、`OFFLINE_MODE`、`DOC_CONCURRENCY` | 开发、限额试验与独立试用库，无模型密钥 |
+| 阿里云预发 | 同版本全栈、HTTPS、备份恢复 | 暂按全栈 8 vCPU / 16 GiB 做试验预算，待核对已有主机及常驻负载 | 本地同名变量（独立配置）、`TLS_CERT_PATH`、`TLS_KEY_PATH`、`BACKUP_PATH`，在线另需 `DEEPSEEK_API_KEY` | 负责人本地通过后，复核资源、权限、在线连接和回退 |
+| 生产 | 同一版本，数据库与文件仅内网可达 | 暂参照预发预算，实际峰值和余量以预发复测为准 | 预发同名变量（生产隔离配置）、发布入口 `RELEASE_APPROVAL` | S5 核验授权、发布版本与备份，S3 不接触生产凭据 |
+
+**预算假设，不代表已购配置或实测。** 现有资料只确认一期同组织 1–2 人，缺主机型号、核数、内存、磁盘余量、常驻服务基线和真实扫描页占比。拟用 8 vCPU / 16 GiB 作为一档试验上限，分配 Web 与 API 2 核 / 3 GiB、数据库与存储 2 核 / 4 GiB、OCR 与 Office 错峰共用 2 核 / 4 GiB、嵌入 1 核 / 2 GiB、系统余量 1 核 / 3 GiB。低档比较排队与峰值变化。按同一时间窗读取整机及各进程数据，不能把错峰的单项峰值当作实测整机峰值。目标机规格核实后须再按实际限额本地模拟。未经本地验收不连接云端，不据此采购或扩容。
+
+---
+
+## 7. 安全、可观测性与回滚预案
+
+- **输入与防注入**。上传、用户输入和模型结果均须通过边界 Schema。数据库走参数化语句，页面转义不可信内容，文件指令与系统控制分离。拒绝执行文档嵌入指令。
+- **日志与脱敏**。结构化 JSON 仅保留白名单字段。`request_id`、`user_id`、`project_id` 使用不可直接识别个人或项目的内部代号，缺失时留空，不写请求体、凭据或原文。
+- **健康检查与监控指标**。按 F1 对外仅开放 `/login` 和 `/health`。部署模板里的 `/healthz` 仅作内网探针，映射至 `/health`，不新增公开入口。向阶段六 `bands.yaml` 交付延迟、错误率、队列积压和失败指标。
+- **回滚方案**。迁移先加兼容字段，验证旧版读写后再切换，破坏性清理单独排期。预发演练回切上个镜像、核对迁移与对象摘要和恢复任务。已产生业务写入时优先向前修复，禁止用旧备份直接覆盖新增记录。
 
 | 关注点 | 采集及处理 |
 | --- | --- |
@@ -256,14 +406,18 @@ flowchart TB
 | 性能与告警 | 统计常规交互 P95 ≤1.5 秒、144 页纯文本解析 ≤90 秒且首进度 ≤10 秒、重算/雷区扫描/Diff 各 ≤2 秒。超时按步骤定位，OCR 与 Office 错峰限流。记录越权拒绝数、脱敏拦截数、外发请求与台账差额、Diff 失败和快照发布失败。台账不完整立即停用模型外发，证明缺失阻断发布 |
 | 备份恢复 | Supabase 定时备份与私有对象独立备份配对，保存清单和摘要。预发按同一时间点恢复，核验组织权限、决策、文件校验值与任务重试不重复发布。将演练结果交 S5 和 S6 |
 
-## 8. 首步 PoC 与后续验证
+---
 
-**M0 为 1–2 天的实施门禁，本规划 PR 未运行 PoC。** 按 [计划 M0](bid-workbench-v1.plan.md#工作顺序) 先构建，再做安全与离线验证，最后做单机资源验证。
+## 8. 首步 PoC 验证清单与回退门禁
 
-| 验证项 | 通过证据 | 未通过时 |
-| --- | --- | --- |
-| DSH 版本和插件 | 相同锁定输入可重复构建，插件实际加载，预览按指定锚点联动并显示当前账号水印 | 核实插件入口与构建格式，记录最小复现。打包持续阻断时交负责人评估 §7.1 方案 B |
-| 权限、出站、离线 | 运行时工具清单、受控路由、拒绝记录、模拟接收器字段与台账逐笔相符。无密钥及离线模式均无模型网络请求 | 不放行未受控插件，不允许绕过守卫或改为前端保存密钥 |
-| 单机资源 | 同规格限额下提供进程峰值、整机峰值、队列时延、两用户操作与任务完成记录。OCR 和 Office 可限流且无内存耗尽或丢任务 | 先限流错峰重测，记录目标规格缺口，未实测不标通过。持续阻断再报回退决策 |
+**仅规划，未做验证。** 规格 §7.3 规定 1–2 天验证窗口。按[排期总表](bid-workbench-v1.plan.md#里程碑与排期总表)，M0 两种人员情景均为 5.1–10.2 小时主动工时，加 2–5 小时机器等待，预计净历时 7.1–15.2 小时。窗口单列。完整版本从开工到本地交付，现有 3 岗净历时初估 58.8–124.2 小时，假设增设前端和后端各 1 岗则为 47.9–102.4 小时。人工等待另计。先验证构建、预览与安全，再测容量。只用本地隔离环境和脱敏样本。
 
-M2 再核对低置信度复核、清洗及本机向量召回，M3 验证 DOCX 节点到预览页的定位，M6 验证套打分页、附件和逐字复验，M7 在预发验证失效豁免、并发发布、全链路性能与恢复。各项证据归入对应里程碑 PR。
+| 编号 | 高风险技术验证项 | 验证方法 | 量化通过标准 | 不通过时的回退方案 | 时限 |
+| --- | --- | --- | --- | --- | --- |
+| P1 | DSH 固定版本插件和预览 | 按锁文件从干净环境构建，加载 `./client` lazy-CJS 插件，按样例锚点打开预览 | 两次构建均通过，预标页码与高亮全部命中，账号水印无遗漏 | 检查入口、格式和插件依赖。仅有对应修复时隔离对照候选，全部重测。持续阻断交负责人评估 §7.1 方案 B | 窗口第 1 天 |
+| P2 | 裁剪、外发与离线 | 核对启用清单和工具守卫，以本地接收器核对正常与拒绝路径，无真实模型调用 | 未登录、越阶段、非白名单和文件内指令成功执行数均为 0，模拟出站与台账逐笔相符，未脱敏字段 0，三种离线情形模型请求 0 | 关闭外发与相关工具，修复并重跑全部用例。不可降级绕过 | P1 通过后，第 1 天优先 |
+| P3 | 单机并发和队列 | 核实目标上限，在本地先测 DSH、FastAPI、OCR 与 Office，再叠加 Supabase 和嵌入，分别测 1 人和 2 人并发、扫描与转换 | 两组有峰值和等待记录，限流后内存耗尽、丢任务和重复提交均为 0。最小可测交互 P95 ≤1.5 秒，队列可恢复 | 错峰、限流后复测。缺目标参数记未验证，持续超限先定位瓶颈再请负责人决定是否评估方案 B | P2 通过后，窗口内最迟第 2 天 |
+
+每项附版本、环境限额、样本、命令、结果与脱敏证据。达标记通过，超限或行为不符记失败，缺数据或场景未跑记未验证。任一关键项失败或未验证均停在 M0，保留可复现用例。改变底座须项目负责人批准。预发布候选不构成上线许可，M0 不能证明真实云机容量、完整解析精度或整本交付性能。
+
+M2 核对低置信度复核、清洗及本机向量召回，M3 验证 DOCX 节点到预览页的定位，M6 验证套打分页、附件和逐字复验。M7 在本地验证过期豁免、并发导出、全流程性能与恢复。各批附验证证据，负责人只在完整版本就绪后集中试用。
