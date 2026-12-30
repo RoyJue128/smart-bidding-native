@@ -148,13 +148,23 @@ class RouteTest(unittest.TestCase):
             "S5-评审与发布官准备阿里云预发部署。生产上线仍须项目负责人授权。"
         ))
 
+    def test_fix_merged_only_verifies_locally_and_adds_regression_eval(self):
+        result = route.route("fix/bid-check", "merged")
+        self.assertEqual(len(result["tasks"]), 1)
+        self.assert_primary(result, route.S4, "verify")
+        self.assertNotIn(route.S5, [t["bot"] for t in result["tasks"]])
+        self.assertEqual(result["instruction"], (
+            "fix/bid-check 已合入 main。此阶段仅在本地回归验证并把该问题补成一条永久回归评测，不得提前部署阿里云。"
+            "只有完整版本在本地跑通、项目负责人亲自试用通过后，才由 S0-项目总管PMO 通知 "
+            "S5-评审与发布官准备阿里云预发部署。生产上线仍须项目负责人授权。"
+        ))
+
     def test_serial_handoffs_keep_original_assignment(self):
         for branch, event, bot, action, phrase in (
             ("intent/bid-check", "merged", route.S2, "spec", "specs/bid-check.spec.md"),
             ("spec/bid-check", "merged", route.S3, "plan", "plans/bid-check.plan.md"),
             ("feat/bid-check", "opened", route.S4, "verify", "只报告不改代码"),
             ("fix/bid-check", "opened", route.S4, "verify", "会失败的复现测试"),
-            ("fix/bid-check", "merged", route.S5, "deploy", "永久回归评测"),
         ):
             with self.subTest(branch=branch, event=event):
                 result = route.route(branch, event)
