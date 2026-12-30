@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 import subprocess
 
 import document_status
@@ -11,6 +10,17 @@ import document_status
 
 def git(*args: str, data: bytes = b"") -> bytes:
     return subprocess.check_output(["git", "--literal-pathspecs", *args], input=data)
+
+
+def merged_pr() -> dict:
+    """关联列表不含 changed_files，读取 PR 详情并再次核对写入范围。"""
+    repo = os.environ["GITHUB_REPOSITORY"]
+    number = int(os.environ["PR_NUMBER"])
+    pr = json.loads(subprocess.check_output(["gh", "api", f"repos/{repo}/pulls/{number}"]))
+    if (pr["number"] != number or pr["merged"] is not True or pr["base"]["ref"] != "main"
+            or pr["base"]["repo"]["full_name"] != repo or pr["merge_commit_sha"] != os.environ["MERGE_SHA"]):
+        raise RuntimeError("PR 详情与本次 main 合并不符，拒绝更新状态")
+    return pr
 
 
 def changed_documents(pr: dict) -> list[str]:
@@ -76,7 +86,7 @@ def publish(number: int, merge: str, paths: list[str]) -> str:
 
 
 if __name__ == "__main__":
-    pr = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())["pull_request"]
+    pr = merged_pr()
     paths = changed_documents(pr)
     result = publish(int(pr["number"]), pr["merge_commit_sha"], paths) if paths else "本次未修改阶段制品。"
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:

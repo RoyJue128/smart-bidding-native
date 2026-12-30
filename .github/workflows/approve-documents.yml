@@ -1,27 +1,60 @@
 name: 合并后更新阶段制品状态
 
 on:
-  pull_request_target:
-    types: [closed]
+  push:
     branches: [main]
 
 permissions: {}
 
 jobs:
+  identify-merge:
+    if: ${{ !github.event.created && !github.event.deleted && !github.event.forced }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      number: ${{ steps.lookup.outputs.number }}
+    steps:
+      - name: 只读核对进入 main 的合并提交
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # push 可能早于 GitHub 建好提交与 PR 的关联，短暂重试。仅向写作业传递数字。
+          for delay in 0 2 5; do
+            sleep "$delay"
+            number=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls?per_page=100" |
+              jq -r --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" '
+                [.[][] | select(.base.repo.full_name == $repo and .base.ref == "main" and
+                                .merged_at != null and .merge_commit_sha == $sha) | .number]
+                | if length > 1 then error("多个 PR 对应同一次合并") else .[0] // empty end')
+            if [[ "$number" =~ ^[1-9][0-9]*$ ]]; then
+              echo "number=$number" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "::error::无法确认该提交对应的已合并 PR，未写入。请核对关联后重跑。"
+          exit 1
+
   approve-documents:
-    if: github.event.pull_request.merged == true && github.event.pull_request.base.ref == 'main'
+    needs: identify-merge
+    if: needs.identify-merge.outputs.number != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: read
-    concurrency: approve-documents-${{ github.event.number }}
+    concurrency: approve-documents-${{ needs.identify-merge.outputs.number }}
     steps:
       - name: 仅用合并前的可信脚本，在独立治理分支提交状态
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          PR_NUMBER: ${{ needs.identify-merge.outputs.number }}
+          BASE_SHA: ${{ github.event.before }}
+          MERGE_SHA: ${{ github.sha }}
         shell: bash
         run: |
           set -euo pipefail
@@ -32,11 +65,12 @@ jobs:
           git fetch --no-tags origin main
           git merge-base --is-ancestor "$MERGE_SHA" origin/main
           git merge-base --is-ancestor "$BASE_SHA" "$MERGE_SHA^1"
-          # 不检出 PR 或合并后的代码。第一次安装工作流时，基线还没有更新脚本。
-          if ! git cat-file -e "$BASE_SHA:scripts/gates/approve_documents.py" 2>/dev/null; then
-            echo '首次安装，合并前无可信脚本。历史制品随治理 PR 回填。' >> "$GITHUB_STEP_SUMMARY"
+          # 无制品变更时（包括本次触发器升级）无需执行基线脚本。
+          if git diff --quiet "$BASE_SHA" "$MERGE_SHA" -- intent/ specs/ plans/; then
+            echo "PR #$PR_NUMBER 未修改制品目录，未创建提交。" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          # 不检出 PR 或合并后的代码，只从 push 前的 main 读取脚本。
           for script in document_status.py approve_documents.py; do
             git cat-file blob "$BASE_SHA:scripts/gates/$script" > "$script"
           done
