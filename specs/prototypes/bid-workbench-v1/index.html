@@ -137,28 +137,168 @@ button:disabled { opacity: 0.48; cursor: not-allowed; }
 .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hidden { display: none !important; }
 
-/* App Frame */
-.app-root { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+/* App Frame — Roy Studio Unified Collapsible Left Sidebar */
+.app-root { height: 100dvh; overflow: hidden; }
+.app-shell {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+  transition: grid-template-columns 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.app-shell.sidebar-collapsed {
+  grid-template-columns: 58px minmax(0, 1fr);
+}
 
-/* Topbar */
-.topbar {
-  height: 48px; min-height: 48px; padding: 0 14px;
-  background: var(--topbar-bg); backdrop-filter: blur(10px);
+/* Unified Left Sidebar */
+.sidebar {
+  height: 100dvh;
+  background: var(--sidebar);
+  border-right: 1px solid var(--line);
+  padding: 12px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  z-index: 40;
+}
+.sidebar-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 6px;
+  min-height: 32px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.brand-mark-wrap { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.brand-logo {
+  width: 26px; height: 26px; border-radius: 7px;
+  background: var(--accent); color: var(--accent-fg);
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.brand-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.brand-title { font-size: 13px; font-weight: 700; letter-spacing: -0.015em; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand-sub { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.nav-group { display: flex; flex-direction: column; gap: 2px; }
+.nav-label {
+  font-size: 10.5px; font-weight: 600; color: var(--muted);
+  padding: 6px 8px 3px; letter-spacing: 0.02em; user-select: none;
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+}
+.nav-item {
+  width: 100%; border: 1px solid transparent; background: transparent; color: var(--ink-2);
+  font-size: 12.5px; font-weight: 500; padding: 7px 9px; border-radius: 7px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  text-align: left; transition: background 0.14s ease, color 0.14s ease;
+}
+.nav-item:hover { background: var(--hover); color: var(--ink); }
+.nav-item.active { background: var(--active-bg); color: var(--ink); font-weight: 650; border-color: var(--neutral-border); }
+.nav-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.nav-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-count {
+  font-size: 11px; font-weight: 550; color: var(--muted); font-variant-numeric: tabular-nums;
+  padding: 0 5px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); flex-shrink: 0;
+}
+.nav-count.warn { color: var(--red); border-color: var(--red-border); background: var(--red-bg); }
+
+.sidebar-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 2px; display: flex; flex-direction: column; gap: 4px; }
+.sidebar-divider { height: 1px; background: var(--line-soft); margin: 4px 2px; flex-shrink: 0; }
+
+/* Recent Projects in Sidebar */
+.recent-proj-item {
+  width: 100%; border: 1px solid transparent; background: transparent; border-radius: 8px;
+  padding: 7px 8px; text-align: left; display: flex; flex-direction: column; gap: 5px; transition: background .12s;
+}
+.recent-proj-item:hover { background: var(--hover); }
+.recent-proj-item.active { background: var(--surface); border-color: var(--line); box-shadow: var(--shadow-sm); }
+.recent-proj-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.recent-proj-name { font-size: 12px; font-weight: 550; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recent-dots { display: flex; gap: 3px; align-items: center; }
+.recent-dot { width: 12px; height: 3.5px; border-radius: 99px; background: var(--line); }
+.recent-dot.confirmed { background: var(--green); }
+.recent-dot.in_progress { background: var(--ink); }
+.recent-dot.needs_review { background: var(--amber); }
+
+/* Project Switcher inside Sidebar */
+.proj-switcher-box {
+  padding: 7px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface);
+  display: flex; flex-direction: column; gap: 6px; margin-bottom: 4px;
+}
+.proj-switcher-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 10.5px; color: var(--muted); }
+.proj-switcher-select {
+  width: 100%; height: 26px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--ink); font-size: 12px; font-weight: 600; outline: none; cursor: pointer;
+}
+.proj-switcher-select:focus { border-color: var(--ring); }
+
+/* Sidebar Footer */
+.sidebar-footer {
+  margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 7px; flex-shrink: 0;
+}
+.theme-seg-full { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
+.theme-seg-full .seg-btn { justify-content: center; padding: 0 4px; }
+.live-pill {
+  width: 100%; border: 1px solid var(--line-soft); background: var(--surface); color: var(--ink-2);
+  font-size: 11.5px; font-weight: 500; padding: 6px 9px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;
+  transition: border-color .14s, background .14s;
+}
+.live-pill:hover { border-color: var(--ring); background: var(--hover); }
+.live-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--green); flex-shrink: 0; box-shadow: 0 0 0 2px var(--green-bg); }
+
+/* Collapsed Sidebar (58px Icon Rail) */
+.app-shell.sidebar-collapsed .sidebar { padding: 12px 7px 10px; align-items: center; }
+.app-shell.sidebar-collapsed .sidebar-brand-row { justify-content: center; width: 100%; padding: 2px 0 6px; }
+.app-shell.sidebar-collapsed .brand-mark-wrap,
+.app-shell.sidebar-collapsed .nav-label,
+.app-shell.sidebar-collapsed .nav-txt,
+.app-shell.sidebar-collapsed .nav-count,
+.app-shell.sidebar-collapsed .stage-nav-meta,
+.app-shell.sidebar-collapsed .artifact-tree-wrap,
+.app-shell.sidebar-collapsed .proj-switcher-box,
+.app-shell.sidebar-collapsed .recent-proj-expanded,
+.app-shell.sidebar-collapsed .sidebar-footer-expanded { display: none !important; }
+.app-shell.sidebar-collapsed .nav-group { width: 100%; align-items: center; }
+.app-shell.sidebar-collapsed .nav-item { width: 38px; height: 34px; padding: 0; justify-content: center; position: relative; }
+.app-shell.sidebar-collapsed .nav-left { justify-content: center; gap: 0; }
+.app-shell.sidebar-collapsed .nav-dot-mini {
+  position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 999px; background: var(--red);
+}
+.app-shell.sidebar-collapsed .sidebar-scroll { width: 100%; align-items: center; padding-right: 0; }
+.app-shell.sidebar-collapsed .stage-nav-item { width: 38px; height: 34px; padding: 0; justify-content: center; align-items: center; }
+.app-shell.sidebar-collapsed .stage-num { margin-top: 0; width: 24px; height: 24px; font-size: 11.5px; }
+.app-shell.sidebar-collapsed .sidebar-footer { width: 100%; align-items: center; }
+.collapsed-only { display: none; }
+.app-shell.sidebar-collapsed .collapsed-only { display: flex !important; }
+.mini-proj-btn {
+  width: 38px; height: 32px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface);
+  color: var(--ink-2); font-size: 11px; font-weight: 600; font-family: var(--font-mono);
+  align-items: center; justify-content: center; transition: all .12s;
+}
+.mini-proj-btn:hover { background: var(--hover); color: var(--ink); border-color: var(--ring); }
+.mini-proj-btn.active { background: var(--active-bg); color: var(--ink); border-color: var(--ink); }
+
+/* Right Main Column & Minimal Contextual Topbar */
+.main-column { display: flex; flex-direction: column; min-width: 0; height: 100dvh; overflow: hidden; }
+.context-topbar {
+  height: 48px; min-height: 48px; padding: 0 18px;
+  background: var(--topbar-bg); backdrop-filter: saturate(180%) blur(12px); -webkit-backdrop-filter: saturate(180%) blur(12px);
   border-bottom: 1px solid var(--line);
   display: flex; align-items: center; justify-content: space-between; gap: 12px; z-index: 30;
 }
 .topbar-left, .topbar-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13.5px; letter-spacing: -0.01em; padding-right: 8px; border-right: 1px solid var(--line); white-space: nowrap; }
-.brand-mark { width: 24px; height: 24px; border-radius: 7px; background: var(--accent); color: var(--accent-fg); display: flex; align-items: center; justify-content: center; }
-.nav-tabs { display: flex; align-items: center; gap: 2px; }
-.nav-tab {
-  height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid transparent;
-  background: transparent; color: var(--muted); font-weight: 500;
-  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: background .12s, color .12s;
+.crumb-btn {
+  border: none; background: transparent; padding: 2px 5px; border-radius: 5px;
+  color: var(--muted); font-size: 12.5px; font-weight: 500; white-space: nowrap;
 }
-.nav-tab:hover { background: var(--hover); color: var(--ink); }
-.nav-tab.active { background: var(--active-bg); color: var(--ink); border-color: var(--neutral-border); }
-.nav-tab .tab-count { font-size: 11px; padding: 0 5px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
+.crumb-btn:hover { background: var(--hover); color: var(--ink); }
+.crumb-sep { color: var(--muted); opacity: 0.55; font-size: 12px; user-select: none; }
+.crumb-cur { font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Segmented Controls */
 .seg { display: inline-flex; align-items: center; background: var(--seg-track); padding: 2px; border-radius: 8px; border: 1px solid var(--line-soft); gap: 1px; }
@@ -274,19 +414,13 @@ button:disabled { opacity: 0.48; cursor: not-allowed; }
 .data-table tbody tr:hover { background: var(--hover); }
 .data-table tbody tr.selected { background: var(--active-bg); }
 
-/* 3-Pane Project Workspace */
+/* Project Workspace (Main Center + Collapsible Right DeepSeek AI Rail — NO second left rail) */
 .ws-shell { flex: 1; min-height: 0; display: flex; overflow: hidden; }
-.ws-left {
-  width: 236px; min-width: 236px; background: var(--sidebar); border-right: 1px solid var(--line);
-  display: flex; flex-direction: column; overflow: hidden; transition: width .16s;
-}
-.ws-left.collapsed { width: 0; min-width: 0; border-right: none; }
-.ws-left-scroll { flex: 1; overflow-y: auto; padding: 10px; }
-.rail-section-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; padding: 6px 8px 5px; display: flex; align-items: center; justify-content: space-between; }
+.rail-section-label { font-size: 10.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; padding: 6px 8px 4px; display: flex; align-items: center; justify-content: space-between; }
 
 .stage-nav-item {
   width: 100%; text-align: left; border: 1px solid transparent; background: transparent;
-  padding: 8px 9px; border-radius: 8px; margin-bottom: 3px; display: flex; align-items: flex-start; gap: 8px; transition: all .12s;
+  padding: 7px 8px; border-radius: 8px; margin-bottom: 2px; display: flex; align-items: flex-start; gap: 8px; transition: all .12s;
 }
 .stage-nav-item:hover { background: var(--hover); }
 .stage-nav-item.active { background: var(--surface); border-color: var(--line); box-shadow: var(--shadow-sm); }
@@ -300,38 +434,39 @@ button:disabled { opacity: 0.48; cursor: not-allowed; }
 .stage-nav-item.in_progress .stage-num { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 .stage-nav-item.needs_review .stage-num { background: var(--amber-bg); color: var(--amber); border-color: var(--amber-border); }
 .stage-nav-meta { flex: 1; min-width: 0; }
-.stage-nav-title { font-size: 12.5px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-.stage-nav-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.stage-nav-title { font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.stage-nav-sub { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
 
-.artifact-group { margin-bottom: 4px; }
+.artifact-group { margin-bottom: 2px; }
 .artifact-group-head {
-  width: 100%; border: none; background: transparent; padding: 5px 8px; border-radius: 6px;
-  display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--ink-2); font-weight: 500;
+  width: 100%; border: none; background: transparent; padding: 5px 7px; border-radius: 6px;
+  display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--ink-2); font-weight: 500;
 }
 .artifact-group-head:hover { background: var(--hover); }
 .artifact-file {
-  width: 100%; border: none; background: transparent; padding: 4px 8px 4px 24px; border-radius: 6px;
-  display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; color: var(--muted); text-align: left;
+  width: 100%; border: none; background: transparent; padding: 3.5px 7px 3.5px 22px; border-radius: 6px;
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--muted); text-align: left;
 }
 .artifact-file:hover { background: var(--hover); color: var(--ink); }
 
 /* Center Stage Area */
 .ws-center { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); }
 .stage-topbar {
-  padding: 11px 16px; background: var(--surface); border-bottom: 1px solid var(--line);
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
 }
-.stage-topbar-title { display: flex; align-items: center; gap: 8px; }
-.stage-topbar-title h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.stage-topbar-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.stage-topbar-title h2 { margin: 0; font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; }
 .stage-body { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 
-/* Stage Inner Split Layouts */
-.split-3 { flex: 1; min-height: 0; display: grid; grid-template-columns: 186px minmax(0, 1fr) 310px; overflow: hidden; }
-.split-2 { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr); overflow: hidden; }
-.split-2-wide { flex: 1; min-height: 0; display: grid; grid-template-columns: 270px minmax(0, 1fr); overflow: hidden; }
-.split-2-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 350px minmax(0, 1fr); overflow: hidden; }
-@media (max-width: 1320px) {
-  .split-3 { grid-template-columns: 162px minmax(0, 1fr) 265px; }
+/* Stage Inner Split Layouts (Zero overflow at 1440x900 & 1280x800) */
+.split-3 { flex: 1; min-height: 0; display: grid; grid-template-columns: 172px minmax(0, 1fr) 280px; overflow: hidden; }
+.split-2 { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr); overflow: hidden; }
+.split-2-wide { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(195px, 236px) minmax(0, 1fr); overflow: hidden; }
+.split-2-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(272px, 326px) minmax(0, 1fr); overflow: hidden; }
+@media (max-width: 1380px) {
+  .split-3 { grid-template-columns: 146px minmax(0, 1fr) 224px; }
+  .ws-right { width: 292px; min-width: 292px; }
 }
 .pane { min-height: 0; overflow-y: auto; padding: 12px 14px; }
 .pane-border-r { border-right: 1px solid var(--line); background: var(--surface); }
@@ -809,8 +944,9 @@ const APP = {
   view: 'projects', // 'projects' | 'kb' | 'workspace'
   demoState: 'normal', // 'normal' | 'empty' | 'loading' | 'error'
   themeMode: localStorage.getItem('bid_wb_theme_mode') || 'system',
-  leftOpen: true,
+  sidebarCollapsed: false,
   rightOpen: true,
+  artifactOpen: { 0: true, 1: true, 2: true, 3: false, 4: true, 5: false, 6: false },
   aiTab: 'chat', // 'chat' | 'tasks'
   projFilter: 'all',
   projSearch: '',
@@ -1071,31 +1207,195 @@ function stageBadge(state) {
   return '<span class="badge">未开始</span>';
 }
 
-/* ==================== RENDER TOPBAR ==================== */
-function renderTopbar() {
+/* ==================== UNIFIED COLLAPSIBLE LEFT SIDEBAR ==================== */
+function renderSidebar() {
   const p = curProject();
-  const activeCount = APP.projects.filter(x => !x.archived).length;
+  const d = p.data;
+  const activeProjects = APP.projects.filter(x => !x.archived);
   const kbWarnCount = APP.kbItems.filter(k => k.status === 'expired' || k.status === 'missing_page' || k.ocrStatus === 'needs_review').length;
 
+  const artifactGroups = [
+    { name: '1. 招标资料', files: ['招标文件脱敏样本.md (144页)'] },
+    { name: '2. 解析产物', files: ['12板块结构化条款清单.json'] },
+    { name: '3. 匹配产物', files: ['确定性合规排雷表.json', '分项报价与零整比(1.14).xlsx'] },
+    { name: '4. 大纲产物', files: ['第六章12节法定目录树.json'] },
+    { name: '5. 标书章节', files: d.chapters.map(c => '第' + c.num + '章-' + c.title.slice(0,10) + '(v' + c.version + ').md') },
+    { name: '6. 排版产物', files: ['A4版式参数与0字Diff证明.json'] },
+    { name: '7. 审查与导出', files: d.exportedFiles.length ? d.exportedFiles : ['合规终检清单（待定稿导出）'] }
+  ];
+
+  const themeIcon = APP.themeMode === 'dark' ? 'moon' : APP.themeMode === 'light' ? 'sun' : 'monitor';
+  const themeTip = APP.themeMode === 'dark' ? '当前深色（点击切换）' : APP.themeMode === 'light' ? '当前浅色（点击切换）' : '跟随系统（点击切换）';
+
   return `
-  <header class="topbar">
-    <div class="topbar-left">
-      <div class="brand">
-        <span class="brand-mark">${ic('logo', 'svg-i-sm')}</span>
-        <span>智能标书工作台</span>
+  <aside class="sidebar" aria-label="主导航侧边栏">
+    <!-- Brand Row -->
+    <div class="sidebar-brand-row">
+      <div class="brand-mark-wrap">
+        <span class="brand-logo">${ic('logo', 'svg-i-sm')}</span>
+        <div class="brand-text">
+          <span class="brand-title">智能标书工作台</span>
+          <span class="brand-sub">Bid Workbench</span>
+        </div>
       </div>
-      <nav class="nav-tabs">
-        <button class="nav-tab ${APP.view === 'projects' ? 'active' : ''}" data-act="go-view" data-view="projects">
-          ${ic('grid', 'svg-i-sm')} 项目空间 <span class="tab-count num">${activeCount}</span>
-        </button>
-        <button class="nav-tab ${APP.view === 'kb' ? 'active' : ''}" data-act="go-view" data-view="kb">
-          ${ic('book', 'svg-i-sm')} 企业知识库 ${kbWarnCount ? '<span class="tab-count num" style="color:var(--red);border-color:var(--red-border)">' + kbWarnCount + '</span>' : ''}
-        </button>
-        <button class="nav-tab ${APP.view === 'workspace' ? 'active' : ''}" data-act="go-view" data-view="workspace">
-          ${ic('layers', 'svg-i-sm')} <span class="truncate" style="max-width:210px">${esc(p.title)}</span>
-        </button>
-      </nav>
+      <button class="icon-btn" data-act="toggle-sidebar" title="${APP.sidebarCollapsed ? '展开左侧边栏' : '收起为图标栏'}">
+        ${ic('panelL', 'svg-i-sm')}
+      </button>
     </div>
+
+    <!-- Global Primary Nav -->
+    <div class="nav-group">
+      <div class="nav-label"><span>工作台</span></div>
+      <button class="nav-item ${APP.view === 'projects' ? 'active' : ''}" data-act="go-view" data-view="projects" title="项目空间">
+        <span class="nav-left">${ic('grid', 'svg-i-sm')}<span class="nav-txt">项目空间</span></span>
+        <span class="nav-count num">${activeProjects.length}</span>
+      </button>
+      <button class="nav-item ${APP.view === 'kb' ? 'active' : ''}" data-act="go-view" data-view="kb" title="企业知识库${kbWarnCount ? '（' + kbWarnCount + ' 项预警）' : ''}">
+        <span class="nav-left">${ic('book', 'svg-i-sm')}<span class="nav-txt">企业知识库</span></span>
+        ${kbWarnCount ? '<span class="nav-count warn num">' + kbWarnCount + '</span><span class="nav-dot-mini collapsed-only"></span>' : ''}
+      </button>
+      <button class="nav-item" data-act="open-governance" title="规则参数、审计日志与外发台账">
+        <span class="nav-left">${ic('shield', 'svg-i-sm')}<span class="nav-txt">规则与审计</span></span>
+      </button>
+    </div>
+
+    <div class="sidebar-divider"></div>
+
+    <!-- Dynamic Context Area (Single Unified Rail — Zero Double Sidebar) -->
+    <div class="sidebar-scroll">
+      ${APP.view !== 'workspace' ? `
+        <div class="nav-label">
+          <span>最近项目</span>
+          <button class="btn btn-xs btn-ghost" data-act="open-new-project" title="新建投标项目">${ic('plus','svg-i-xs')}</button>
+        </div>
+        <div class="recent-proj-expanded">
+          ${activeProjects.map(pr => {
+            const stMeta = STAGE_META[pr.data.currentStage - 1];
+            const isActive = pr.id === APP.activeProjectId;
+            return `
+            <button class="recent-proj-item ${isActive ? 'active' : ''}" data-act="open-project" data-id="${pr.id}" title="${esc(pr.title)}">
+              <div class="recent-proj-row">
+                <span class="recent-proj-name">${esc(pr.title)}</span>
+              </div>
+              <div class="recent-proj-row">
+                <div class="recent-dots">
+                  ${[1,2,3,4,5,6].map(n => '<span class="recent-dot ' + pr.data.stages[n] + '"></span>').join('')}
+                </div>
+                <span class="muted" style="font-size:10.5px;white-space:nowrap">阶段 ${pr.data.currentStage} · ${stMeta.name}</span>
+              </div>
+            </button>`;
+          }).join('')}
+          <button class="btn btn-sm" style="width:100%;margin-top:6px" data-act="open-new-project">${ic('plus','svg-i-xs')} 新建投标项目</button>
+        </div>
+        <div class="collapsed-only" style="flex-direction:column;gap:5px;align-items:center">
+          ${activeProjects.map((pr, idx) => `
+            <button class="mini-proj-btn ${pr.id===APP.activeProjectId?'active':''}" data-act="open-project" data-id="${pr.id}" title="${esc(pr.title)}（阶段 ${pr.data.currentStage}）">P${idx+1}</button>
+          `).join('')}
+        </div>
+      ` : `
+        <div class="proj-switcher-box">
+          <div class="proj-switcher-top">
+            <span>当前项目</span>
+            <button class="crumb-btn" style="font-size:11px;padding:1px 4px" data-act="go-view" data-view="projects">← 全部项目</button>
+          </div>
+          <select class="proj-switcher-select" data-input="switch-project" aria-label="切换当前投标项目">
+            ${APP.projects.map(pr => `<option value="${pr.id}" ${pr.id===p.id?'selected':''}>${esc(pr.code)} · ${esc(pr.title.slice(0,12))}</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="nav-label">
+          <span>6 阶段推进</span>
+          <span class="num">${Object.values(d.stages).filter(x=>x==='confirmed').length}/6</span>
+        </div>
+        ${STAGE_META.map(s => {
+          const state = d.stages[s.no];
+          const isCur = d.currentStage === s.no;
+          return `
+          <button class="stage-nav-item ${state} ${isCur?'active':''}" data-act="go-stage" data-stage="${s.no}" title="阶段 ${s.no} · ${s.name}（${state==='confirmed'?'已确认':state==='in_progress'?'处理中':state==='needs_review'?'待复核':'锁定'}）">
+            <span class="stage-num num">${state==='confirmed' ? ic('check','svg-i-xs') : state==='locked' ? ic('lock','svg-i-xs') : s.no}</span>
+            <div class="stage-nav-meta">
+              <div class="stage-nav-title">
+                <span>${s.name}</span>
+                ${stageBadge(state)}
+              </div>
+              <div class="stage-nav-sub truncate">${s.desc}</div>
+            </div>
+          </button>`;
+        }).join('')}
+
+        <div class="artifact-tree-wrap">
+          <div class="nav-label" style="margin-top:8px;border-top:1px solid var(--line-soft);padding-top:8px">
+            <span>工作文件产物</span>
+            <span>7 组</span>
+          </div>
+          ${artifactGroups.map((g, gi) => {
+            const isOpen = !!APP.artifactOpen[gi];
+            return `
+            <div class="artifact-group">
+              <button class="artifact-group-head" data-act="toggle-art-group" data-idx="${gi}">
+                <span style="display:inline-flex;align-items:center;gap:5px">${ic('folder','svg-i-xs')} ${esc(g.name)}</span>
+                <span class="muted num" style="font-size:10.5px">${isOpen ? '▾' : '▸'} ${g.files.length}</span>
+              </button>
+              ${isOpen ? g.files.map(f => `<button class="artifact-file" data-act="preview-artifact" data-group="${gi}" data-file="${esc(f)}"><span class="truncate">${ic('file','svg-i-xs')} ${esc(f)}</span></button>`).join('') : ''}
+            </div>`;
+          }).join('')}
+        </div>
+      `}
+    </div>
+
+    <!-- Sidebar Footer: Theme Switcher + Login Status -->
+    <div class="sidebar-footer">
+      <div class="sidebar-footer-expanded" style="display:flex;flex-direction:column;gap:7px">
+        <div class="seg theme-seg-full" title="三态主题切换（Roy Studio Visual Tokens）">
+          <button class="seg-btn ${APP.themeMode==='system'?'active':''}" data-act="set-theme" data-val="system">${ic('monitor','svg-i-xs')} 系统</button>
+          <button class="seg-btn ${APP.themeMode==='light'?'active':''}" data-act="set-theme" data-val="light">${ic('sun','svg-i-xs')} 浅色</button>
+          <button class="seg-btn ${APP.themeMode==='dark'?'active':''}" data-act="set-theme" data-val="dark">${ic('moon','svg-i-xs')} 深色</button>
+        </div>
+        <button class="live-pill" data-act="open-governance" title="查看规则配置、审计日志与外发台账">
+          <span style="display:inline-flex;align-items:center;gap:7px;min-width:0">
+            <span class="live-dot"></span>
+            <span class="truncate" style="font-weight:600;color:var(--ink)">内部成员1</span>
+          </span>
+          <span class="muted" style="font-size:10.5px;white-space:nowrap">HTTPS · 内部共用</span>
+        </button>
+      </div>
+      <div class="collapsed-only" style="flex-direction:column;gap:6px;align-items:center">
+        <button class="icon-btn" data-act="cycle-theme" title="${themeTip}">${ic(themeIcon, 'svg-i-sm')}</button>
+        <button class="icon-btn" data-act="open-governance" title="HTTPS · 内部成员1（点击查看规则与审计）" style="position:relative">
+          ${ic('shield','svg-i-sm')}
+          <span class="live-dot" style="position:absolute;top:4px;right:4px;width:6px;height:6px"></span>
+        </button>
+      </div>
+    </div>
+  </aside>`;
+}
+
+/* ==================== MINIMAL CONTEXTUAL STICKY TOPBAR (48px) ==================== */
+function renderContextTopbar() {
+  const p = curProject();
+  const d = p.data;
+  const stMeta = STAGE_META[d.currentStage - 1];
+  const activeCount = APP.projects.filter(x => !x.archived).length;
+
+  let leftHtml = '';
+  if (APP.view === 'projects') {
+    leftHtml = `<span class="crumb-cur">项目空间</span><span class="badge num">${activeCount} 个活跃项目</span>`;
+  } else if (APP.view === 'kb') {
+    leftHtml = `<span class="crumb-cur">企业知识库</span><span class="crumb-sep">/</span><span class="muted" style="font-size:12.5px">${esc(APP.kbTab)}</span>`;
+  } else {
+    leftHtml = `
+      <button class="crumb-btn" data-act="go-view" data-view="projects">项目空间</button>
+      <span class="crumb-sep">/</span>
+      <span class="muted truncate" style="max-width:260px;font-size:12.5px" title="${esc(p.title)}">${esc(p.title)}</span>
+      <span class="crumb-sep">/</span>
+      <span class="crumb-cur">阶段 ${stMeta.no} · ${stMeta.name}</span>
+      ${stageBadge(d.stages[stMeta.no])}
+    `;
+  }
+
+  return `
+  <header class="context-topbar">
+    <div class="topbar-left">${leftHtml}</div>
     <div class="topbar-right">
       <div class="seg" title="四态演示切换器（ux-brand-standards §4）">
         <button class="seg-btn ${APP.demoState==='normal'?'active':''}" data-act="set-demo-state" data-val="normal">正常</button>
@@ -1103,18 +1403,11 @@ function renderTopbar() {
         <button class="seg-btn state-warn ${APP.demoState==='loading'?'active':''}" data-act="set-demo-state" data-val="loading">加载中</button>
         <button class="seg-btn state-err ${APP.demoState==='error'?'active':''}" data-act="set-demo-state" data-val="error">出错态</button>
       </div>
-      <div class="seg" title="三态主题切换（Roy Studio Visual Tokens）">
-        <button class="seg-btn ${APP.themeMode==='system'?'active':''}" data-act="set-theme" data-val="system">${ic('monitor','svg-i-xs')} 系统</button>
-        <button class="seg-btn ${APP.themeMode==='light'?'active':''}" data-act="set-theme" data-val="light">${ic('sun','svg-i-xs')} 浅色</button>
-        <button class="seg-btn ${APP.themeMode==='dark'?'active':''}" data-act="set-theme" data-val="dark">${ic('moon','svg-i-xs')} 深色</button>
-      </div>
       ${APP.view === 'workspace' ? `
-        <button class="icon-btn ${APP.leftOpen?'active':''}" data-act="toggle-left" title="展开/收起左侧阶段与产物栏">${ic('panelL','svg-i-sm')}</button>
-        <button class="icon-btn ${APP.rightOpen?'active':''}" data-act="toggle-right" title="展开/收起右侧 DeepSeek AI 助手">${ic('panelR','svg-i-sm')}</button>
+        <button class="btn btn-sm ${APP.rightOpen?'':'btn-ghost'}" data-act="toggle-right" title="展开/收起右侧 DeepSeek AI 助手" style="${APP.rightOpen?'background:var(--active-bg);border-color:var(--neutral-border)':''}">
+          ${ic('panelR','svg-i-sm')} <span>DeepSeek 助手</span>
+        </button>
       ` : ''}
-      <button class="btn btn-sm" data-act="open-governance" title="查看参数化规则配置、审计日志与外发台账">
-        ${ic('shield','svg-i-sm')} <span>HTTPS · 内部成员1</span>
-      </button>
     </div>
   </header>`;
 }
@@ -1418,64 +1711,15 @@ function renderKbView() {
   </div>`;
 }
 
-/* ==================== VIEW 3: 3-PANE PROJECT WORKSPACE ==================== */
+/* ==================== VIEW 3: PROJECT WORKSPACE (SINGLE UNIFIED SIDEBAR) ==================== */
 function renderWorkspaceView() {
   const p = curProject();
   const d = p.data;
   const st = d.currentStage;
   const meta = STAGE_META[st - 1];
 
-  const artifactGroups = [
-    { name: '1. 招标资料', files: ['招标文件脱敏样本.md (144页)'] },
-    { name: '2. 解析产物', files: ['12板块结构化条款清单.json'] },
-    { name: '3. 匹配产物', files: ['确定性合规排雷表.json', '分项报价与零整比(1.14).xlsx'] },
-    { name: '4. 大纲产物', files: ['第六章12节法定目录树.json'] },
-    { name: '5. 标书章节', files: d.chapters.map(c => '第' + c.num + '章-' + c.title.slice(0,10) + '(v' + c.version + ').md') },
-    { name: '6. 排版产物', files: ['A4版式参数与0字Diff证明.json'] },
-    { name: '7. 审查与导出', files: d.exportedFiles.length ? d.exportedFiles : ['合规终检清单（待定稿导出）'] }
-  ];
-
   return `
   <div class="ws-shell">
-    <!-- Left Rail -->
-    <aside class="ws-left ${APP.leftOpen ? '' : 'collapsed'}">
-      <div class="ws-left-scroll">
-        <div class="rail-section-label">
-          <span>六阶段人工门禁</span>
-          <span class="num">${Object.values(d.stages).filter(x=>x==='confirmed').length}/6</span>
-        </div>
-        ${STAGE_META.map(s => {
-          const state = d.stages[s.no];
-          const isCur = st === s.no;
-          return `
-          <button class="stage-nav-item ${state} ${isCur?'active':''}" data-act="go-stage" data-stage="${s.no}">
-            <span class="stage-num num">${state==='confirmed' ? ic('check','svg-i-xs') : state==='locked' ? ic('lock','svg-i-xs') : s.no}</span>
-            <div class="stage-nav-meta">
-              <div class="stage-nav-title">
-                <span>${s.name}</span>
-                ${stageBadge(state)}
-              </div>
-              <div class="stage-nav-sub truncate">${s.desc}</div>
-            </div>
-          </button>`;
-        }).join('')}
-
-        <div class="rail-section-label" style="margin-top:12px;border-top:1px solid var(--line-soft);padding-top:10px">
-          <span>工作文件产物树</span>
-          <span>7 组</span>
-        </div>
-        ${artifactGroups.map((g, gi) => `
-          <div class="artifact-group">
-            <div class="artifact-group-head">
-              <span style="display:inline-flex;align-items:center;gap:5px">${ic('folder','svg-i-xs')} ${esc(g.name)}</span>
-              <span class="muted num" style="font-size:11px">${g.files.length}</span>
-            </div>
-            ${g.files.map(f => `<button class="artifact-file" data-act="preview-artifact" data-group="${gi}" data-file="${esc(f)}"><span class="truncate">${ic('file','svg-i-xs')} ${esc(f)}</span></button>`).join('')}
-          </div>
-        `).join('')}
-      </div>
-    </aside>
-
     <!-- Center Stage Main -->
     <main class="ws-center">
       ${renderStageContent(p, d, st, meta)}
@@ -1630,15 +1874,15 @@ function renderStage2(p, d, meta) {
     <div class="pane">
       ${sel ? `
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px">
-          <div>
-            <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px">
+          <div style="min-width:0">
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;flex-wrap:wrap">
               ${riskBadge(sel.risk)}
               <span class="src-tag rule">确定性规则引擎</span>
-              <span class="muted" style="font-size:11.5px">${esc(sel.anchor)}</span>
+              <span class="muted" style="font-size:11.5px;white-space:nowrap">${esc(sel.anchor)}</span>
             </div>
             <h3 style="margin:0;font-size:14.5px;font-weight:600">${esc(sel.title)}</h3>
           </div>
-          <button class="btn btn-sm" data-act="s2-jump-source" data-clause="${sel.clauseId}">${ic('eye','svg-i-xs')} 核对原文</button>
+          <button class="btn btn-sm" style="flex-shrink:0" data-act="s2-jump-source" data-clause="${sel.clauseId}">${ic('eye','svg-i-xs')} 核对原文</button>
         </div>
 
         <div class="card" style="padding:12px 14px;margin-bottom:12px">
@@ -2383,7 +2627,14 @@ function render() {
     : APP.view === 'kb' ? renderKbView()
     : renderWorkspaceView()
   );
-  root.innerHTML = renderTopbar() + '<div class="main-body">' + body + '</div>';
+  root.innerHTML =
+    '<div class="app-shell ' + (APP.sidebarCollapsed ? 'sidebar-collapsed' : '') + '">' +
+      renderSidebar() +
+      '<div class="main-column">' +
+        renderContextTopbar() +
+        '<div class="main-body">' + body + '</div>' +
+      '</div>' +
+    '</div>';
 
   if (focusKey) {
     const sel = focusId
@@ -2410,9 +2661,15 @@ document.addEventListener('click', (e) => {
   if (act === 'close-modal' || (act === 'close-modal-bg' && e.target === btn)) { closeModal(); return; }
   if (act === 'close-modal-bg') return;
   if (act === 'set-theme') { setThemeMode(btn.dataset.val); return; }
+  if (act === 'cycle-theme') {
+    const order = ['system', 'light', 'dark'];
+    setThemeMode(order[(order.indexOf(APP.themeMode) + 1) % 3]);
+    return;
+  }
   if (act === 'set-demo-state') { APP.demoState = btn.dataset.val; render(); return; }
   if (act === 'go-view') { APP.view = btn.dataset.view; APP.demoState = 'normal'; render(); return; }
-  if (act === 'toggle-left') { APP.leftOpen = !APP.leftOpen; render(); return; }
+  if (act === 'toggle-sidebar') { APP.sidebarCollapsed = !APP.sidebarCollapsed; render(); return; }
+  if (act === 'toggle-art-group') { const i = Number(btn.dataset.idx); APP.artifactOpen[i] = !APP.artifactOpen[i]; render(); return; }
   if (act === 'toggle-right') { APP.rightOpen = !APP.rightOpen; render(); return; }
   if (act === 'open-governance') { showGovernanceModal(); return; }
 
@@ -3001,6 +3258,12 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('change', (e) => {
+  if (e.target && e.target.dataset && e.target.dataset.input === 'switch-project') {
+    APP.activeProjectId = e.target.value;
+    APP.view = 'workspace';
+    render();
+    return;
+  }
   if (e.target.name === 's2-act') {
     document.querySelectorAll('.radio-opt').forEach(opt => {
       const r = opt.querySelector('input[type="radio"]');
