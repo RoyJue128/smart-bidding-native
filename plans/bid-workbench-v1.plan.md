@@ -1,4 +1,4 @@
-# Plan: 智能标书工作台第一版（源自 specs/bid-workbench-v1.spec.md，main@ee06657；配套架构：plans/bid-workbench-v1.architecture.md）
+# Plan: 智能标书工作台第一版
 作者：S3-构建工程师（只读规划模式产出）｜审批：项目负责人｜状态：待审批｜日期：2026-12-30
 
 <!-- 标准：一个没看过这段对话的工程师，光凭这份计划和 architecture.md 就能按顺序完成实现、排期核对与验收。 -->

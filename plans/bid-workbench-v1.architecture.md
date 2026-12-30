@@ -1,4 +1,4 @@
-# Architecture: 智能标书工作台第一版（源自 specs/bid-workbench-v1.spec.md，main@ee06657）
+# Architecture: 智能标书工作台第一版
 作者：S3-构建工程师（只读规划模式产出）｜审批：项目负责人｜状态：待审批｜日期：2026-12-30
 
 <!-- 标准：遵循 team-coding-standards 四层边界与安全红线；一个新工程师光凭本架构文档 + plan.md 就能理解全系统边界并动手实现。 -->
