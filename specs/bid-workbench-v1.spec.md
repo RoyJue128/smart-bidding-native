@@ -86,7 +86,45 @@
 
 ---
 
-## 4. 功能需求与验收条件
+## 4. 功能需求、双向拆解机制与逐阶段生成流水线
+
+### 4.1 双向 AI 拆解标书机制（项目第 0 步起点 + 知识库冷启动防串标）
+
+创建项目后并非直接手工填表，系统首先执行**招标文件深度拆解**建立单一事实底座；同时在知识库侧对上传的**历史旧标书执行结构化拆解与去串标清洗**，形成双向驱动闭环：
+
+#### A. 招标文件深度拆解流水线（创建项目上传后首先执行）
+1. **文件校验与结构化锚点解析**：前后端白名单与魔数头校验后，DOCX 按 XML 节点树提取段落/样式/表格，PDF 提取文字、页码与 bounding-box 坐标，纯图像扫描页自动路由至阿里云本机开源 OCR（原图不出服务器）。
+2. **多标包识别与人工选包**：一期遵循「1 项目 = 1 标包」原则；若拆解出多个标段/标包，自动弹出标包选择确认（记录至 `projects.selected_package_name`），系统自动过滤其他标包的废标条款、资格门槛与供货清单，防止跨包串项。
+3. **确定性预扫描**：代码按目录/标题层级切章，硬扫 `*`/`★`/`▲` 与“否决投标/废标/实质性”等关键词，并优先以确定性规则抽取金额、日期、限价、保证金与结构化参数表格。
+4. **分章脱敏抽取与锚点对齐**：按章节最小脱敏片段分段调用 `tender-clause-extract` Skill（彻底避免 144 页超长招标文件撑爆上下文或丢段），合并去重并回填精准 `{doc_id, chapter, clause_no, page_no, char_offset}` 原文锚点，**结构化产出 6 张核心底表**：
+   1. **项目元数据卡**：招标编号、招标人脱敏标识、开标截止日、最高投标限价、投标保证金、投标有效期、签章与装订要求；
+   2. **废标红线清单**：全部带 `*`/`★`/`▲` 条款及实质性否决项（含页码锚点与法定响应附件清单）；
+   3. **评标细则与分值矩阵**：综合评估法总分构成、价格分与评标基准价公式、商务/技术分值、扣分步长、封顶及不重复计分规则；
+   4. **资格与证照业绩门槛表**：主体资格、行业认证有效期门槛、同类业绩时间窗/电压等级/关键页要求；
+   5. **供货清单与技术参数规格表**：表 1/表 2/表 3 设备型号、数量、数值阈值与允许偏差标记；
+   6. **第六章官方规定格式范本库**（落库 `tender_official_templates`）：提取《投标函》《法定代表人授权书》《开标一览表》《表 5.1/5.2/5.3 偏离表》《专项承诺书》等原生表格与套打模板，供阶段 4/5 直接填空套打，**严禁 AI 自造格式导致形式评审废标**。
+5. **开标前《补遗 / 澄清答疑文件》增量差异拆解**：支持在已有项目内随时上传补遗/澄清通知（`tender_documents.doc_kind = 'addendum'`），系统仅执行增量差异拆解（精准 Diff 变更的条款、新开标日、新限价或新参数），更新对应底表后由后端状态机自动将所有受影响的下游阶段标为 `needs_review`（黄色），无需推倒重做。
+
+#### B. 历史旧标书 AI 结构化拆解入库（防串标污染）
+- 业务人员在项目空间或企业知识库冷启动上传历史旧标书（Word/PDF）后，系统不只做普通机械切块，而是按章节自动拆解为可复用的**「方案积木块」**（如单北斗防干扰方案、230km 点云航线、信创接口对接、应急保障、培训取证、售后 SLA、偏离应答话术等）；
+- 入库前自动识别并**清洗剥离旧甲方名称、旧项目名称、旧项目编号、旧报价金额与旧落款日期**，统一替换为标准占位符（如 `{{招标人}}`、`{{项目编号}}`），打标 `sanitized_legacy_entities = true` 后同步写入 `pgvector` 向量表，从源头杜绝阶段 4 复用历史方案时把上家甲方名字带进新标书的重大串标事故。
+
+---
+
+### 4.2 逐阶段生成流水线与输入/输出产物规格（Stage 1–6 Generation Pipeline）
+
+| 阶段 | 上游输入 | 确定性代码与原子 Skill 接力顺序 | 结构化输出产物 | 人工回写与异常降级 |
+| --- | --- | --- | --- | --- |
+| **阶段 1 · 招标解读** | 拆解产出的 **6 张底表** + 12 板块原文索引（及后续补遗 Diff） | 确定性预扫描与锚点对齐 → `tender-clause-extract` 分章补齐语义分类与置信度 → 风险三色定级 | 已确认的 6 张项目底表 + 12 板块条款清单（`tender_clauses`） | 高置信度（≥85%）非关键项支持批量确认；红项与 `<85%` 低置信度项强制逐条人工核对；模型超时保留预扫描结果可人工补录 |
+| **阶段 2 · 材料匹配** | 已确认条款底表 + 知识库关系本体 + 报价/参数表 | **严格三层漏斗**：① 后端确定性规则引擎先按元数据硬算出红/黄/绿、业绩不重复计分、技术负偏离、限价/零整比/基准价；② `pgvector` + 关键词混合检索召回候选资料供勾选；③ **仅对红/黄缺口**调 `gap-remediation-advisor` / `deviation-table-draft` 生成中文补救与偏离建议（**绿色达标项不烧大模型 Token**） | 已确认匹配表（`clause_matches`）、确认报价/零整比表、阶段 6 待复核遗留清单 | 每条缺口经 **4 选 1 人工裁决**（补素材/查历史/暂不响应[≥8 字理由流转阶段 6]/人工说明）；大模型离线时确定性排雷 100% 完整可用 |
+| **阶段 3 · 大纲生成** | 第六章官方规定目录 + 评分矩阵 + 阶段 2 已确认素材 | 代码优先锁定拆解出的**「第六章法定目录」作为一级刚性骨架**（防 AI 打乱法定顺序）→ 调 `outline-planner` 将评分项与已确认素材绑定至二/三级节点 → 硬门禁检验 100% 覆盖/必答齐全/0 空标题 | 锁定版标书目录树（含 `mapped_scoring_ids` 与 `bound_asset_ids`） | 人工增删改排序并勾选评分项映射；修改已确认大纲自动触发阶段 4–6 标黄 `needs_review` |
+| **阶段 4 · 内容填充** | 锁定大纲 + 阶段 2 确认素材 + 去旧甲方名的历史积木块 + 官方格式范本 | ① **普通文字章节**：逐章最小上下文拼装（本章条款 + 评分点 + 绑定素材 + `pgvector` 已清洗历史积木块 Top-3 + 官方范本）→ `section-draft-writer` 流式输出至独立「AI 建议草稿区」（带 `[引用: 资产ID]` 与黄色 `【待补充】`，绝不覆写人工正文）；<br>② **数字与结构化表格防幻觉铁律**：《开标一览表》《分项报价表》《商务偏离表》《技术偏离表》**一律由后端代码从阶段 2 结构化数据直接确定性渲染**，并与总报价/人民币大写单源联动，严禁大模型手写数字表格 | 逐章确认的标书正文（`bid_sections`）、每章不可变版本快照（`bid_section_versions`，支持 `v2 → v1` 一键回滚）、待补充清单 | 人工采纳/逐段插入（覆盖需二次确认）、填写 `【待补充】`、随时回滚历史版本快照 |
+| **阶段 5 · 整本拼装与格式排版** | 阶段 3 锁定目录 + 阶段 4 定稿章节 + 确定性表格 + 官方套打范本 + 绑定原件扫描件 | 完整 `.docx` 确定性拼装流水线：**封面与签章框 → 自动 TOC 目录 → 法定套打表（投标函/授权书/开标一览表） → 按阶段 3 顺序拼装阶段 4 正文与确定性偏离表/报价表 → 按绑定关系自动在对应章节后插入资质证书/检测报告/合同业绩原件扫描图附件页 → `python-docx`/`docxtpl` 样式注入 → 代码级纯文本 0 字变更 Diff 验算 → LibreOffice Headless 转 PDF** | 带附件页的排版 `.docx`/`.pdf`、A4 分区预览（封面目录/正文偏离表/原件附件页）、0 字变更 Diff 报告 | AI 仅给样式建议不触碰文字；未终审导出草稿须二次确认并加盖草稿水印；Diff 非零直接阻断 |
+| **阶段 6 · 合规终审与导出包** | 整本拼装标书 + 全部底表 + 阶段 2 遗留清单 + 阶段 5 Diff 报告 | **5 类确定性终检扫描器**：① 红色废标项闭环扫描；② 残余 `【待补充】` 全文正则扫描；③ **3 大标书行业致命雷区扫描**（全篇金额含**人民币大写自动换算**/项目编号/招标人/工期/投标有效期单一数据源交叉一致校验；**旧甲方/旧项目名残留检测**防串标；**签章位与落款日期合法性核对**[落款日须介于公告日与开标日之间]）；④ 阶段 2 暂不响应遗留汇入；⑤ 0 字 Diff 复验 → 交 `supervisor-review-brief` 输出一页式终审简报 | 终检报告 JSON、永久豁免留痕（`review_decisions`）、定稿导出包（`.docx` + `.pdf` + 有豁免自动前置《未闭环风险自查提示页》）+ 不可变快照 | 一键「打开位置」回跳整改；红项未闭环强阻断导出，豁免须填 ≥8 字理由 + 二次确认永久留痕 |
+
+---
+
+### 4.3 功能需求与验收条件
 
 | 编号 | 需求 | 验收条件（满足什么就算做对） |
 | --- | --- | --- |
@@ -224,11 +262,11 @@
 | 本体类别 | 核心实体表（小写 `snake_case`） | 关键字段与推荐数据类型 | 隔离与不可变约束 |
 | --- | --- | --- | --- |
 | **租户与成员** | `organizations`、`user_profiles` | `organizations(id bigint identity pk, name text, created_at timestamptz)`；`user_profiles(id uuid pk references auth.users(id), org_id bigint fk, role text check (...), display_name_alias text, created_at timestamptz)` | `org_id` 租户根边界；预留 `role`（`specialist`/`supervisor`/`admin`） |
-| **① 项目与状态机** | `projects`、`project_stage_states` | `projects(id bigint identity pk, org_id bigint fk, owner_user_id uuid fk, title text, tender_code text, max_bid_limit_wan numeric(14,2), bid_deadline timestamptz, current_stage smallint check (1..6), status text, is_historical_archive boolean, created_at timestamptz)`；`project_stage_states(id bigint identity pk, org_id bigint, project_id bigint fk, stage_no smallint, state text check ('locked'/'not_started'/'in_progress'/'confirmed'/'needs_review'), confirmed_by uuid, confirmed_at timestamptz, version int)` | 全表 `org_id` + RLS；一期同组织 1–2 人共用，预留 `owner_user_id` |
-| **② 招标条款** | `tender_documents`、`tender_clauses` | `tender_documents(id bigint identity pk, org_id bigint, project_id bigint fk, storage_path text, file_hash text, file_type text, page_count int, parse_status text, ocr_confidence numeric(5,4))`；`tender_clauses(id bigint identity pk, org_id bigint, project_id bigint fk, doc_id bigint fk, section_group text, chapter text, clause_no text, page_no int, is_star_clause boolean, category text, confidence numeric(5,2), requirement_text text, structured_constraint jsonb, source_type text, confirmed boolean)` | 保留章/条/页码与原文偏移锚点 |
-| **③ 企业资产** | `kb_nodes`、`kb_assets`、`knowledge_embeddings` | `kb_nodes(id bigint identity pk, org_id bigint, parent_id bigint fk, category_tab text, title text, wiki_markdown text, updated_by uuid)`；`kb_assets(id bigint identity pk, org_id bigint, node_id bigint fk, asset_type text, title text, storage_path text, structured_meta jsonb, ocr_review_status text, version int, updated_by uuid)`；`knowledge_embeddings(id bigint identity pk, org_id bigint, source_type text, source_id bigint, chunk_index int, content_excerpt text, embedding vector(1536), created_at timestamptz)` | 同组织共享；`pgvector` 与来源资产双向关联 |
-| **④ 匹配与偏离** | `clause_matches`、`bid_pricing_items` | `clause_matches(id bigint identity pk, org_id bigint, project_id bigint fk, clause_id bigint fk, matched_asset_ids bigint[], risk_level text check ('red'/'yellow'/'green'), decision_source text check ('rule'/'ai'), rule_code text, reasoning_chain jsonb, human_action text, human_reason text, confirmed_by uuid, confirmed_at timestamptz)`；`bid_pricing_items(id bigint identity pk, org_id bigint, project_id bigint fk, item_name text, qty numeric(12,2), unit_price_wan numeric(14,4), subtotal_wan numeric(14,2), is_spare_part_group boolean)` | 金额/单价/零整比一律 `numeric`，严禁 `float` |
-| **⑤ 标书与排版** | `bid_outlines`、`bid_sections`、`layout_configs` | `bid_sections(id bigint identity pk, org_id bigint, project_id bigint fk, parent_id bigint fk, sort_order int, title text, is_mandatory boolean, mapped_scoring_ids bigint[], human_content text, ai_draft_content text, placeholder_count int, content_sha256 text, confirmed boolean, version int, updated_by uuid, updated_at timestamptz)`；`layout_configs(id bigint identity pk, org_id bigint, project_id bigint fk, page_settings jsonb, last_diff_chars int, last_diff_verified_at timestamptz)` | AI 草稿与人工正文分列存储；`content_sha256` 支撑排版 0 字变更守卫 |
+| **① 项目与状态机** | `projects`、`project_stage_states`、`async_jobs` | `projects(id bigint identity pk, org_id bigint fk, owner_user_id uuid fk, title text, tender_code text, selected_package_name text, max_bid_limit_wan numeric(14,2), bid_deadline timestamptz, current_stage smallint check (1..6), status text, is_historical_archive boolean, created_at timestamptz)`；`project_stage_states(id bigint identity pk, org_id bigint, project_id bigint fk, stage_no smallint, state text check ('locked'/'not_started'/'in_progress'/'confirmed'/'needs_review'), confirmed_by uuid, confirmed_at timestamptz, version int)`；`async_jobs(id bigint identity pk, org_id bigint, project_id bigint fk, job_type text check ('tender_parse'/'addendum_diff'/'ocr'/'chapter_draft'/'docx_export'), status text check ('queued'/'running'/'succeeded'/'failed'/'cancelled'), progress_pct smallint, current_step text, checkpoint_json jsonb, error_message text, created_by uuid, updated_at timestamptz)` | 全表 `org_id` + RLS；`async_jobs` 持久化长任务进度，刷新页面/网络抖动自动续接并支持断点重试 |
+| **② 招标条款与范本** | `tender_documents`、`tender_clauses`、`tender_official_templates` | `tender_documents(id bigint identity pk, org_id bigint, project_id bigint fk, doc_kind text check ('primary_tender'/'addendum'), storage_path text, file_hash text, file_type text, page_count int, parse_status text, ocr_confidence numeric(5,4), created_at timestamptz)`；`tender_clauses(id bigint identity pk, org_id bigint, project_id bigint fk, doc_id bigint fk, section_group text, chapter text, clause_no text, page_no int, is_star_clause boolean, category text, confidence numeric(5,2), requirement_text text, structured_constraint jsonb, source_type text, confirmed boolean)`；`tender_official_templates(id bigint identity pk, org_id bigint, project_id bigint fk, doc_id bigint fk, template_code text, template_name text, storage_path text, field_schema jsonb)` | 区分主招标文件与补遗/澄清通知；原生保存第六章官方套打范本 |
+| **③ 企业资产** | `kb_nodes`、`kb_assets`、`knowledge_embeddings` | `kb_nodes(id bigint identity pk, org_id bigint, parent_id bigint fk, category_tab text, title text, wiki_markdown text, updated_by uuid)`；`kb_assets(id bigint identity pk, org_id bigint, node_id bigint fk, asset_type text, title text, storage_path text, structured_meta jsonb, reusable_blocks jsonb, sanitized_legacy_entities boolean default false, ocr_review_status text, version int, updated_by uuid)`；`knowledge_embeddings(id bigint identity pk, org_id bigint, source_type text, source_id bigint, chunk_index int, content_excerpt text, embedding vector(1536), created_at timestamptz)` | 历史标书拆解为 `reusable_blocks` 积木块并强制标记 `sanitized_legacy_entities` 去旧甲方清洗 |
+| **④ 匹配与偏离** | `clause_matches`、`bid_pricing_items` | `clause_matches(id bigint identity pk, org_id bigint, project_id bigint fk, clause_id bigint fk, matched_asset_ids bigint[], risk_level text check ('red'/'yellow'/'green'), decision_source text check ('rule'/'ai'), rule_code text, reasoning_chain jsonb, human_action text, human_reason text, confirmed_by uuid, confirmed_at timestamptz)`；`bid_pricing_items(id bigint identity pk, org_id bigint, project_id bigint fk, item_name text, qty numeric(12,2), unit_price_wan numeric(14,4), subtotal_wan numeric(14,2), is_spare_part_group boolean)` | 金额/单价/零整比一律 `numeric`，严禁 `float`；与人民币大写单源联动 |
+| **⑤ 标书与排版** | `bid_outlines`、`bid_sections`、`bid_section_versions`、`layout_configs` | `bid_sections(id bigint identity pk, org_id bigint, project_id bigint fk, parent_id bigint fk, sort_order int, title text, is_mandatory boolean, render_mode text check ('narrative'/'deterministic_table'/'official_template'), mapped_scoring_ids bigint[], bound_asset_ids bigint[], human_content text, ai_draft_content text, placeholder_count int, content_sha256 text, confirmed boolean, version int, updated_by uuid, updated_at timestamptz)`；`bid_section_versions(id bigint identity pk, org_id bigint, section_id bigint fk, version int, human_content text, content_sha256 text, saved_by uuid, created_at timestamptz)`；`layout_configs(id bigint identity pk, org_id bigint, project_id bigint fk, page_settings jsonb, last_diff_chars int, last_diff_verified_at timestamptz)` | 区分叙述章/确定性代码渲染表/官方套打表；`bid_section_versions` 支持章节一键回滚 |
 | **⑥ 治理与审计** | `review_decisions`、`rule_configs`、`audit_logs`、`llm_outbound_logs` | `review_decisions(id bigint identity pk, org_id bigint, project_id bigint fk, reviewer_id uuid, decision text, waived_clause_ids bigint[], reason text check (char_length(reason) >= 8), snapshot_export_path text, created_at timestamptz)`；`rule_configs(...)`；`audit_logs(...)`；`llm_outbound_logs(id bigint identity pk, org_id bigint, actor_id uuid, project_id bigint, skill_name text, doc_id bigint, segment_ref text, redacted boolean, status text, latency_ms int, created_at timestamptz)` | `review_decisions`/`audit_logs`/`llm_outbound_logs` 仅追加禁止物理删除；外发台账零正文零 PII |
 
 #### 6.1.1 Supabase PostgreSQL 最佳实践约束（参考 `supabase-postgres-best-practices`）
@@ -375,11 +413,12 @@ S3 在编写 `plans/bid-workbench-v1.plan.md` 时须将以下 3 项列为第 0 �
 - 部署于项目负责人已有阿里云服务器与域名，全站强制 HTTPS（TLS 1.2+），Cookie 启用 `HttpOnly`、`Secure`、`SameSite=Lax`。
 - 遵循“本地跑通 → 阿里云预发验收 → 项目负责人授权生产发布”流程并具备回滚预案。
 
-### 8.8 性能与可用性指标
+### 8.8 性能、长任务可靠性与可用性指标
 - **页面交互**：列表查询、阶段切换、原文定位高亮响应 P95 ≤ 1.5 秒。
-- **大文件解析与本机 OCR**：144 页招标文件后台异步解析，10 秒内回报进度，纯文本解析 ≤ 90 秒；本机 OCR 异步限流队列执行，失败支持断点重试与中文报错。
-- **确定性引擎重算与排版 Diff**：单项目全量合规校验 ≤ 2 秒；正文 0 字变更 Diff 校验 ≤ 2 秒。
-- **备份与定稿快照**：依托 Supabase 定时备份，定稿标书与豁免记录生成不可变快照留存。
+- **异步任务持久化与断点续接（`async_jobs`）**：招标文件深度拆解、本机开源 OCR、逐章 AI 草稿生成、补遗增量 Diff 及 `.docx`/`.pdf` 拼装导出均落库 `async_jobs` 持久化进度与检查点（`checkpoint_json`）；浏览器刷新或网络抖动后自动重连续接任务进度，失败支持从检查点重试，不丢失已完成章节与解析结果。
+- **大文件解析与本机 OCR**：144 页招标文件后台异步分章拆解，10 秒内回报进度，纯文本解析 ≤ 90 秒；本机 OCR 异步限流队列执行并防撑爆单机内存。
+- **确定性引擎重算、3 大雷区扫描与排版 Diff**：单项目全量合规校验与 3 大致命雷区扫描 ≤ 2 秒；正文 0 字变更 Diff 校验 ≤ 2 秒。
+- **版本回滚与定稿固化**：阶段 4 每次保存自动留存 `bid_section_versions` 快照支持一键回滚；依托 Supabase 定时备份，定稿标书与豁免记录生成不可变快照留存。
 
 ---
 

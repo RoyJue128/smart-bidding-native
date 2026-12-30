@@ -875,24 +875,36 @@ function createProjectData(seed) {
 
   const chapters = [
     {
+      id: 'ch-price', num: '二', title: '分项报价表与开标一览表（单源联动）', version: 1, confirmed: true,
+      renderMode: 'deterministic_table', history: [],
+      content: '【代码确定性渲染】总报价与分项小计由阶段 2 结构化报价表直接生成，并与人民币大写单源联动，严禁大模型手写数字。',
+      aiDraft: '本章节为确定性数字表格（由阶段 2 报价引擎直接渲染），不调用大模型自由起草。'
+    },
+    {
       id: 'ch-1', num: '五', title: '表 5.1 关键商务和技术指标响应偏差表', version: 2, confirmed: true,
+      renderMode: 'deterministic_table',
+      history: [{ version: 1, content: '初版偏离表：待核对 *1 信创数据库与 *3 兼容测试证明。' }],
       content: '我方逐条核对第五章第一节带 * 号实质性条款：\n1. 信创自主可控（*1）：所投应用服务器、存储服务器、无人机服务器均采用国产 CPU-X24 与国产服务器操作系统 V10，目录截图附后；数据库软件拟替换为国产达梦目录版本，【待补充：补传国产数据库测评中心公告目录截图与授权函】。\n2. 原生产智能监控系统兼容（*3）：我方承诺无偿完成 11 大类统一接口双向对接，【待补充：附盖章版《智能监控系统兼容服务承诺书》及兼容测试证明】。',
-      aiDraft: '【AI 建议草稿 · section-draft-writer】\n依据已确认条款 *1 与 *3 生成应答骨架：\n- 信创组件列表已对齐表 3 供货清单（3 套服务器 + 1 套信创防火墙）；\n- 缺失的目录截图与兼容测试证明已显式标出【待补充】，未编造任何证书编号或测试日期。'
+      aiDraft: '【AI 建议草稿 · deviation-table-draft】\n已基于阶段 2 确定性偏离数据同步偏离表说明；缺失的目录截图与兼容测试证明已显式标出【待补充】，未编造任何证书编号或测试日期。'
     },
     {
       id: 'ch-2', num: '八', title: '8.1 单北斗高精度定位与 230km 点云柔性巡检方案', version: 2, confirmed: isP3,
+      renderMode: 'narrative',
+      history: [{ version: 1, content: '【v1 初稿快照】飞行器与 5 套固定机巢、1 套移动机巢采用单北斗定位模组，计划完成矿区 230 公里输电线路激光雷达点云建模与自主巡检航线规划，【待补充：补充抗电磁干扰测试等级与变电站接入点编号】。' }],
       content: '飞行器与 5 套固定机巢、1 套移动机巢全面采用单北斗（BDS-3）射频接收与解算模组，硬件层面屏蔽非北斗频段，RTK 水平/垂直悬停精度 ±0.1m，满足 GB/T 17626.2/.4/.8 A 级及 .3 B 级强电磁环境作业。\n针对矿区 230 公里 35kV–220kV 输电线路，先期激光雷达建模并规划 7 类柔性自主航线，机巢外壳优化为铝合金防腐蚀结构，【待补充：确认 5 座变电站屋顶现场踏勘供电接入点编号】。',
-      aiDraft: '【AI 建议草稿 · section-draft-writer · 引用 SNIP-UAV-01/02】\n补充 3.9 节 11 大类开放接口（用户/设备/航线/任务/历史/日志/媒体/控制/图传/遥测/站点）说明段落，并明确可见光缺陷识别率达 92.5%（优于 ≥90% 指标）。缺失的变电站接入编号已保留【待补充：变电站供电点位编号】。'
+      aiDraft: '【AI 建议草稿 · section-draft-writer · 引用已清洗积木块 SNIP-UAV-01/02】\n补充 3.9 节 11 大类开放接口（用户/设备/航线/任务/历史/日志/媒体/控制/图传/遥测/站点）说明段落，并明确可见光缺陷识别率达 92.5%（优于 ≥90% 指标）。缺失的变电站接入编号已保留【待补充：变电站供电点位编号】。'
     },
     {
       id: 'ch-3', num: '十', title: '10.1 实施进度、培训取证与 4h/24h 售后 SLA 承诺', version: 1, confirmed: true,
+      renderMode: 'narrative', history: [],
       content: '我方承诺于 2026-11-30 前完成 5 固定机场、1 移动机场、230km 点云航线与 3 个月稳定试运行（按更严的第五章口径响应）；无偿提供 5 天厂家培训并包干完成招标方 2 名运维人员 CAAC/AOPA 飞行执照取证；建立本地备件库，严格执行严重故障 4 小时、一般故障 24 小时解决的 SLA 承诺，终验后提供 12 个月免费质保及软件缺陷终身免费修复。',
-      aiDraft: '【AI 建议草稿 · section-draft-writer · 引用 SNIP-UAV-04】\n已核对第四章与第五章试运行口径差异，草稿统一按更严的 3 个月试运行承诺编写，零缺项。'
+      aiDraft: '【AI 建议草稿 · section-draft-writer · 引用已清洗积木块 SNIP-UAV-04】\n已核对第四章与第五章试运行口径差异，草稿统一按更严的 3 个月试运行承诺编写，零缺项。'
     }
   ];
 
   const layout = {
     aiSuggestionHandled: isP3,
+    previewTab: 'cover',
     paper: 'A4',
     marginTop: isP3 ? 2.54 : 2.2,
     marginBottom: 2.54,
@@ -907,7 +919,7 @@ function createProjectData(seed) {
       { id: 'lc-1', name: '页边距规范', req: '上边距须为 2.54cm（当前 ' + (isP3 ? '2.54cm' : '2.20cm') + '）', ok: isP3 },
       { id: 'lc-2', name: '正文行距规范', req: '招标要求 1.5 倍行距（当前 ' + (isP3 ? '1.5' : '1.25') + ' 倍）', ok: isP3 },
       { id: 'lc-3', name: '一级标题与封面签章位', req: '三号黑体居中，封面保留加盖单位公章区', ok: true },
-      { id: 'lc-4', name: '页码连续性与目录对齐', req: '正文页码连续，共 12 章法定结构齐全', ok: true }
+      { id: 'lc-4', name: '页码连续性与附件页自动拼装', req: '12 章法定结构 + 证书/合同原件扫描附件页齐备', ok: true }
     ]
   };
 
@@ -920,11 +932,13 @@ function createProjectData(seed) {
   return {
     stages: stageStates,
     currentStage: isP2 ? 1 : (isP1 ? 2 : 6),
+    selectedPackageName: '标包 1：主网无人机自主巡检系统（限价 488 万元）',
+    addendumApplied: false,
     selectedSection: isP2 ? 'sec-02' : 'sec-02',
     selectedClauseId: 'c-star1',
     selectedMatchId: 'm-star1',
     selectedOutlineId: 'o-5',
-    selectedChapterId: 'ch-1',
+    selectedChapterId: 'ch-2',
     selectedReviewId: null,
     assumedBenchmarkWan: 472.0,
     totalPriceWan: 462.0,
@@ -1019,7 +1033,7 @@ const APP = {
     { id: 'PERF-003', tab: '业绩合同', name: '西南某能源园区 220kV 输电通道无人机巡检合同', code: 'PERF-003 · 420万', issuer: '签订日 2025-11-22', expire: '2029-12-31', status: 'valid', ocrStatus: 'verified', ocrNote: '本机 OCR 置信度 97%', pages: { stamp: true, date: true, scope: true }, ver: 'v1.0', summary: '220kV · 4 套固定机场 + AI 缺陷识别平台，可用于额外加分 +0.5 分。' },
     { id: 'PERF-006', tab: '业绩合同', name: '华南某变电站 220kV 无人机巡检系统扩建合同', code: 'PERF-006 · 198万', issuer: '签订日 2025-08-09', expire: '2029-12-31', status: 'missing_page', ocrStatus: 'needs_review', ocrNote: '本机 OCR 扫描页数核对：缺失“合同供货范围内容页”', pages: { stamp: true, date: true, scope: false }, ver: 'v1.0', summary: '【缺页提醒】已具备盖章页与签订日期页，但缺“供货范围内容页”，补扫后可再加 0.5 分！' },
     { id: 'SUP-001', tab: '供应商与产品参数', name: '固定机巢 V2 与单北斗无人机标准参数台账', code: 'SPEC-DOCK-V2', issuer: '产品部（内部）', expire: '2027-06-30', status: 'expiring', ocrStatus: 'verified', ocrNote: '结构化表格直导', pages: { stamp: true, date: true, scope: true }, ver: 'v2.4', summary: '重量 118kg、防护 IP55、最大输入功率 750W（注意 ≤700W 项目需优化）、抗风 11m/s。' },
-    { id: 'HIST-001', tab: '历史标书归档', name: '2025 中部火电基地输电线路机巢巡检技术标（归档）', code: 'HIST-2025-0311', issuer: '冷启动归档导入', expire: '长期留存', status: 'valid', ocrStatus: 'verified', ocrNote: '已切片 96 段入 pgvector 索引', pages: { stamp: true, date: true, scope: true }, ver: '定稿', summary: '含单北斗防电磁干扰、3 个月试运行与 4h/24h 售后 SLA 标准章节，可供阶段 4 复用。' },
+    { id: 'HIST-001', tab: '历史标书归档', name: '2025 中部火电基地输电线路机巢巡检技术标（归档）', code: 'HIST-2025-0311', issuer: '冷启动归档导入', expire: '长期留存', status: 'valid', ocrStatus: 'verified', ocrNote: '已拆解 4 个可复用方案积木块并写入 pgvector', pages: { stamp: true, date: true, scope: true }, ver: '定稿', sanitized: true, blocks: ['单北斗防干扰方案', '230km点云柔性航线', '3个月试运行承诺', '4h/24h售后SLA'], summary: 'AI 已按章拆解为可复用方案积木块，并自动剥离旧甲方名、旧项目编号、旧报价与旧日期，防复用串标。' },
     { id: 'SNIP-001', tab: '公共方案与模板', name: 'SNIP-UAV-01/02/03/04 标准技术应答片段库', code: 'SNIP-PACK-UAV', issuer: '团队公共 Wiki', expire: '长期有效', status: 'valid', ocrStatus: 'verified', ocrNote: 'Markdown 结构化片段', pages: { stamp: true, date: true, scope: true }, ver: 'v1.3', summary: '含 230km 点云建模、7 类柔性航线、11 大类开放接口及培训取证承诺标准模板。' }
   ],
   aiMessages: [
@@ -1077,6 +1091,26 @@ if (window.matchMedia) {
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     if (APP.themeMode === 'system') setThemeMode('system');
   });
+}
+
+function toRmbUpperWan(wan) {
+  const n = Math.round(Number(wan || 0));
+  if (!n) return '零元整';
+  const digits = ['零','壹','贰','叁','肆','伍','陆','柒','捌','玖'];
+  const units = ['', '拾', '佰', '仟'];
+  const s = String(n);
+  let out = '';
+  for (let i = 0; i < s.length; i++) {
+    const d = Number(s[i]);
+    const pos = s.length - 1 - i;
+    if (d === 0) {
+      if (out && !out.endsWith('零')) out += '零';
+    } else {
+      out += digits[d] + (units[pos] || '');
+    }
+  }
+  out = out.replace(/零+$/, '');
+  return out + '万元整';
 }
 
 /* ==================== DETERMINISTIC BUSINESS HELPERS ==================== */
@@ -1166,6 +1200,31 @@ function computeReviewIssues(d) {
     title: '评分项目录覆盖率 ' + cov.pct + '%（' + cov.covered + '/' + cov.total + '）', anchor: '阶段 3 · 大纲生成',
     detail: cov.pct === 100 ? '所有评分项均已绑定至对应标书章节，必答章节齐全。' : '存在未覆盖评分项，请返回阶段 3 补齐映射。',
     state: cov.pct === 100 ? 'closed' : 'open', waiver: null
+  });
+  // 5. Three fatal bidding landmine scanners (Deterministic)
+  const rmbUpper = toRmbUpperWan(d.totalPriceWan);
+  issues.push({
+    id: 'rev-mine-price', group: '致命雷区复核', severity: d.totalPriceWan > d.maxLimitWan ? 'red' : 'green', stage: 2, targetId: 'm-price',
+    title: '全篇金额与人民币大写交叉核对（' + d.totalPriceWan.toFixed(2) + ' 万元 / ' + rmbUpper + ' · 一致）',
+    anchor: '单一数据源 · 封面/投标函/开标一览表/分项表',
+    detail: '确定性校验确认封面、投标函、开标一览表与分项报价表金额（' + d.totalPriceWan.toFixed(2) + ' 万元 = ' + rmbUpper + '）、项目编号、工期与投标有效期 120 日 100% 单源一致。',
+    state: d.totalPriceWan > d.maxLimitWan ? 'open' : 'closed', waiver: null
+  });
+  issues.push({
+    id: 'rev-mine-legacy', group: '致命雷区复核', severity: 'green', stage: 4, targetId: 'ch-2',
+    title: '旧甲方 / 旧项目名残留检测（防串标）：0 处残留',
+    anchor: '全篇正文 & 历史复用积木块扫描',
+    detail: '对全部章节正文与历史标书复用积木块执行旧甲方名称、旧项目编号与旧落款日期正则/词表扫描，结果 0 处串标残留。',
+    state: 'closed', waiver: null
+  });
+  issues.push({
+    id: 'rev-mine-seal', group: '致命雷区复核', severity: d.layout.showSealBox ? 'green' : 'amber', stage: 5, targetId: 'layout',
+    title: '签章位与落款日期合法性校验（' + (d.layout.showSealBox ? '通过' : '封面签章位未开启') + '）',
+    anchor: '封面 / 承诺书签章位 & 落款日期窗',
+    detail: d.layout.showSealBox
+      ? '封面及规定格式承诺书均已保留电子签章位，落款日期位于招标公告日（2026-04-14）与开标日（2026-05-06）之间。'
+      : '请返回阶段 5 勾选「显示封面电子签章预留位」。',
+    state: d.layout.showSealBox ? 'closed' : 'open', waiver: null
   });
   return issues;
 }
@@ -1700,6 +1759,15 @@ function renderKbView() {
             </div>
           </div>` : ''}
 
+          ${sel.tab === '历史标书归档' && sel.blocks ? `
+          <div style="padding:10px;border:1px solid var(--green-border);border-radius:8px;background:var(--green-bg);margin-bottom:12px">
+            <div style="font-size:11.5px;font-weight:600;color:var(--green);margin-bottom:6px">${ic('check','svg-i-xs')} 已清洗旧甲方 / 旧编号 / 旧报价 / 旧日期（防串标）</div>
+            <div style="font-size:11px;color:var(--ink-2);margin-bottom:6px">AI 按章拆解的可复用「方案积木块」（已同步 pgvector）：</div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px">
+              ${sel.blocks.map(b => '<span class="badge">' + esc(b) + '</span>').join('')}
+            </div>
+          </div>` : ''}
+
           <div style="display:flex;flex-wrap:wrap;gap:6px">
             <button class="btn btn-primary btn-sm" data-act="open-kb-upload" data-id="${sel.id}">${ic('upload','svg-i-xs')} ${sel.status==='missing_page'?'补传缺页扫描件':'上传新版本'}</button>
             ${sel.ocrStatus === 'needs_review' ? `<button class="btn btn-sm" data-act="confirm-ocr" data-id="${sel.id}">${ic('check','svg-i-xs')} 确认 OCR 字段</button>` : ''}
@@ -1754,11 +1822,15 @@ function renderStage1(p, d, meta) {
     <div class="stage-topbar-title">
       <h2>阶段 1 · 招标解读</h2>
       ${stageBadge(d.stages[1])}
-      <span class="muted num" style="font-size:12px">12 板块 · ${d.clauses.length} 条核心条款 · 待确认 ${unconfirmedTotal} 条</span>
+      <span class="badge">${esc(d.selectedPackageName || '标包 1')}</span>
+      ${d.addendumApplied ? '<span class="badge badge-amber">已含补遗第 1 号 Diff</span>' : ''}
+      <span class="muted num" style="font-size:12px">12 板块 · ${d.clauses.length} 条条款 · 待确认 ${unconfirmedTotal} 条</span>
     </div>
     <div class="toolbar-group">
-      <button class="btn btn-sm" data-act="s1-batch-confirm">${ic('check','svg-i-xs')} 批量确认非关键高置信项</button>
-      <button class="btn btn-primary btn-sm" data-act="confirm-stage" data-stage="1" ${unconfirmedCriticalOrLow > 0 ? '' : ''}>
+      <button class="btn btn-sm" data-act="open-6-tables">${ic('layers','svg-i-xs')} 查看 6 张拆解底表 &amp; 格式范本</button>
+      <button class="btn btn-sm" data-act="open-addendum">${ic('upload','svg-i-xs')} 导入补遗/澄清通知</button>
+      <button class="btn btn-sm" data-act="s1-batch-confirm">${ic('check','svg-i-xs')} 批量确认非关键项</button>
+      <button class="btn btn-primary btn-sm" data-act="confirm-stage" data-stage="1">
         确认招标解读，进入材料匹配 ${ic('arrowRight','svg-i-xs')}
       </button>
     </div>
@@ -2057,6 +2129,7 @@ function renderStage4(p, d, meta) {
       <div class="rail-section-label" style="padding:0 4px 6px"><span>章节树</span><span class="num">${d.chapters.length} 章</span></div>
       ${d.chapters.map(ch => {
         const phCnt = countPlaceholders(ch.content);
+        const isDet = ch.renderMode === 'deterministic_table';
         return `
         <div class="clause-card ${sel && sel.id===ch.id?'selected':''}" style="padding:9px 10px" data-act="s4-sel" data-id="${ch.id}">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:4px">
@@ -2064,7 +2137,9 @@ function renderStage4(p, d, meta) {
             ${ch.confirmed ? '<span class="badge badge-green">已确认</span>' : '<span class="badge badge-amber">待确认</span>'}
           </div>
           <div style="font-weight:600;font-size:12.5px;margin-bottom:4px">${esc(ch.title)}</div>
-          <div class="muted num" style="font-size:11px">${ch.content.length} 字 ${phCnt ? '· <span style="color:var(--amber)">' + phCnt + ' 处待补</span>' : '· 无待补'}</div>
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:11px">
+            ${isDet ? '<span class="src-tag rule">代码确定性渲染 · 联动阶段2</span>' : '<span class="muted num">' + ch.content.length + ' 字 ' + (phCnt ? '· <span style="color:var(--amber)">' + phCnt + ' 处待补</span>' : '· 无待补') + '</span>'}
+          </div>
         </div>`;
       }).join('')}
     </div>
@@ -2073,20 +2148,40 @@ function renderStage4(p, d, meta) {
       ${sel ? `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
           <div>
-            <h3 style="margin:0;font-size:14.5px">第 ${sel.num} 章 · ${esc(sel.title)}</h3>
-            <div class="muted num" style="font-size:11.5px">版本 v${sel.version} · ${sel.content.length} 字 · 人工修改受物理隔离保护</div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <h3 style="margin:0;font-size:14.5px">第 ${sel.num} 章 · ${esc(sel.title)}</h3>
+              ${sel.renderMode==='deterministic_table' ? '<span class="badge badge-blue">代码确定性渲染 · 严禁AI手写数字</span>' : ''}
+            </div>
+            <div class="muted num" style="font-size:11.5px">版本 v${sel.version} · ${sel.content.length} 字 · 支持版本快照回滚</div>
           </div>
           <div class="toolbar-group">
-            <button class="btn btn-sm" data-act="s4-gen-draft" data-id="${sel.id}">${ic('spark','svg-i-xs')} 重新生成 AI 草稿</button>
+            ${sel.history && sel.history.length ? `<button class="btn btn-sm" data-act="s4-rollback" data-id="${sel.id}">${ic('clock','svg-i-xs')} 回滚至 v${sel.history[sel.history.length-1].version}</button>` : ''}
+            ${sel.renderMode !== 'deterministic_table' ? `<button class="btn btn-sm" data-act="s4-gen-draft" data-id="${sel.id}">${ic('spark','svg-i-xs')} 重新生成 AI 草稿</button>` : `<button class="btn btn-sm" data-act="go-stage" data-stage="2">回阶段 2 修改源数据</button>`}
             <button class="btn btn-sm ${sel.confirmed?'':'btn-primary'}" data-act="s4-confirm-ch" data-id="${sel.id}">${sel.confirmed?'已确认本章（可复核）':'确认本章'}</button>
           </div>
         </div>
 
+        ${sel.id === 'ch-price' ? `
+        <div class="card" style="padding:14px">
+          <div class="alert-strip blue" style="margin-bottom:12px">
+            <span>${ic('shield','svg-i-sm')} <strong>数字与结构化表格防幻觉铁律：</strong>本表由后端代码直接从阶段 2 报价数据确定性渲染，与封面/投标函人民币大写单源联动。</span>
+          </div>
+          <table class="data-table card">
+            <thead><tr><th>分项名称</th><th>数量</th><th>单价（万元）</th><th>小计（万元）</th></tr></thead>
+            <tbody>
+              <tr><td>双机固定机场（含1架无人机+2年RTK/保险/通信）</td><td class="num">5 套</td><td class="num">46.00</td><td class="num">230.00</td></tr>
+              <tr><td>信创服务器（应用/存储/无人机）</td><td class="num">3 套</td><td class="num">18.00</td><td class="num">54.00</td></tr>
+              <tr><td>移动机场（含运载车辆+2架无人机）</td><td class="num">1 套</td><td class="num">68.00</td><td class="num">68.00</td></tr>
+              <tr><td>信创防火墙、交换机、备用电池、管控软件与 230km 实施服务</td><td class="num">1 批</td><td class="num">—</td><td class="num">110.00</td></tr>
+              <tr style="font-weight:700;background:var(--surface-2)"><td colspan="3">投标总价（含 13% 增值税） · 人民币大写：${esc(toRmbUpperWan(d.totalPriceWan))}</td><td class="num" style="color:var(--green)">${d.totalPriceWan.toFixed(2)} 万</td></tr>
+            </tbody>
+          </table>
+        </div>` : `
         <div class="editor-dual">
           <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px">
             <div style="display:flex;align-items:center;justify-content:space-between">
               <strong style="font-size:12.5px">人工正文区（AI 严禁直接覆写）</strong>
-              <span class="badge">直接编辑自动升版本</span>
+              <span class="badge">自动留存版本快照</span>
             </div>
             <textarea class="textarea" style="flex:1;min-height:210px;font-size:12.5px" data-input="s4-content" data-id="${sel.id}">${esc(sel.content)}</textarea>
             <div style="font-size:11.5px;color:var(--muted)">
@@ -2106,7 +2201,7 @@ function renderStage4(p, d, meta) {
               <button class="btn btn-danger btn-sm" data-act="s4-replace-ai" data-id="${sel.id}">替换正文（二次确认）</button>
             </div>
           </div>
-        </div>
+        </div>`}
       ` : ''}
     </div>
   </div>`;
@@ -2192,21 +2287,65 @@ function renderStage5(p, d, meta) {
     </div>
 
     <div style="display:flex;flex-direction:column;min-height:0;overflow:hidden">
+      <div style="padding:8px 14px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <div class="seg">
+          <button class="seg-btn ${L.previewTab==='cover'?'active':''}" data-act="s5-tab" data-val="cover">封面与目录</button>
+          <button class="seg-btn ${L.previewTab==='body'?'active':''}" data-act="s5-tab" data-val="body">正文与确定性偏离表</button>
+          <button class="seg-btn ${L.previewTab==='attachments'?'active':''}" data-act="s5-tab" data-val="attachments">附件页（资质与合同原件扫描件）</button>
+        </div>
+        <span class="muted" style="font-size:11.5px">python-docx + LibreOffice Headless 整本拼装</span>
+      </div>
       <div class="a4-canvas">
         <div class="a4-page" style="padding:${padPx}px ${padLRPx}px;font-family:${L.fontFamily};font-size:${L.fontSizePt}pt;line-height:${L.lineHeight}">
-          <div style="text-align:center;margin-top:26px">
-            <div style="font-size:11px;color:#71717A;margin-bottom:14px">项目编号：${esc(p.code)}</div>
-            <div style="font-size:22px;font-weight:700;letter-spacing:0.25em;margin-bottom:14px">投 标 文 件</div>
-            <div style="font-size:14px;font-weight:600;margin-bottom:26px">${esc(p.title)}</div>
-          </div>
-          <div style="border-top:1px solid #E4E4E7;padding-top:16px;font-size:12.5px">
-            <div><strong>投标人：</strong>蓝盾智巡电力科技有限公司（脱敏模拟企业）</div>
-            <div><strong>编制日期：</strong>2026 年 05 月</div>
-            <div style="margin-top:14px;font-weight:600">正文摘录预览（${esc(L.fontLabel)} · ${L.fontSizePt}pt · ${L.lineHeight} 倍行距 · 上边距 ${L.marginTop}cm）：</div>
-            <p style="margin-top:6px;text-indent:2em;color:#27272A">${esc(d.chapters[1].content.slice(0,165))}……</p>
-          </div>
-          ${L.showSealBox ? '<div style="display:flex;justify-content:flex-end"><div class="a4-seal-box">电子签章位置<br/>（加盖单位公章）</div></div>' : ''}
-          <div style="position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:11px;color:#A1A1AA">— 第 1 页 / 共 12 章 —</div>
+          ${L.previewTab === 'cover' ? `
+            <div style="text-align:center;margin-top:20px">
+              <div style="font-size:11px;color:#71717A;margin-bottom:12px">项目编号：${esc(p.code)} · ${esc(d.selectedPackageName || '标包 1')}</div>
+              <div style="font-size:22px;font-weight:700;letter-spacing:0.25em;margin-bottom:12px">投 标 文 件</div>
+              <div style="font-size:14px;font-weight:600;margin-bottom:22px">${esc(p.title)}</div>
+            </div>
+            <div style="border-top:1px solid #E4E4E7;padding-top:14px;font-size:12px">
+              <div><strong>投标人：</strong>蓝盾智巡电力科技有限公司（脱敏模拟企业）</div>
+              <div><strong>投标总价：</strong>${d.totalPriceWan.toFixed(2)} 万元（大写：${esc(toRmbUpperWan(d.totalPriceWan))}）</div>
+              <div><strong>编制日期：</strong>2026 年 05 月 02 日（介于公告日与开标日之间）</div>
+              <div style="margin-top:14px;font-weight:600">自动 TOC 目录（严格锁定第六章法定顺序）：</div>
+              <div style="font-size:11.5px;color:#3F3F46;margin-top:4px">一、投标函及法定承诺书 ……………… P1<br/>二、分项报价表与零整比(1.14) ………… P5<br/>五、表 5.1/5.2/5.3 偏离表 ……………… P14<br/>八、单北斗巡检技术方案详述 …………… P32<br/>九、资质与业绩合同原件扫描件附件 …… P98</div>
+            </div>
+            ${L.showSealBox ? '<div style="display:flex;justify-content:flex-end"><div class="a4-seal-box">电子签章位置<br/>（加盖单位公章）</div></div>' : ''}
+            <div style="position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:11px;color:#A1A1AA">— 封面与目录 · 共 12 章 —</div>
+          ` : L.previewTab === 'body' ? `
+            <div style="font-size:13px;font-weight:700;margin-bottom:10px">五、表 5.1 关键商务和技术指标响应偏差表（代码确定性渲染）</div>
+            <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:14px;border:1px solid #D4D4D8">
+              <tr style="background:#F4F4F5"><th style="border:1px solid #D4D4D8;padding:4px">条款号</th><th style="border:1px solid #D4D4D8;padding:4px">招标要求</th><th style="border:1px solid #D4D4D8;padding:4px">我方响应与偏差</th></tr>
+              <tr><td style="border:1px solid #D4D4D8;padding:4px">*1 信创</td><td style="border:1px solid #D4D4D8;padding:4px">CPU/OS/数据库目录</td><td style="border:1px solid #D4D4D8;padding:4px">拟换目录版数据库，附截图</td></tr>
+              <tr><td style="border:1px solid #D4D4D8;padding:4px">表1 1.4</td><td style="border:1px solid #D4D4D8;padding:4px">输入功率 ≤700W</td><td style="border:1px solid #D4D4D8;padding:4px">负偏离：750W（已说明）</td></tr>
+              <tr><td style="border:1px solid #D4D4D8;padding:4px">总报价</td><td style="border:1px solid #D4D4D8;padding:4px">最高限价 488 万元</td><td style="border:1px solid #D4D4D8;padding:4px">${d.totalPriceWan.toFixed(2)} 万（${esc(toRmbUpperWan(d.totalPriceWan))}）</td></tr>
+            </table>
+            <div style="font-size:13px;font-weight:700;margin-bottom:6px">八、8.1 单北斗高精度定位与 230km 点云柔性巡检方案</div>
+            <p style="margin-top:4px;text-indent:2em;font-size:12px;color:#27272A">${esc(d.chapters.find(c=>c.id==='ch-2').content.slice(0,220))}……</p>
+            <div style="position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:11px;color:#A1A1AA">— 正文与确定性偏离表 · P14 —</div>
+          ` : `
+            <div style="font-size:13px;font-weight:700;margin-bottom:8px">九、自动拼装的原件扫描件附件页（按阶段 2 绑定关系自动插入）</div>
+            <div style="font-size:11.5px;color:#52525B;margin-bottom:12px">系统按绑定关系自动在对应章节后嵌入高清原件扫描页，免去人工逐张拖入 Word：</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div style="border:1px solid #D4D4D8;border-radius:4px;padding:10px;background:#FAFAFA">
+                <div style="font-size:11px;font-weight:700">附件 9-1 · CERT-001 营业执照</div>
+                <div style="height:86px;border:1px dashed #A1A1AA;margin:6px 0;display:flex;align-items:center;justify-content:center;font-size:10.5px;color:#71717A">原件高清扫描图（有效至 2048）</div>
+              </div>
+              <div style="border:1px solid #D4D4D8;border-radius:4px;padding:10px;background:#FAFAFA">
+                <div style="font-size:11px;font-weight:700">附件 9-2 · CERT-003 单北斗检测报告</div>
+                <div style="height:86px;border:1px dashed #A1A1AA;margin:6px 0;display:flex;align-items:center;justify-content:center;font-size:10.5px;color:#71717A">第三方检测原件（有效至 2027）</div>
+              </div>
+              <div style="border:1px solid #D4D4D8;border-radius:4px;padding:10px;background:#FAFAFA">
+                <div style="font-size:11px;font-weight:700">附件 9-3 · PERF-001 110kV 业绩合同</div>
+                <div style="height:86px;border:1px dashed #A1A1AA;margin:6px 0;display:flex;align-items:center;justify-content:center;font-size:10.5px;color:#71717A">盖章页 + 签订日期页 + 供货范围页</div>
+              </div>
+              <div style="border:1px solid #D4D4D8;border-radius:4px;padding:10px;background:#FAFAFA">
+                <div style="font-size:11px;font-weight:700">附件 9-4 · PERF-003 220kV 业绩合同</div>
+                <div style="height:86px;border:1px dashed #A1A1AA;margin:6px 0;display:flex;align-items:center;justify-content:center;font-size:10.5px;color:#71717A">三页齐全 · 额外加分 +0.5 分</div>
+              </div>
+            </div>
+            <div style="position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:11px;color:#A1A1AA">— 原件扫描件附件页 · P98 —</div>
+          `}
         </div>
       </div>
       <div class="a4-footer-bar">
@@ -2225,7 +2364,7 @@ function renderStage6(p, d, meta) {
   const legacyCnt = issues.filter(i => i.group === '遗留问题').length;
 
   const sel = issues.find(i => i.id === d.selectedReviewId) || issues[0];
-  const groups = ['废标风险', '评分覆盖', '材料引用', '遗留问题', '格式复核'];
+  const groups = ['废标风险', '致命雷区复核', '评分覆盖', '材料引用', '遗留问题', '格式复核'];
 
   return `
   <div class="stage-topbar">
@@ -2372,34 +2511,165 @@ function closeModal() {
 
 function showNewProjectModal() {
   openModal(`
-    <div class="modal-head"><h3>新建投标项目</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
+    <div class="modal-head"><h3>新建投标项目（第 0 步：上传招标文件启动 AI 拆解）</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
     <div class="modal-body">
       <div class="form-row"><label class="form-label">项目名称（请使用脱敏名称）</label><input id="np-title" class="input" style="width:100%" value="中部某新能源升压站智能巡检建设项目（模拟）" /></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div class="form-row"><label class="form-label">项目编号</label><input id="np-code" class="input mono" style="width:100%" value="DEMO-ZB-2026-0512" /></div>
-        <div class="form-row"><label class="form-label">最高投标限价（万元）</label><input id="np-limit" class="input num" style="width:100%" type="number" value="360" /></div>
+        <div class="form-row"><label class="form-label">最高投标限价（万元）</label><input id="np-limit" class="input num" style="width:100%" type="number" value="488" /></div>
       </div>
       <div class="form-row"><label class="form-label">开标截止时间</label><input id="np-ddl" class="input num" style="width:100%" value="2026-06-18 09:30" /></div>
-      <div class="form-row"><label class="form-label">上传招标文件（仅支持 PDF / DOCX，≤ 50MB）</label><div class="card" style="padding:10px;background:var(--surface-2);font-size:12px">已模拟关联脱敏样本文件：tender_sample_02_uav_grid_desensitized.md</div></div>
+      <div class="form-row"><label class="form-label">上传招标文件（仅支持 PDF / DOCX，≤ 50MB）</label><div class="card" style="padding:10px;background:var(--surface-2);font-size:12px">已模拟关联脱敏样本文件：tender_sample_02_uav_grid_desensitized.md（144 页 · 含多标包与第六章官方套打范本）</div></div>
     </div>
     <div class="modal-foot">
       <button class="btn" data-act="close-modal">取消</button>
-      <button class="btn btn-primary" data-act="submit-new-project">创建并进入阶段 1 解读</button>
+      <button class="btn btn-primary" data-act="submit-new-project">${ic('spark','svg-i-xs')} 创建并启动 AI 拆解标书</button>
+    </div>
+  `);
+}
+
+function showDecomposePipelineModal(projId) {
+  const pr = APP.projects.find(x => x.id === projId) || curProject();
+  openModal(`
+    <div class="modal-head"><h3>招标文件 AI 拆解流水线（第 0 步 · 持久化 async_jobs）</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
+    <div class="modal-body">
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px">
+        <div class="card" style="padding:8px 10px;border-color:var(--green-border);background:var(--green-bg)">
+          <div style="font-size:11px;color:var(--green);font-weight:600">${ic('check','svg-i-xs')} 1. 锚点与本机OCR</div>
+          <div class="muted" style="font-size:11px;margin-top:2px">144页页码定位完成</div>
+        </div>
+        <div class="card" style="padding:8px 10px;border-color:var(--blue-border);background:var(--blue-bg)">
+          <div style="font-size:11px;color:var(--blue);font-weight:600">${ic('layers','svg-i-xs')} 2. 多标包选包</div>
+          <div class="muted" style="font-size:11px;margin-top:2px">检出 2 个标包，请勾选</div>
+        </div>
+        <div class="card" style="padding:8px 10px;border-color:var(--green-border);background:var(--green-bg)">
+          <div style="font-size:11px;color:var(--green);font-weight:600">${ic('check','svg-i-xs')} 3. 硬扫星号与表</div>
+          <div class="muted" style="font-size:11px;margin-top:2px">命中 *1/*3 与表1/表3</div>
+        </div>
+        <div class="card" style="padding:8px 10px;border-color:var(--green-border);background:var(--green-bg)">
+          <div style="font-size:11px;color:var(--green);font-weight:600">${ic('check','svg-i-xs')} 4. 产出 6 张底表</div>
+          <div class="muted" style="font-size:11px;margin-top:2px">含第六章官方套打范本</div>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label class="form-label">选择本次投标标包（一期「1 项目 = 1 标包」，自动过滤其他包段废标项与供货清单）</label>
+        <label class="radio-opt selected">
+          <input type="radio" name="pkg-opt" value="标包 1：主网无人机自主巡检系统（限价 488 万元）" checked />
+          <div><strong>标包 1：主网无人机自主巡检系统</strong><div class="muted" style="font-size:11.5px">最高限价 488 万 · 5 固定 + 1 移动机场 + 管控软件 · 含 *1/*3 星号条款</div></div>
+        </label>
+        <label class="radio-opt">
+          <input type="radio" name="pkg-opt" value="标包 2：变电站备品备件与巡检配件包（限价 165 万元）" />
+          <div><strong>标包 2：变电站备品备件与巡检配件包</strong><div class="muted" style="font-size:11.5px">最高限价 165 万 · 自动过滤主系统供货与 230km 点云条款</div></div>
+        </label>
+      </div>
+
+      <div class="card" style="padding:10px 12px;background:var(--surface-2)">
+        <div style="font-size:12px;font-weight:600;margin-bottom:6px">本次分章脱敏拆解已产出 6 张结构化底表（将直接驱动阶段 1–6）：</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          <span class="badge badge-green">1. 项目元数据卡</span>
+          <span class="badge badge-red">2. 废标红线清单 (*1/*3)</span>
+          <span class="badge badge-blue">3. 评标细则与 100 分矩阵</span>
+          <span class="badge">4. 资格与业绩门槛表</span>
+          <span class="badge">5. 供货与技术参数表</span>
+          <span class="badge badge-amber">6. 第六章官方规定格式范本库 (6 份)</span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-primary" data-act="finish-decompose" data-id="${pr.id}">确认选包并进入阶段 1 逐条核对 ${ic('arrowRight','svg-i-xs')}</button>
+    </div>
+  `, true);
+}
+
+function showSixTablesModal(activeIdx) {
+  const idx = Number(activeIdx || 0);
+  const p = curProject();
+  const d = p.data;
+  const tabs = ['1. 项目元数据卡', '2. 废标红线清单', '3. 评标分值矩阵', '4. 资格业绩门槛', '5. 供货与技术表', '6. 第六章官方范本'];
+  const contents = [
+    `<table class="data-table card"><tbody>
+      <tr><td class="muted">项目编号 / 标包</td><td class="mono">${esc(p.code)} · ${esc(d.selectedPackageName)}</td></tr>
+      <tr><td class="muted">开标截止时间</td><td class="num">${esc(p.deadline)}</td></tr>
+      <tr><td class="muted">最高投标限价</td><td class="num"><strong>${d.maxLimitWan.toFixed(2)} 万元</strong>（超限即废标）</td></tr>
+      <tr><td class="muted">保证金与有效期</td><td>投标保证金 9.7 万元（基本户电汇）· 有效期 120 日 · 电子 CA 签章</td></tr>
+    </tbody></table>`,
+    `<table class="data-table card"><thead><tr><th>条款号</th><th>红线要求</th><th>页码锚点</th></tr></thead><tbody>
+      <tr><td><span class="badge badge-red">*1 信创</span></td><td>CPU/OS/数据库须在 itsec/nsstec 公告目录，附截图与规定格式承诺书</td><td class="mono">P82</td></tr>
+      <tr><td><span class="badge badge-red">*3 兼容</span></td><td>无偿对接原生产智能监控系统，附兼容测试证明与规定格式承诺书</td><td class="mono">P84</td></tr>
+      <tr><td><span class="badge badge-red">限价/缺漏</span></td><td>超 488 万或报价缺漏项 ≥ 总价 15% 直接否决投标</td><td class="mono">P3 / P21</td></tr>
+    </tbody></table>`,
+    `<table class="data-table card"><thead><tr><th>评分大类</th><th>分值</th><th>确定性算法红线</th></tr></thead><tbody>
+      <tr><td>投标报价</td><td class="num">45 分</td><td>基准价基础 35 分，每高 1% 扣 0.5 分（底 25），每低 1% 加 0.5 分（顶 45）</td></tr>
+      <tr><td>商务业绩</td><td class="num">10 分</td><td>门槛 2 项得 1.0 分，额外每 1 项 +0.5 分（不重复计分，封顶 5 分）</td></tr>
+      <tr><td>技术与材质</td><td class="num">45 分</td><td>主要部件材质每 1 项低于铝合金/镀锌钢板基准扣 2 分；含零整比 2 分</td></tr>
+    </tbody></table>`,
+    `<table class="data-table card"><tbody>
+      <tr><td class="muted">主体与集成商</td><td>独立法人 + 第六章格式《系统集成商资格声明》；不允许联合体</td></tr>
+      <tr><td class="muted">同类业绩门槛</td><td>2023-01-01 至开标日，≥2 项 35kV+ 无人机巡检系统销售合同（三关键页齐全）</td></tr>
+      <tr><td class="muted">有效检测报告</td><td>单北斗定位第三方检测报告 + GB/T 17626 电磁兼容型式试验报告（开标日有效）</td></tr>
+    </tbody></table>`,
+    `<table class="data-table card"><thead><tr><th>供货项</th><th>数量</th><th>核心技术指标阈值</th></tr></thead><tbody>
+      <tr><td>双机固定机场（含无人机）</td><td class="num">5 套</td><td>重量 ≤125kg · 输入功率 ≤700W · IP55 · 作业抗风 ≥12m/s</td></tr>
+      <tr><td>信创服务器（应用/存储/无人机）</td><td class="num">3 套</td><td>信创 CPU + 信创 OS + 目录内数据库（*1 实质性要求）</td></tr>
+      <tr><td>移动机场 / 防火墙 / 管控软件</td><td class="num">1 套</td><td>可见光缺陷识别率 ≥90% · 11 大类开放接口 · 230km 点云建模</td></tr>
+    </tbody></table>`,
+    `<div class="alert-strip blue" style="margin-bottom:10px"><span>${ic('shield','svg-i-sm')} 以下 6 份官方原生格式范本已落库 tender_official_templates，阶段 4/5 直接填空套打，严禁 AI 自造格式导致形式评审废标。</span></div>
+    <table class="data-table card"><thead><tr><th>官方格式范本名称</th><th>出处</th><th>阶段 4/5 套打模式</th></tr></thead><tbody>
+      <tr><td>《投标函》及《报价汇总表》</td><td>第六章 一</td><td><span class="badge badge-green">代码单源套打（含人民币大写）</span></td></tr>
+      <tr><td>《法定代表人授权委托书》</td><td>第六章 附件</td><td><span class="badge badge-green">官方原表填空</span></td></tr>
+      <tr><td>《开标一览表》与《分项报价及零整比表》</td><td>第六章 二</td><td><span class="badge badge-green">阶段 2 确定性直渲</span></td></tr>
+      <tr><td>《表 5.1 / 5.2 / 5.3 商务与技术偏差表》</td><td>第六章 五</td><td><span class="badge badge-green">阶段 2 确定性直渲</span></td></tr>
+      <tr><td>《信创自主可控承诺书》（*1 规定格式）</td><td>第五章 P82</td><td><span class="badge badge-red">法定逐字套打</span></td></tr>
+      <tr><td>《智能监控系统兼容服务承诺书》（*3 规定格式）</td><td>第五章 P84</td><td><span class="badge badge-red">法定逐字套打</span></td></tr>
+    </tbody></table>`
+  ];
+  openModal(`
+    <div class="modal-head"><h3>招标文件 AI 拆解产出 · 6 张底表与第六章官方格式范本</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
+    <div class="modal-body">
+      <div class="kb-tabs" style="margin-bottom:12px">
+        ${tabs.map((t, i) => `<button class="kb-tab ${i===idx?'active':''}" data-act="six-tab" data-idx="${i}">${esc(t)}</button>`).join('')}
+      </div>
+      ${contents[idx]}
+    </div>
+    <div class="modal-foot"><button class="btn btn-primary" data-act="close-modal">关闭</button></div>
+  `, true);
+}
+
+function showAddendumModal() {
+  openModal(`
+    <div class="modal-head"><h3>导入开标前《补遗 / 澄清答疑文件》（增量 Diff 拆解）</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
+    <div class="modal-body">
+      <div class="alert-strip" style="margin-bottom:12px">
+        <span>${ic('alert','svg-i-sm')} 仅执行增量差异拆解，更新对应底表后状态机将自动把受影响的下游阶段标为「待复核」，无需推倒重做整本标书。</span>
+      </div>
+      <div class="card" style="padding:12px;background:var(--surface-2);font-size:12.5px">
+        <div style="font-weight:600;margin-bottom:6px">已识别补遗第 1 号差异（doc_kind = addendum）：</div>
+        <div>• <strong>交货期变更</strong>：原 <code>2026-11-30</code> → 变更为 <strong>2026-12-15</strong></div>
+        <div>• <strong>试运行口径澄清</strong>：第四章与第五章差异统一明确为 <strong>3 个月稳定试运行</strong></div>
+        <div>• <strong>新增提醒</strong>：开标一览表须同时注明人民币大写金额</div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-act="close-modal">取消</button>
+      <button class="btn btn-primary" data-act="apply-addendum">应用补遗增量 Diff 并联动状态机</button>
     </div>
   `);
 }
 
 function showImportHistoryModal() {
   openModal(`
-    <div class="modal-head"><h3>归档导入本地历史标书（冷启动）</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
+    <div class="modal-head"><h3>归档导入本地历史标书（AI 拆解积木块 + 防串标清洗）</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
     <div class="modal-body">
-      <p class="muted" style="margin-top:0;font-size:12.5px">跳过六阶段直接归档至历史标书库，自动由本机解析并切片写入 Supabase pgvector 向量索引，供阶段 2/4 检索复用。</p>
+      <div class="alert-strip green" style="margin-bottom:12px">
+        <span>${ic('shield','svg-i-sm')} 导入后 AI 将按章拆解为可复用「方案积木块」，并<strong>自动清洗剥离旧甲方名称、旧项目编号、旧报价与旧日期</strong>，同步写入 pgvector，严防复用串标。</span>
+      </div>
       <div class="form-row"><label class="form-label">历史标书名称（脱敏）</label><input id="ih-title" class="input" style="width:100%" value="2025 华东某化工园区智能巡检技术标（冷启动导入）" /></div>
       <div class="form-row"><label class="form-label">项目编号</label><input id="ih-code" class="input mono" style="width:100%" value="HIST-2025-0918" /></div>
     </div>
     <div class="modal-foot">
       <button class="btn" data-act="close-modal">取消</button>
-      <button class="btn btn-primary" data-act="submit-import-history">导入并建向量索引</button>
+      <button class="btn btn-primary" data-act="submit-import-history">AI 拆解积木块并防串标入库</button>
     </div>
   `);
 }
@@ -2681,21 +2951,53 @@ document.addEventListener('click', (e) => {
   if (act === 'submit-new-project') {
     const title = (document.getElementById('np-title').value || '').trim();
     const code = (document.getElementById('np-code').value || 'DEMO-ZB-NEW').trim();
-    const limit = parseFloat(document.getElementById('np-limit').value) || 360;
+    const limit = parseFloat(document.getElementById('np-limit').value) || 488;
     const ddl = (document.getElementById('np-ddl').value || '2026-06-18').trim();
     if (!title) { toast('请填写项目名称', 'warn'); return; }
     const id = 'p-' + Date.now();
     const nd = createProjectData('p2');
     nd.maxLimitWan = limit;
     APP.projects.unshift({
-      id, title, code, buyer: '某能源企业（脱敏模拟）', category: '新建项目',
-      deadline: ddl, countdown: '新创建 · 待解读', updatedAt: '刚刚', archived: false, data: nd
+      id, title, code, buyer: '某能源企业（脱敏模拟）', category: '新建项目 · AI 已拆解 6 张底表',
+      deadline: ddl, countdown: 'AI 拆解就绪 · 待核对', updatedAt: '刚刚', archived: false, data: nd
     });
     APP.activeProjectId = id;
+    addAudit('新建项目并启动拆解', code, '持久化 async_jobs 拆解招标文件产出 6 张底表与官方范本');
+    showDecomposePipelineModal(id);
+    return;
+  }
+  if (act === 'finish-decompose') {
+    const pr = APP.projects.find(x => x.id === btn.dataset.id) || curProject();
+    const chosen = document.querySelector('input[name="pkg-opt"]:checked');
+    if (chosen) pr.data.selectedPackageName = chosen.value;
+    APP.activeProjectId = pr.id;
     APP.view = 'workspace';
-    addAudit('新建项目', code, '创建项目并启动阶段 1 招标解读');
+    addAudit('确认标包并完成第0步拆解', pr.code, pr.data.selectedPackageName);
     closeModal();
-    toast('项目已创建，已进入阶段 1 招标解读', 'ok');
+    toast('已完成招标文件 AI 拆解与选包，进入阶段 1 逐条核对', 'ok');
+    render();
+    return;
+  }
+  if (act === 'open-6-tables') { showSixTablesModal(0); return; }
+  if (act === 'six-tab') { showSixTablesModal(btn.dataset.idx); return; }
+  if (act === 'open-addendum') { showAddendumModal(); return; }
+  if (act === 'apply-addendum') {
+    if (!d.clauses.find(c => c.id === 'c-addendum-1')) {
+      d.clauses.unshift({
+        id: 'c-addendum-1', sec: 'sec-07', title: '【补遗第 1 号 Diff】交货期延至 2026-12-15，试运行口径统一明确为 3 个月',
+        risk: 'amber', critical: false, sourceType: 'rule', confidence: 98,
+        anchor: '补遗通知第 1 号 · P1', confirmed: false,
+        excerpt: '经招标人澄清：本项目总体交货验收截止日由 2026-11-30 顺延至 2026-12-15；合同 3.4 与第五章试运行差异统一按 3 个月执行。'
+      });
+    }
+    d.addendumApplied = true;
+    d.selectedSection = 'sec-07';
+    d.selectedClauseId = 'c-addendum-1';
+    if (d.stages[1] === 'confirmed') d.stages[1] = 'in_progress';
+    addAudit('导入补遗增量 Diff', p.code, '新增补遗第 1 号条款并联动下游阶段转待复核');
+    closeModal();
+    markDownstreamNeedsReview(p, 1);
+    toast('已应用补遗第 1 号增量 Diff，并触发下游阶段自动标黄「待复核」', 'warn');
     render();
     return;
   }
@@ -2704,17 +3006,18 @@ document.addEventListener('click', (e) => {
     const code = (document.getElementById('ih-code').value || 'HIST-NEW').trim();
     if (!title) return;
     APP.projects.push({
-      id: 'ph-' + Date.now(), title, code, buyer: '历史归档（脱敏）', category: '历史标书归档 · pgvector 已索引',
-      deadline: '已归档', countdown: '已索引 · 88 切片可复用', updatedAt: '刚刚', archived: true, data: createProjectData('p3')
+      id: 'ph-' + Date.now(), title, code, buyer: '历史归档（已去旧甲方清洗）', category: '历史标书归档 · pgvector 已索引',
+      deadline: '已归档', countdown: '已拆解 4 积木块 · 零串标残留', updatedAt: '刚刚', archived: true, data: createProjectData('p3')
     });
     APP.kbItems.push({
       id: code, tab: '历史标书归档', name: title, code, issuer: '冷启动归档导入', expire: '长期留存',
-      status: 'valid', ocrStatus: 'verified', ocrNote: '已切片 88 段写入 pgvector', pages: { stamp: true, date: true, scope: true }, ver: '定稿',
-      summary: '冷启动导入的历史标书，可供阶段 2 查历史与阶段 4 章节复用。'
+      status: 'valid', ocrStatus: 'verified', ocrNote: '已拆解 4 个方案积木块并清洗旧甲方/旧编号', pages: { stamp: true, date: true, scope: true }, ver: '定稿',
+      sanitized: true, blocks: ['总体架构方案', '应急保障预案', '培训与取证方案', '4h/24h售后SLA'],
+      summary: 'AI 已按章拆解为可复用方案积木块，并自动剥离旧甲方名、旧项目编号、旧报价与旧日期，防复用串标。'
     });
-    addAudit('冷启动归档导入', code, '跳过六阶段归档历史标书并建 pgvector 索引');
+    addAudit('冷启动归档拆解', code, '拆解方案积木块并完成去旧甲方防串标清洗，写入 pgvector');
     closeModal();
-    toast('历史标书已归档并建立向量检索索引', 'ok');
+    toast('历史标书已拆解为防串标方案积木块并写入 pgvector', 'ok');
     render();
     return;
   }
@@ -2969,9 +3272,27 @@ document.addEventListener('click', (e) => {
     }
     return;
   }
+  if (act === 's4-rollback') {
+    const ch = d.chapters.find(c => c.id === btn.dataset.id);
+    if (ch && ch.history && ch.history.length) {
+      const prev = ch.history.pop();
+      ch.content = prev.content;
+      ch.version = prev.version;
+      ch.confirmed = false;
+      addAudit('章节版本回滚', '第' + ch.num + '章', '已一键回滚至快照 v' + prev.version);
+      markDownstreamNeedsReview(p, 4);
+      toast('已回滚第 ' + ch.num + ' 章至版本快照 v' + prev.version, 'ok');
+      render();
+    }
+    return;
+  }
   if (act === 's4-append-ai') {
     const ch = d.chapters.find(c => c.id === btn.dataset.id);
-    if (ch) { ch.content += '\n' + ch.aiDraft.replace(/^【[^】]+】\n?/, ''); ch.version++; ch.confirmed = false; markDownstreamNeedsReview(p, 4); toast('已逐段插入至人工正文末尾', 'ok'); render(); }
+    if (ch) {
+      ch.history = ch.history || [];
+      ch.history.push({ version: ch.version, content: ch.content });
+      ch.content += '\n' + ch.aiDraft.replace(/^【[^】]+】\n?/, ''); ch.version++; ch.confirmed = false; markDownstreamNeedsReview(p, 4); toast('已逐段插入至人工正文末尾（已保存上一版快照）', 'ok'); render();
+    }
     return;
   }
   if (act === 's4-replace-ai') {
@@ -2979,15 +3300,19 @@ document.addEventListener('click', (e) => {
     if (!ch) return;
     openModal(`
       <div class="modal-head"><h3>确认覆盖人工正文（防覆写二次确认）</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
-      <div class="modal-body"><p>左侧「人工正文区」已有人工编辑内容（v${ch.version}）。为防止 AI 覆盖人工承诺与报价，请二次确认是否用右侧 AI 草稿整段替换？</p></div>
+      <div class="modal-body"><p>左侧「人工正文区」已有人工编辑内容（v${ch.version}）。为防止 AI 覆盖人工承诺与报价，请二次确认是否用右侧 AI 草稿整段替换？替换前会自动保留 v${ch.version} 快照供一键回滚。</p></div>
       <div class="modal-foot"><button class="btn" data-act="close-modal">取消保留正文</button><button class="btn btn-danger" data-act="do-s4-replace" data-id="${ch.id}">二次确认替换</button></div>
     `);
     return;
   }
   if (act === 'do-s4-replace') {
     const ch = d.chapters.find(c => c.id === btn.dataset.id);
-    if (ch) { ch.content = ch.aiDraft.replace(/^【[^】]+】\n?/, ''); ch.version++; ch.confirmed = false; markDownstreamNeedsReview(p, 4); }
-    closeModal(); toast('已按二次确认替换并升为 v' + ch.version, 'ok'); render(); return;
+    if (ch) {
+      ch.history = ch.history || [];
+      ch.history.push({ version: ch.version, content: ch.content });
+      ch.content = ch.aiDraft.replace(/^【[^】]+】\n?/, ''); ch.version++; ch.confirmed = false; markDownstreamNeedsReview(p, 4);
+    }
+    closeModal(); toast('已按二次确认替换并升为 v' + ch.version + '（可随时回滚）', 'ok'); render(); return;
   }
   if (act === 's4-fill-ph') {
     const chId = btn.dataset.ch, ph = btn.dataset.ph;
@@ -3015,6 +3340,7 @@ document.addEventListener('click', (e) => {
   }
 
   // Stage 5 actions
+  if (act === 's5-tab') { d.layout.previewTab = btn.dataset.val; render(); return; }
   if (act === 's5-apply-ai') {
     d.layout.aiSuggestionHandled = true; d.layout.marginTop = 2.54; d.layout.lineHeight = 1.5;
     d.layout.checks.forEach(c => { c.ok = true; c.req = c.req.replace(/2\.20cm|1\.25/g, m => m==='2.20cm'?'2.54cm':'1.5'); });
@@ -3264,10 +3590,10 @@ document.addEventListener('change', (e) => {
     render();
     return;
   }
-  if (e.target.name === 's2-act') {
+  if (e.target.name === 's2-act' || e.target.name === 'pkg-opt') {
     document.querySelectorAll('.radio-opt').forEach(opt => {
       const r = opt.querySelector('input[type="radio"]');
-      if (r) opt.classList.toggle('selected', r.checked);
+      if (r && r.name === e.target.name) opt.classList.toggle('selected', r.checked);
     });
   }
 });
