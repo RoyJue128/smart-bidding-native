@@ -136,26 +136,33 @@ def check_fix_lock(branch: str, name_status: Iterable[tuple[str, str, Optional[s
     return errors
 
 
+# 除制品各自的阶段分支，允许维护 plans/ 的分支也要检查架构文档。
+DOCUMENT_STATUS_BRANCHES = document_status.FORMATS.keys() | {"feat", "fix", "gov"}
+
+
 def check_document_status(
     branch: str,
     changes: Iterable[tuple[str, str, Optional[str]]],
     read: Callable[[str], Optional[str]],
 ) -> list[str]:
-    """只约束本阶段新增、修改或改名后的制品，不扫描其他已合入的文档。"""
+    """只检查变更的制品。负责人确认后允许在同一 PR 提交已批准状态。"""
     prefix, slug = split_branch(branch)
-    if prefix not in document_status.FORMATS:
+    if prefix not in DOCUMENT_STATUS_BRANCHES:
         return []
-    folder, suffix = document_status.FORMATS[prefix]
     errors = []
     for kind, path, _ in changes:
-        if document_status.stage(path) != prefix:
+        if prefix in document_status.FORMATS:
+            if document_status.stage(path) != prefix:
+                continue
+            folder, suffix = document_status.FORMATS[prefix]
+            if kind == "D" and path == f"{folder}/{slug}{suffix}":
+                errors.append(f"不能删除本分支的阶段制品 `{path}`")
+        elif not document_status.is_architecture(path):
             continue
         if kind == "D":
-            if path == f"{folder}/{slug}{suffix}":
-                errors.append(f"不能删除本分支的阶段制品 `{path}`")
             continue
-        if document_status.status(read(path) or "") != "待审批":
-            errors.append(f"`{path}` 头部必须有唯一的「状态：待审批」，请按模板修改后重新提交")
+        if document_status.status(read(path) or "") not in ("待审批", "已批准"):
+            errors.append(f"`{path}` 头部须有唯一的「状态：待审批」或「状态：已批准」，请按模板修改后重新提交")
     return errors
 
 

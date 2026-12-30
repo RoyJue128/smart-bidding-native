@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import sys
 
-import document_status
 import rules
 from gitutil import changes, git, read_at
 
@@ -15,7 +14,7 @@ def check_update(local_ref: str, sha: str, remote_ref: str) -> list[str]:
     if not sha.strip("0") or not remote_ref.startswith("refs/heads/"):
         return []  # 删除非 main 分支或推送标签
     branches = {ref.removeprefix("refs/heads/") for ref in (local_ref, remote_ref) if ref.startswith("refs/heads/")}
-    branches = {branch for branch in branches if rules.split_branch(branch)[0] in document_status.FORMATS}
+    branches = {branch for branch in branches if rules.split_branch(branch)[0] in rules.DOCUMENT_STATUS_BRANCHES}
     if not branches:
         return []
     # 新建远程分支时 remote_sha 全零；后续推送也必须覆盖 PR 的完整差异。
