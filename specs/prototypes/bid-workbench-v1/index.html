@@ -674,7 +674,8 @@ const ICONS = {
   archive: '<polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/>',
   trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/>',
   eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
-  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>'
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/>'
 };
 function ic(name, cls) {
   return '<svg class="svg-i ' + (cls || '') + '" viewBox="0 0 24 24">' + (ICONS[name] || ICONS.file) + '</svg>';
@@ -994,9 +995,10 @@ const APP = {
   loginEmail: 'member1@example.com',
   loginError: '',
   offlineMode: false,
-  govTab: 'rules', // 'rules' | 'audit' | 'llm' | 'jobs'
+  govTab: 'rules', // 'rules' | 'ai_engine' | 'records' | 'jobs'
+  govRecordSub: 'audit', // 'audit' | 'llm'
   pendingAssetMatch: null,
-  view: 'projects', // 'projects' | 'kb' | 'workspace'
+  view: 'projects', // 'projects' | 'kb' | 'history' | 'workspace'
   demoState: 'normal', // 'normal' | 'empty' | 'loading' | 'error'
   themeMode: localStorage.getItem('bid_wb_theme_mode') || 'system',
   sidebarCollapsed: false,
@@ -1010,6 +1012,11 @@ const APP = {
   kbFilter: 'all',
   kbSearch: '',
   selectedKbId: 'CERT-004',
+  hbSearch: '',
+  hbOutcomeFilter: 'all', // 'all' | 'won' | 'submitted' | 'lost'
+  hbSourceFilter: 'all', // 'all' | 'system_archive' | 'local_upload'
+  selectedHbId: 'HB-2025-1122',
+  expandedHbBlock: 'HB-2025-1122:0',
   activeProjectId: 'p1',
   projects: [
     {
@@ -1047,21 +1054,59 @@ const APP = {
       updatedAt: '1 小时前',
       archived: false,
       data: createProjectData('p3')
-    },
-    {
-      id: 'p4',
-      title: '西南某能源园区 220kV 输电通道无人机智能巡检标书（历史归档）',
-      code: 'HIST-2025-1122',
-      buyer: '西南某能源园区电力公司（模拟）',
-      category: '历史标书归档 · pgvector 已索引',
-      deadline: '2025-11-22 已交标',
-      countdown: '已归档 · 142 切片可复用',
-      updatedAt: '昨天 18:40',
-      archived: true,
-      data: createProjectData('p3')
     }
   ],
-  kbTabs: ['企业信息与证照', '资质与检测报告', '业绩合同', '供应商与产品参数', '历史标书归档', '公共方案与模板'],
+  historyBids: [
+    {
+      id: 'HB-2025-1122',
+      title: '西南某能源园区 220kV 输电通道无人机智能巡检投标文件（成品定稿）',
+      code: 'HIST-2025-1122',
+      source: 'system_archive',
+      outcome: 'won',
+      date: '2025-11-22',
+      pages: 168,
+      sanitized: true,
+      summary: '经本工作台完成六阶段定稿并归档，含完整单北斗巡检方案、220kV 点云建模与 4h/24h SLA 承诺，已清洗旧甲方及报价，入库 pgvector。',
+      blocks: [
+        { name: '单北斗抗强电磁干扰方案', tag: '技术核心', excerpt: '【本项目招标人】所辖输电通道无人机与固定机巢均采用单北斗（BDS-3）硬件滤波模组，RTK 水平/垂直定位精度 ±0.1m，满足 GB/T 17626.2/.4/.8 A 级防护，原项目编号与旧报价已清洗为标准占位符。' },
+        { name: '230km 激光雷达点云柔性航线', tag: '实施工艺', excerpt: '先期开展【本项目线路里程】高精度激光雷达点云建模，按杆塔弧垂、跨越物与风偏建立 7 类柔性自主巡检航线，支持异常告警实时回传集控中心。' },
+        { name: '3 个月稳定试运行与取证培训', tag: '交付保障', excerpt: '承诺在【本项目交付截止日】前完成软硬件部署与 3 个月稳定试运行，免费提供 5 天厂家现场培训并包干完成 2 名运维人员 CAAC/AOPA 执照取证。' },
+        { name: '4h/24h 本地备件库售后 SLA', tag: '售后服务', excerpt: '在项目属地建立专用备品备件库，严格执行严重故障 4 小时响应解决、一般故障 24 小时闭环的 SLA 承诺，质保期满后软件缺陷终身免费修复。' }
+      ]
+    },
+    {
+      id: 'HB-2025-0311',
+      title: '中部某火电基地 35kV/110kV 机巢巡检技术标（冷启动本地上传）',
+      code: 'HIST-2025-0311',
+      source: 'local_upload',
+      outcome: 'won',
+      date: '2025-03-11',
+      pages: 132,
+      sanitized: true,
+      summary: '上线冷启动阶段由本地历史 Word 成品标书上传拆解，自动剥离原火电甲方名称、原合同总价与原投标日期，沉淀为 3 个可复用方案积木块。',
+      blocks: [
+        { name: '固定与移动机巢协同调度方案', tag: '总体架构', excerpt: '采用固定机巢定点高频巡视 + 移动机巢应急补盲的双层协同架构，覆盖【本项目变电站数量】座站区与架空线路，支持一键任务下发与断点续飞。' },
+        { name: '11 大类开放接口兼容对接说明', tag: '系统集成', excerpt: '无偿开放用户、设备、航线、任务、历史、日志、媒体、控制、图传、遥测、站点 11 大类标准化 REST/WebSocket 接口，无缝接入【本项目既有监控平台】。' },
+        { name: '极端天气应急保障与安全返航策略', tag: '应急预案', excerpt: '内置风速、降雨与电量三级阈值联动，遇突风超限自动触发机巢舱门保护与安全备降，保障设备零坠机。' }
+      ]
+    },
+    {
+      id: 'HB-2025-0819',
+      title: '华北某工业园区变电站巡检数字化改造投标文件（成品归档）',
+      code: 'HIST-2025-0819',
+      source: 'system_archive',
+      outcome: 'submitted',
+      date: '2025-08-19',
+      pages: 118,
+      sanitized: true,
+      summary: '已完成交标并由项目空间归档沉淀，当前标记「已投标」待开标结果回填，已清洗旧项目字段供偏离话术与合规承诺复用。',
+      blocks: [
+        { name: '信创服务器与国产 OS 适配说明', tag: '信创合规', excerpt: '应用/存储/算法服务器均采用公告目录内国产 CPU 与国产服务器操作系统 V10，提供完整目录截图及授权承诺模板（具体证书号以【本项目企业知识库】最新有效件为准）。' },
+        { name: '商务/技术负偏离温和澄清话术', tag: '偏离应答', excerpt: '针对非实质性指标偏差，采用“实测值透明列明 + 现场免费升级替代方案 + 不影响系统核心性能”三段式诚实应答模板，严禁隐瞒或虚假响应。' }
+      ]
+    }
+  ],
+  kbTabs: ['企业信息与证照', '资质与检测报告', '业绩合同', '供应商与产品参数', '公共方案与模板'],
   kbItems: [
     { id: 'CERT-001', tab: '企业信息与证照', name: '企业法人营业执照', code: '91320100MA2MOCK310', issuer: '市场监管局（模拟）', expire: '2048-06-14', status: 'valid', ocrStatus: 'verified', ocrNote: '清晰文本 PDF，无需 OCR', pages: { stamp: true, date: true, scope: true }, ver: 'v1.0', summary: '注册资本 5000 万元，中华人民共和国境内合法注册独立法人。' },
     { id: 'CERT-006', tab: '企业信息与证照', name: '2022–2024 年度会计师事务所审计报告', code: 'AUDIT-2022-2024', issuer: '某会计师事务所（模拟）', expire: '2099-12-31', status: 'valid', ocrStatus: 'verified', ocrNote: '本机 PaddleOCR 置信度 97%（原图未外发）', pages: { stamp: true, date: true, scope: true }, ver: 'v1.0', summary: '含连续三年完整审计报告及资产负债表、利润表、现金流量表。' },
@@ -1074,7 +1119,6 @@ const APP = {
     { id: 'PERF-003', tab: '业绩合同', name: '西南某能源园区 220kV 输电通道无人机巡检合同', code: 'PERF-003 · 420万', issuer: '签订日 2025-11-22', expire: '2029-12-31', status: 'valid', ocrStatus: 'verified', ocrNote: '本机 OCR 置信度 97%', pages: { stamp: true, date: true, scope: true }, ver: 'v1.0', summary: '220kV · 4 套固定机场 + AI 缺陷识别平台，可用于额外加分 +0.5 分。' },
     { id: 'PERF-006', tab: '业绩合同', name: '华南某变电站 220kV 无人机巡检系统扩建合同', code: 'PERF-006 · 198万', issuer: '签订日 2025-08-09', expire: '2029-12-31', status: 'missing_page', ocrStatus: 'needs_review', ocrNote: '本机 OCR 扫描页数核对：缺失“合同供货范围内容页”', pages: { stamp: true, date: true, scope: false }, ver: 'v1.0', summary: '【缺页提醒】已具备盖章页与签订日期页，但缺“供货范围内容页”，补扫后可再加 0.5 分！' },
     { id: 'SUP-001', tab: '供应商与产品参数', name: '固定机巢 V2 与单北斗无人机标准参数台账', code: 'SPEC-DOCK-V2', issuer: '产品部（内部）', expire: '2027-06-30', status: 'expiring', ocrStatus: 'verified', ocrNote: '结构化表格直导', pages: { stamp: true, date: true, scope: true }, ver: 'v2.4', summary: '重量 118kg、防护 IP55、最大输入功率 750W（注意 ≤700W 项目需优化）、抗风 11m/s。' },
-    { id: 'HIST-001', tab: '历史标书归档', name: '2025 中部火电基地输电线路机巢巡检技术标（归档）', code: 'HIST-2025-0311', issuer: '冷启动归档导入', expire: '长期留存', status: 'valid', ocrStatus: 'verified', ocrNote: '已拆解 4 个可复用方案积木块并写入 pgvector', pages: { stamp: true, date: true, scope: true }, ver: '定稿', sanitized: true, blocks: ['单北斗防干扰方案', '230km点云柔性航线', '3个月试运行承诺', '4h/24h售后SLA'], summary: 'AI 已按章拆解为可复用方案积木块，并自动剥离旧甲方名、旧项目编号、旧报价与旧日期，防复用串标。' },
     { id: 'SNIP-001', tab: '公共方案与模板', name: 'SNIP-UAV-01/02/03/04 标准技术应答片段库', code: 'SNIP-PACK-UAV', issuer: '团队公共 Wiki', expire: '长期有效', status: 'valid', ocrStatus: 'verified', ocrNote: 'Markdown 结构化片段', pages: { stamp: true, date: true, scope: true }, ver: 'v1.3', summary: '含 230km 点云建模、7 类柔性航线、11 大类开放接口及培训取证承诺标准模板。' }
   ],
   aiMessages: [
@@ -1371,7 +1415,7 @@ function renderSidebar() {
       </button>
     </div>
 
-    <!-- Global Primary Nav -->
+    <!-- Global Primary Nav (3 Pure Business Entries) -->
     <div class="nav-group">
       <div class="nav-label"><span>工作台</span></div>
       <button class="nav-item ${APP.view === 'projects' ? 'active' : ''}" data-act="go-view" data-view="projects" title="项目空间">
@@ -1382,8 +1426,9 @@ function renderSidebar() {
         <span class="nav-left">${ic('book', 'svg-i-sm')}<span class="nav-txt">企业知识库</span></span>
         ${kbWarnCount ? '<span class="nav-count warn num">' + kbWarnCount + '</span><span class="nav-dot-mini collapsed-only"></span>' : ''}
       </button>
-      <button class="nav-item" data-act="open-governance" title="规则参数、审计日志与外发台账">
-        <span class="nav-left">${ic('shield', 'svg-i-sm')}<span class="nav-txt">规则与审计</span></span>
+      <button class="nav-item ${APP.view === 'history' ? 'active' : ''}" data-act="go-view" data-view="history" title="历史投标书库（已投完成品标书与防串标积木块）">
+        <span class="nav-left">${ic('archive', 'svg-i-sm')}<span class="nav-txt">历史投标书库</span></span>
+        <span class="nav-count num">${APP.historyBids.length}</span>
       </button>
     </div>
 
@@ -1471,29 +1516,33 @@ function renderSidebar() {
       `}
     </div>
 
-    <!-- Sidebar Footer: Theme Switcher + Login Status -->
+    <!-- Sidebar Footer: Theme Switcher + System Settings + Login Status -->
     <div class="sidebar-footer">
-      <div class="sidebar-footer-expanded" style="display:flex;flex-direction:column;gap:7px">
+      <div class="sidebar-footer-expanded" style="display:flex;flex-direction:column;gap:6px">
         <div class="seg theme-seg-full" title="三态主题切换（跟随系统 / 浅色 / 深色）">
           <button class="seg-btn ${APP.themeMode==='system'?'active':''}" data-act="set-theme" data-val="system">${ic('monitor','svg-i-xs')} 系统</button>
           <button class="seg-btn ${APP.themeMode==='light'?'active':''}" data-act="set-theme" data-val="light">${ic('sun','svg-i-xs')} 浅色</button>
           <button class="seg-btn ${APP.themeMode==='dark'?'active':''}" data-act="set-theme" data-val="dark">${ic('moon','svg-i-xs')} 深色</button>
         </div>
+        <button class="nav-item" style="margin:0" data-act="open-governance" title="系统设置：校验规则、AI 引擎与技能、操作与外发记录、后台任务">
+          <span class="nav-left">${ic('settings', 'svg-i-sm')}<span class="nav-txt">系统设置</span></span>
+          ${APP.offlineMode ? '<span class="badge badge-blue" style="font-size:10px;padding:0 5px">离线</span>' : ''}
+        </button>
         <div style="display:flex;align-items:center;gap:5px">
-          <button class="live-pill" style="flex:1;min-width:0" data-act="open-governance" title="查看规则配置、审计日志、外发台账与异步任务">
+          <button class="live-pill" style="flex:1;min-width:0" data-act="open-governance" title="查看系统设置与当前登录态">
             <span style="display:inline-flex;align-items:center;gap:7px;min-width:0">
               <span class="live-dot"></span>
               <span class="truncate" style="font-weight:600;color:var(--ink)">内部成员1</span>
             </span>
-            <span class="muted" style="font-size:10.5px;white-space:nowrap">HTTPS</span>
+            <span class="muted" style="font-size:10.5px;white-space:nowrap">HTTPS · 内部共用</span>
           </button>
           <button class="icon-btn" data-act="do-logout" title="退出登录（进入 P0 登录页）">${ic('logout','svg-i-sm')}</button>
         </div>
       </div>
       <div class="collapsed-only" style="flex-direction:column;gap:6px;align-items:center">
         <button class="icon-btn" data-act="cycle-theme" title="${themeTip}">${ic(themeIcon, 'svg-i-sm')}</button>
-        <button class="icon-btn" data-act="open-governance" title="HTTPS · 内部成员1（点击查看规则与审计）" style="position:relative">
-          ${ic('shield','svg-i-sm')}
+        <button class="icon-btn" data-act="open-governance" title="系统设置（校验规则 / AI 引擎 / 操作记录 / 后台任务）" style="position:relative">
+          ${ic('settings','svg-i-sm')}
           <span class="live-dot" style="position:absolute;top:4px;right:4px;width:6px;height:6px"></span>
         </button>
         <button class="icon-btn" data-act="do-logout" title="退出登录（进入 P0 登录页）">${ic('logout','svg-i-sm')}</button>
@@ -1514,6 +1563,8 @@ function renderContextTopbar() {
     leftHtml = `<span class="crumb-cur">项目空间</span><span class="badge num">${activeCount} 个活跃项目</span>`;
   } else if (APP.view === 'kb') {
     leftHtml = `<span class="crumb-cur">企业知识库</span><span class="crumb-sep">/</span><span class="muted" style="font-size:12.5px">${esc(APP.kbTab)}</span>`;
+  } else if (APP.view === 'history') {
+    leftHtml = `<span class="crumb-cur">历史投标书库</span><span class="badge num">${APP.historyBids.length} 份成品标书</span>`;
   } else {
     leftHtml = `
       <button class="crumb-btn" data-act="go-view" data-view="projects">项目空间</button>
@@ -1547,11 +1598,19 @@ function renderContextTopbar() {
 /* ==================== FOUR-STATE DEMO VIEWS ==================== */
 function renderDemoStateOverride() {
   if (APP.demoState === 'empty') {
-    const title = APP.view === 'projects' ? '还没有投标项目' : APP.view === 'kb' ? '当前分类下还没有企业资料' : '当前招标文件尚未开始解读';
+    const title = APP.view === 'projects'
+      ? '还没有进行中的投标项目'
+      : APP.view === 'kb'
+      ? '当前分类下还没有企业资料'
+      : APP.view === 'history'
+      ? '还没有沉淀的历史投标书'
+      : '当前招标文件尚未开始解读';
     const desc = APP.view === 'projects'
-      ? '点击右上角「新建投标项目」上传招标文件开始第一步排雷，或点击「归档导入历史标书」完成冷启动。'
+      ? '点击右上角「新建投标项目」上传招标文件开启第 0 步拆解与六阶段编制；已投完的成品标书可在左侧「历史投标书库」统一管理。'
       : APP.view === 'kb'
       ? '支持上传 PDF、Word 与图片扫描件，系统将在阿里云本机完成开源 OCR 识别并检查证书有效期与关键页。'
+      : APP.view === 'history'
+      ? '历史投标书库存的是已投过标的成品投标文件（非招标文件）。点击「上传历史投标书」做冷启动防串标拆解，或在项目定稿归档后自动沉淀至此。'
       : '请先上传招标文件并触发阶段 1 招标解读，系统将按 12 个板块提取星号条款、评分项与原文页码锚点。';
     return `
       <div class="state-screen">
@@ -1593,7 +1652,7 @@ function renderDemoStateOverride() {
           <p class="ink-2" style="margin:0 0 6px;font-size:12.5px">大模型建议生成超时或网络连接短暂中断，你已完成的确定性规则校验与本地编辑内容均已安全保留。</p>
           <p class="muted" style="margin:0 0 16px;font-size:12px">请点击下方「重新加载」，若多次失败可切换离线演示旁路先核对规则结论。</p>
           <div style="display:flex;gap:8px;justify-content:center">
-            <button class="btn" data-act="open-governance">查看离线与审计状态</button>
+            <button class="btn" data-act="open-governance">打开系统设置</button>
             <button class="btn btn-primary" data-act="set-demo-state" data-val="normal">重新加载</button>
           </div>
         </div>
@@ -1606,11 +1665,11 @@ function renderDemoStateOverride() {
 function renderProjectsView() {
   const expiredCnt = APP.kbItems.filter(k => k.status === 'expired').length;
   const missingCnt = APP.kbItems.filter(k => k.status === 'missing_page').length;
+  const activeAll = APP.projects.filter(p => !p.archived);
 
-  let list = APP.projects.filter(p => {
-    if (APP.projFilter === 'active') return !p.archived && p.data.currentStage < 6;
-    if (APP.projFilter === 'review') return !p.archived && p.data.currentStage === 6;
-    if (APP.projFilter === 'archived') return p.archived;
+  let list = activeAll.filter(p => {
+    if (APP.projFilter === 'active') return p.data.currentStage < 6;
+    if (APP.projFilter === 'review') return p.data.currentStage === 6;
     return true;
   });
   if (APP.projSearch.trim()) {
@@ -1624,10 +1683,9 @@ function renderProjectsView() {
       <div class="page-head">
         <div>
           <h1 class="page-title">项目空间</h1>
-          <p class="page-sub">一期 1–2 名内部人员登录共用本组织项目与历史标书（底层已建 org_id + RLS 隔离底座，仅使用脱敏演示样本）</p>
+          <p class="page-sub">聚焦正在编制中的投标项目（一期 1–2 名内部人员登录共用，底层已建 org_id + RLS 底座）；项目归档后自动沉淀至左侧「历史投标书库」</p>
         </div>
         <div class="toolbar-group">
-          <button class="btn" data-act="open-import-history">${ic('archive','svg-i-sm')} 归档导入历史标书</button>
           <button class="btn btn-primary" data-act="open-new-project">${ic('plus','svg-i-sm')} 新建投标项目</button>
         </div>
       </div>
@@ -1648,19 +1706,18 @@ function renderProjectsView() {
             <span style="position:absolute;left:8px;top:6px;color:var(--muted);pointer-events:none">${ic('search','svg-i-sm')}</span>
           </div>
           <div class="seg">
-            <button class="seg-btn ${APP.projFilter==='all'?'active':''}" data-act="proj-filter" data-val="all">全部 (${APP.projects.length})</button>
+            <button class="seg-btn ${APP.projFilter==='all'?'active':''}" data-act="proj-filter" data-val="all">全部进行中 (${activeAll.length})</button>
             <button class="seg-btn ${APP.projFilter==='active'?'active':''}" data-act="proj-filter" data-val="active">编制中</button>
             <button class="seg-btn ${APP.projFilter==='review'?'active':''}" data-act="proj-filter" data-val="review">待终审</button>
-            <button class="seg-btn ${APP.projFilter==='archived'?'active':''}" data-act="proj-filter" data-val="archived">历史归档</button>
           </div>
         </div>
         <div class="toolbar-group">
-          <span class="muted" style="font-size:12px">数据来源：仓库 sample_data/ 脱敏样本</span>
+          <button class="btn btn-sm btn-ghost" data-act="go-view" data-view="history">${ic('archive','svg-i-xs')} 查看历史投标书库 (${APP.historyBids.length})</button>
         </div>
       </div>
 
       <div class="proj-grid">
-        ${list.map(p => {
+        ${list.length ? list.map(p => {
           const issues = computeReviewIssues(p.data);
           const redCnt = issues.filter(i => i.severity === 'red' && i.state === 'open').length;
           const amberCnt = issues.filter(i => i.severity === 'amber' && i.state === 'open').length;
@@ -1673,25 +1730,23 @@ function renderProjectsView() {
                 <h3 class="proj-card-title">${esc(p.title)}</h3>
                 <div class="proj-code">${esc(p.code)} · ${esc(p.category)}</div>
               </div>
-              <button class="btn btn-xs" data-act="toggle-archive" data-id="${p.id}" title="${p.archived?'恢复为进行中':'归档该项目'}">${p.archived ? '已归档' : '归档'}</button>
+              <button class="btn btn-xs" data-act="toggle-archive" data-id="${p.id}" title="投完归档并沉淀至历史投标书库">归档沉淀</button>
             </div>
 
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-              ${p.archived
-                ? '<span class="badge badge-green">' + ic('archive','svg-i-xs') + '历史标书库</span>'
-                : '<span class="badge badge-blue">阶段 ' + p.data.currentStage + ' · ' + stMeta.name + '</span>'}
-              ${!p.archived && redCnt > 0 ? riskBadge('red', '废标风险 ' + redCnt) : ''}
-              ${!p.archived && amberCnt > 0 ? riskBadge('amber', '待确认 ' + amberCnt) : ''}
-              ${!p.archived && redCnt === 0 && amberCnt === 0 ? riskBadge('green', '零阻断风险') : ''}
+              <span class="badge badge-blue">阶段 ${p.data.currentStage} · ${stMeta.name}</span>
+              ${redCnt > 0 ? riskBadge('red', '废标风险 ' + redCnt) : ''}
+              ${amberCnt > 0 ? riskBadge('amber', '待确认 ' + amberCnt) : ''}
+              ${redCnt === 0 && amberCnt === 0 ? riskBadge('green', '零阻断风险') : ''}
             </div>
 
             <div>
               <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:5px">
                 <span class="muted">六阶段人工门禁进度</span>
-                <span class="num fw-600">${p.archived ? '6 / 6' : confirmedCnt + ' / 6 已确认'}</span>
+                <span class="num fw-600">${confirmedCnt} / 6 已确认</span>
               </div>
               <div class="stage-bar-6">
-                ${[1,2,3,4,5,6].map(n => '<div class="stage-seg ' + (p.archived ? 'confirmed' : p.data.stages[n]) + '"></div>').join('')}
+                ${[1,2,3,4,5,6].map(n => '<div class="stage-seg ' + p.data.stages[n] + '"></div>').join('')}
               </div>
             </div>
 
@@ -1700,7 +1755,7 @@ function renderProjectsView() {
               <span>更新于 ${esc(p.updatedAt)}</span>
             </div>
           </div>`;
-        }).join('')}
+        }).join('') : '<div class="card" style="grid-column:1/-1;padding:28px;text-align:center"><div class="muted" style="margin-bottom:10px">当前筛选条件下暂无进行中项目</div><button class="btn btn-primary btn-sm" data-act="open-new-project">新建投标项目</button></div>'}
       </div>
     </div>
   </div>`;
@@ -1845,6 +1900,170 @@ function renderKbView() {
             <button class="btn btn-primary btn-sm" data-act="open-kb-upload" data-id="${sel.id}">${ic('upload','svg-i-xs')} ${sel.status==='missing_page'?'补传缺页扫描件':'上传新版本'}</button>
             ${sel.ocrStatus === 'needs_review' ? `<button class="btn btn-sm" data-act="open-ocr-review" data-id="${sel.id}">${ic('eye','svg-i-xs')} 双栏复核 OCR 字段</button>` : ''}
             <button class="btn btn-danger btn-sm" data-act="confirm-del-kb" data-id="${sel.id}">${ic('trash','svg-i-xs')} 删除</button>
+          </div>
+        </div>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ==================== VIEW 2B: HISTORY BIDS LIBRARY (P3) ==================== */
+function renderHistoryBidsView() {
+  const total = APP.historyBids.length;
+  const wonCnt = APP.historyBids.filter(h => h.outcome === 'won').length;
+  const totalBlocks = APP.historyBids.reduce((acc, h) => acc + (h.blocks ? h.blocks.length : 0), 0);
+  const sanitizedCnt = APP.historyBids.filter(h => h.sanitized).length;
+  const cleanPct = total ? Math.round((sanitizedCnt / total) * 100) : 100;
+
+  let list = APP.historyBids.slice();
+  if (APP.hbOutcomeFilter !== 'all') list = list.filter(h => h.outcome === APP.hbOutcomeFilter);
+  if (APP.hbSourceFilter !== 'all') list = list.filter(h => h.source === APP.hbSourceFilter);
+  if (APP.hbSearch.trim()) {
+    const q = APP.hbSearch.trim().toLowerCase();
+    list = list.filter(h =>
+      h.title.toLowerCase().includes(q) ||
+      h.code.toLowerCase().includes(q) ||
+      h.summary.toLowerCase().includes(q) ||
+      (h.blocks || []).some(b => b.name.toLowerCase().includes(q))
+    );
+  }
+  const sel = APP.historyBids.find(h => h.id === APP.selectedHbId) || list[0] || APP.historyBids[0];
+
+  function outcomeBadge(o) {
+    if (o === 'won') return '<span class="badge badge-green">' + ic('check','svg-i-xs') + '已中标</span>';
+    if (o === 'submitted') return '<span class="badge badge-blue">已投标</span>';
+    return '<span class="badge">未中标</span>';
+  }
+  function sourceBadge(s) {
+    return s === 'system_archive'
+      ? '<span class="badge badge-blue">系统归档</span>'
+      : '<span class="badge">历史上传</span>';
+  }
+
+  return `
+  <div class="page-scroll">
+    <div class="page-inner">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">历史投标书库</h1>
+          <p class="page-sub">专门管理已投过标的成品历史投标文件（非招标文件），支持「系统归档」与「历史上传」双来源，自动拆解可复用方案积木块并清洗旧甲方信息防串标</p>
+        </div>
+        <div class="toolbar-group">
+          <button class="btn btn-primary" data-act="open-import-history">${ic('upload','svg-i-sm')} 上传历史投标书</button>
+        </div>
+      </div>
+
+      <div class="kpi-4">
+        <div class="card kpi-card"><div class="muted" style="font-size:12px">历史投标书总数</div><div class="kpi-val num">${total}</div></div>
+        <div class="card kpi-card"><div class="muted" style="font-size:12px">已中标标书</div><div class="kpi-val num" style="color:var(--green)">${wonCnt}</div></div>
+        <div class="card kpi-card"><div class="muted" style="font-size:12px">已拆解方案积木块</div><div class="kpi-val num" style="color:var(--blue)">${totalBlocks}</div></div>
+        <div class="card kpi-card"><div class="muted" style="font-size:12px">防串标清洗覆盖率</div><div class="kpi-val num" style="color:var(--green)">${cleanPct}%</div></div>
+      </div>
+
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <div style="position:relative">
+            <input class="input input-sm" style="width:240px;padding-left:28px" placeholder="搜索历史投标书 / 积木块..." value="${esc(APP.hbSearch)}" data-input="hb-search" />
+            <span style="position:absolute;left:8px;top:6px;color:var(--muted);pointer-events:none">${ic('search','svg-i-sm')}</span>
+          </div>
+          <div class="seg" title="按投标结果筛选">
+            <button class="seg-btn ${APP.hbOutcomeFilter==='all'?'active':''}" data-act="hb-outcome-filter" data-val="all">全部 (${total})</button>
+            <button class="seg-btn ${APP.hbOutcomeFilter==='won'?'active':''}" data-act="hb-outcome-filter" data-val="won">已中标</button>
+            <button class="seg-btn ${APP.hbOutcomeFilter==='submitted'?'active':''}" data-act="hb-outcome-filter" data-val="submitted">已投标</button>
+            <button class="seg-btn ${APP.hbOutcomeFilter==='lost'?'active':''}" data-act="hb-outcome-filter" data-val="lost">未中标</button>
+          </div>
+        </div>
+        <div class="toolbar-group">
+          <div class="seg" title="按沉淀来源筛选">
+            <button class="seg-btn ${APP.hbSourceFilter==='all'?'active':''}" data-act="hb-source-filter" data-val="all">全部来源</button>
+            <button class="seg-btn ${APP.hbSourceFilter==='system_archive'?'active':''}" data-act="hb-source-filter" data-val="system_archive">系统归档</button>
+            <button class="seg-btn ${APP.hbSourceFilter==='local_upload'?'active':''}" data-act="hb-source-filter" data-val="local_upload">历史上传</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="kb-split">
+        <div class="card" style="overflow:hidden">
+          <table class="data-table">
+            <thead>
+              <tr><th>成品投标文件名称与编号</th><th>来源</th><th>投标结果</th><th>积木块 / 防串标</th><th>归档日期</th></tr>
+            </thead>
+            <tbody>
+              ${list.length ? list.map(h => `
+                <tr class="${sel && sel.id===h.id ? 'selected' : ''}" data-act="sel-hb" data-id="${h.id}">
+                  <td>
+                    <div style="font-weight:600">${esc(h.title)}</div>
+                    <div class="muted mono" style="font-size:11px">${esc(h.code)} · ${h.pages} 页</div>
+                  </td>
+                  <td>${sourceBadge(h.source)}</td>
+                  <td>${outcomeBadge(h.outcome)}</td>
+                  <td>
+                    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
+                      <span class="badge num">${(h.blocks||[]).length} 块</span>
+                      <span class="badge badge-green">✓ 已清洗旧甲方</span>
+                    </div>
+                  </td>
+                  <td class="num" style="font-size:12px;white-space:nowrap">${esc(h.date)}</td>
+                </tr>
+              `).join('') : '<tr><td colspan="5" class="muted" style="text-align:center;padding:24px">当前筛选条件下无匹配的历史投标书</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+
+        ${sel ? `
+        <div class="card" style="padding:14px 16px">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:10px">
+            <div>
+              <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
+                <span class="muted mono" style="font-size:11px">${esc(sel.code)}</span>
+                ${sourceBadge(sel.source)}
+              </div>
+              <h3 style="margin:0;font-size:14px;font-weight:600">${esc(sel.title)}</h3>
+            </div>
+            ${outcomeBadge(sel.outcome)}
+          </div>
+
+          <div style="padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);margin-bottom:12px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+              <span style="font-size:12px;font-weight:600">中标状态标记（记入审计日志）</span>
+              <span class="muted num" style="font-size:11.5px">${esc(sel.date)} · ${sel.pages} 页</span>
+            </div>
+            <div class="seg" style="width:100%">
+              <button class="seg-btn ${sel.outcome==='won'?'active':''}" style="flex:1;justify-content:center" data-act="hb-set-outcome" data-id="${sel.id}" data-val="won">已中标</button>
+              <button class="seg-btn ${sel.outcome==='submitted'?'active':''}" style="flex:1;justify-content:center" data-act="hb-set-outcome" data-id="${sel.id}" data-val="submitted">已投标</button>
+              <button class="seg-btn ${sel.outcome==='lost'?'active':''}" style="flex:1;justify-content:center" data-act="hb-set-outcome" data-id="${sel.id}" data-val="lost">未中标</button>
+            </div>
+          </div>
+
+          <div style="padding:10px 12px;border:1px solid var(--green-border);border-radius:8px;background:var(--green-bg);margin-bottom:12px;font-size:12px">
+            <div style="font-weight:600;color:var(--green);margin-bottom:3px">${ic('check','svg-i-xs')} 防串标清洗证明：已清洗旧甲方名称 / 旧项目编号 / 旧报价 / 旧日期</div>
+            <div class="ink-2" style="font-size:11.5px">${esc(sel.summary)}</div>
+          </div>
+
+          <div style="margin-bottom:12px">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+              <span style="font-size:12px;font-weight:600">已拆解方案积木块（点击展开脱敏复用正文）</span>
+              <span class="muted num" style="font-size:11px">${(sel.blocks||[]).length} 个 · pgvector 已索引</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              ${(sel.blocks || []).map((b, bi) => {
+                const bKey = sel.id + ':' + bi;
+                const isOpen = APP.expandedHbBlock === bKey;
+                return `
+                <div style="border:1px solid ${isOpen?'var(--ink)':'var(--line)'};border-radius:8px;background:var(--surface);overflow:hidden">
+                  <button style="width:100%;border:none;background:transparent;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;color:var(--ink);font-size:12px;font-weight:600" data-act="hb-toggle-block" data-key="${esc(bKey)}">
+                    <span style="display:inline-flex;align-items:center;gap:6px">${ic('layers','svg-i-xs')} ${esc(b.name)}</span>
+                    <span style="display:inline-flex;align-items:center;gap:6px"><span class="badge">${esc(b.tag)}</span><span class="muted">${isOpen?'▾':'▸'}</span></span>
+                  </button>
+                  ${isOpen ? `<div style="padding:8px 10px 10px;border-top:1px dashed var(--line);background:var(--surface-2);font-size:12px;line-height:1.65;color:var(--ink-2)">${esc(b.excerpt)}</div>` : ''}
+                </div>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            <button class="btn btn-sm" data-act="hb-preview-doc" data-id="${sel.id}">${ic('eye','svg-i-xs')} 查看归档原文预览</button>
+            <button class="btn btn-danger btn-sm" data-act="hb-confirm-del" data-id="${sel.id}">${ic('trash','svg-i-xs')} 删除</button>
           </div>
         </div>` : ''}
       </div>
@@ -2733,17 +2952,26 @@ function showAddendumModal() {
 
 function showImportHistoryModal() {
   openModal(`
-    <div class="modal-head"><h3>归档导入本地历史标书（AI 拆解积木块 + 防串标清洗）</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
+    <div class="modal-head"><h3>上传历史投标书（AI 拆解方案积木块 + 防串标清洗）</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
     <div class="modal-body">
       <div class="alert-strip green" style="margin-bottom:12px">
-        <span>${ic('shield','svg-i-sm')} 导入后 AI 将按章拆解为可复用「方案积木块」，并<strong>自动清洗剥离旧甲方名称、旧项目编号、旧报价与旧日期</strong>，同步写入 pgvector，严防复用串标。</span>
+        <span>${ic('shield','svg-i-sm')} 请上传已投过标的成品历史投标文件（Word/PDF，非招标文件）。AI 将按章拆解为可复用「方案积木块」，并<strong>自动清洗剥离旧甲方名称、旧项目编号、旧报价与旧日期</strong>后写入 pgvector，严防复用串标。</span>
       </div>
-      <div class="form-row"><label class="form-label">历史标书名称（脱敏）</label><input id="ih-title" class="input" style="width:100%" value="2025 华东某化工园区智能巡检技术标（冷启动导入）" /></div>
-      <div class="form-row"><label class="form-label">项目编号</label><input id="ih-code" class="input mono" style="width:100%" value="HIST-2025-0918" /></div>
+      <div class="form-row"><label class="form-label">历史投标文件名称（脱敏）</label><input id="ih-title" class="input" style="width:100%" value="2025 华东某化工园区智能巡检投标文件（本地上传成品）" /></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="form-row"><label class="form-label">历史项目编号</label><input id="ih-code" class="input mono" style="width:100%" value="HIST-2025-0918" /></div>
+        <div class="form-row"><label class="form-label">投标结果</label>
+          <select id="ih-outcome" class="select" style="width:100%">
+            <option value="won" selected>已中标</option>
+            <option value="submitted">已投标</option>
+            <option value="lost">未中标</option>
+          </select>
+        </div>
+      </div>
     </div>
     <div class="modal-foot">
       <button class="btn" data-act="close-modal">取消</button>
-      <button class="btn btn-primary" data-act="submit-import-history">AI 拆解积木块并防串标入库</button>
+      <button class="btn btn-primary" data-act="submit-import-history">上传并执行防串标拆解入库</button>
     </div>
   `);
 }
@@ -2987,10 +3215,20 @@ function showGovernanceModal(tabKey) {
   if (tabKey) APP.govTab = tabKey;
   const tab = APP.govTab || 'rules';
   const tabs = [
-    { key: 'rules', label: '参数化规则配置' },
-    { key: 'audit', label: '操作审计日志 (' + APP.auditLogs.length + ')' },
-    { key: 'llm', label: '大模型外发台账 (' + APP.llmOutboundLogs.length + ')' },
-    { key: 'jobs', label: '持久化异步任务 (' + APP.asyncJobs.length + ')' }
+    { key: 'rules', label: '校验规则' },
+    { key: 'ai_engine', label: 'AI 引擎与技能' },
+    { key: 'records', label: '操作与外发记录 (' + (APP.auditLogs.length + APP.llmOutboundLogs.length) + ')' },
+    { key: 'jobs', label: '后台任务 (' + APP.asyncJobs.length + ')' }
+  ];
+
+  const atomicSkills = [
+    { name: 'tender-clause-extract', stage: '第 0 步 / 阶段 1', role: '分章脱敏提取招标条款、页码锚点与 6 张结构化底表' },
+    { name: 'gap-remediation-advisor', stage: '阶段 2', role: '仅对红/黄缺口生成中文缺口解释与补救路径建议' },
+    { name: 'deviation-table-draft', stage: '阶段 2 / 5', role: '起草商务/技术偏离温和应答说明（数字表由代码渲染）' },
+    { name: 'outline-planner', stage: '阶段 3', role: '在第六章法定目录骨架下绑定评分项与已确认素材' },
+    { name: 'section-draft-writer', stage: '阶段 4', role: '在独立草稿区起草章节正文，缺数据强制标【待补充】' },
+    { name: 'consistency-and-placeholder-scan', stage: '阶段 4 / 6', role: '辅助排查残余【待补充】与跨章表述口径一致性' },
+    { name: 'supervisor-review-brief', stage: '阶段 6', role: '基于 5 类确定性终检 JSON 生成一页式终审摘要简报' }
   ];
 
   let tabBody = '';
@@ -2999,7 +3237,7 @@ function showGovernanceModal(tabKey) {
       <div class="alert-strip blue" style="margin-bottom:12px">
         <span>${ic('shield','svg-i-sm')} <strong>固化红线说明：</strong>硬性废标逻辑（证书过期、星号废标项、业绩年限/电压/关键页/不重复计分、超限价、零整比、基准价公式）在代码层固化，严禁页面或 AI 绕过。</span>
       </div>
-      <div class="card" style="padding:12px 14px;margin-bottom:12px">
+      <div class="card" style="padding:12px 14px">
         <div style="font-weight:600;margin-bottom:10px">开放参数化规则配置（修改后记入 audit_logs）</div>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px">
           <div><label class="form-label">证书临期预警（1–365 天）</label><input id="rc-days" class="input input-sm num" style="width:100%" type="number" min="1" max="365" value="${APP.ruleConfig.certWarnDays}" /></div>
@@ -3013,55 +3251,99 @@ function showGovernanceModal(tabKey) {
         <div style="display:flex;justify-content:flex-end">
           <button class="btn btn-primary btn-sm" data-act="save-rule-config">${ic('check','svg-i-xs')} 保存并对进行中项目一键重算</button>
         </div>
+      </div>`;
+  } else if (tab === 'ai_engine') {
+    tabBody = `
+      <div class="alert-strip red" style="margin-bottom:12px">
+        <span>${ic('lock','svg-i-sm')} <strong>密钥安全红线：</strong>DeepSeek API 密钥仅存阿里云服务器环境变量，网页前端不输入、不展示明文密钥，日志与外发台账零正文、零 PII。</span>
       </div>
 
-      <div class="card" style="padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px">
+      <div class="card" style="padding:12px 14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
         <div>
-          <div style="font-weight:600;margin-bottom:3px">离线演示旁路模式（无 DEEPSEEK_API_KEY）</div>
-          <div class="muted" style="font-size:12px">开启后不发起外部模型请求，确定性规则引擎与六阶段流程完整可用，AI 建议切换为本地脱敏演练输出。</div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+            <strong style="font-size:13px">DeepSeek Harness 连接与运行模式（只读受控）</strong>
+            ${APP.offlineMode
+              ? '<span class="badge badge-blue">离线演示旁路模式</span>'
+              : '<span class="badge badge-green">' + ic('check','svg-i-xs') + '正常连接 · 已锁死基线版本</span>'}
+          </div>
+          <div class="muted" style="font-size:12px">开启离线演示旁路后不发起外部模型请求，确定性规则引擎与六阶段流程完整可用，AI 建议切换为本地脱敏演练输出。</div>
         </div>
         <button class="btn btn-sm ${APP.offlineMode?'btn-primary':''}" data-act="toggle-offline-mode">
-          ${APP.offlineMode ? '已开启（点击关闭）' : '开启离线演示模式'}
+          ${APP.offlineMode ? '已开启离线旁路（点击关闭）' : '切换离线演示旁路模式'}
         </button>
+      </div>
+
+      <div style="font-weight:600;font-size:12.5px;margin-bottom:6px">7 个按阶段原子小 Skill 清单（skill-filesystem 按需加载，只读）</div>
+      <table class="data-table card" style="margin-bottom:12px">
+        <thead><tr><th>原子 Skill 名称</th><th>绑定阶段</th><th>职责摘要</th><th>状态</th></tr></thead>
+        <tbody>
+          ${atomicSkills.map(s => `
+            <tr>
+              <td class="mono" style="font-size:11.5px;white-space:nowrap">${esc(s.name)}</td>
+              <td style="font-size:12px;white-space:nowrap">${esc(s.stage)}</td>
+              <td style="font-size:12px">${esc(s.role)}</td>
+              <td><span class="badge badge-green">已启用 · 按需加载</span></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+
+      <div class="card" style="padding:11px 14px;background:var(--surface-2)">
+        <div style="font-weight:600;font-size:12.5px;margin-bottom:6px">安全裁剪与守卫状态（cordis.patch.yml + ctx.tools.guard）</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px">
+          <div style="color:var(--green)">${ic('check','svg-i-xs')} 已隐藏并禁用原生终端（ui-sidebar-terminal）</div>
+          <div style="color:var(--green)">${ic('check','svg-i-xs')} 已隐藏并禁用插件市场（ui-plugin-market）</div>
+          <div style="color:var(--green)">${ic('check','svg-i-xs')} 已禁用宿主机 shell / 任意本地读写 / computer-use</div>
+          <div style="color:var(--green)">${ic('check','svg-i-xs')} 防提示词注入、跨阶段拦截与出网脱敏守卫已启用</div>
+        </div>
       </div>`;
-  } else if (tab === 'audit') {
+  } else if (tab === 'records') {
+    const sub = APP.govRecordSub || 'audit';
     tabBody = `
-      <div class="muted" style="font-size:12px;margin-bottom:8px">操作审计日志表（audit_logs）：只追加、不可删除，记录登录、拆解、阶段确认、豁免、规则修改与导出动作。</div>
-      <table class="data-table card">
-        <thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>对象与摘要</th></tr></thead>
-        <tbody>
-          ${APP.auditLogs.slice(0, 14).map(l => `
-            <tr>
-              <td class="mono num" style="font-size:11.5px;white-space:nowrap">${esc(l.time)}</td>
-              <td style="font-size:12px;white-space:nowrap">${esc(l.actor)}</td>
-              <td><span class="badge">${esc(l.action)}</span></td>
-              <td style="font-size:12px"><strong>${esc(l.target)}</strong> · ${esc(l.summary)}</td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>`;
-  } else if (tab === 'llm') {
-    tabBody = `
-      <div class="muted" style="font-size:12px;margin-bottom:8px">大模型外发台账表（llm_outbound_logs）：每次调用原子 Skill 均经前置脱敏守卫，仅外发最小片段，零正文、零 PII 落日志。</div>
-      <table class="data-table card">
-        <thead><tr><th>时间</th><th>操作人</th><th>原子 Skill</th><th>项目与段落定位</th><th>脱敏标记</th><th>状态 / 耗时</th></tr></thead>
-        <tbody>
-          ${APP.llmOutboundLogs.slice(0, 14).map(l => `
-            <tr>
-              <td class="mono num" style="font-size:11.5px;white-space:nowrap">${esc(l.time)}</td>
-              <td style="font-size:12px;white-space:nowrap">${esc(l.actor)}</td>
-              <td class="mono" style="font-size:11.5px">${esc(l.skill)}</td>
-              <td style="font-size:12px"><span class="mono">${esc(l.project)}</span> · ${esc(l.segment)}</td>
-              <td><span class="badge badge-green">✓ 已脱敏 · 零正文/零PII</span></td>
-              <td class="num" style="font-size:12px;white-space:nowrap">${esc(l.status)} · ${l.latencyMs}ms</td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>`;
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap">
+        <div class="seg">
+          <button class="seg-btn ${sub==='audit'?'active':''}" data-act="gov-record-sub" data-val="audit">业务操作记录（audit_logs · ${APP.auditLogs.length}）</button>
+          <button class="seg-btn ${sub==='llm'?'active':''}" data-act="gov-record-sub" data-val="llm">AI 脱敏外发记录（llm_outbound_logs · ${APP.llmOutboundLogs.length}）</button>
+        </div>
+        <span class="badge badge-green">只追加 · 不可删除</span>
+      </div>
+      ${sub === 'audit' ? `
+        <div class="muted" style="font-size:12px;margin-bottom:8px">记录登录、拆解、阶段确认、中标标记、红项豁免、规则重算与定稿导出动作，永久不可删除。</div>
+        <table class="data-table card">
+          <thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>对象与摘要</th></tr></thead>
+          <tbody>
+            ${APP.auditLogs.slice(0, 14).map(l => `
+              <tr>
+                <td class="mono num" style="font-size:11.5px;white-space:nowrap">${esc(l.time)}</td>
+                <td style="font-size:12px;white-space:nowrap">${esc(l.actor)}</td>
+                <td><span class="badge">${esc(l.action)}</span></td>
+                <td style="font-size:12px"><strong>${esc(l.target)}</strong> · ${esc(l.summary)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      ` : `
+        <div class="muted" style="font-size:12px;margin-bottom:8px">每次调用原子 Skill 均经前置脱敏守卫，仅外发最小片段，零正文、零 PII 落日志。</div>
+        <table class="data-table card">
+          <thead><tr><th>时间</th><th>操作人</th><th>原子 Skill</th><th>项目与段落定位</th><th>脱敏标记</th><th>状态 / 耗时</th></tr></thead>
+          <tbody>
+            ${APP.llmOutboundLogs.slice(0, 14).map(l => `
+              <tr>
+                <td class="mono num" style="font-size:11.5px;white-space:nowrap">${esc(l.time)}</td>
+                <td style="font-size:12px;white-space:nowrap">${esc(l.actor)}</td>
+                <td class="mono" style="font-size:11.5px">${esc(l.skill)}</td>
+                <td style="font-size:12px"><span class="mono">${esc(l.project)}</span> · ${esc(l.segment)}</td>
+                <td><span class="badge badge-green">✓ 已脱敏 · 零正文/零PII</span></td>
+                <td class="num" style="font-size:12px;white-space:nowrap">${esc(l.status)} · ${l.latencyMs}ms</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `}`;
   } else {
     tabBody = `
-      <div class="muted" style="font-size:12px;margin-bottom:8px">持久化异步任务表（async_jobs）：招标拆解、本机开源 OCR、补遗增量 Diff、逐章生成均持久化进度与检查点，刷新页面自动续接，失败支持断点重试。</div>
-      <table class="data-table card">
+      <div class="muted" style="font-size:12px;margin-bottom:8px">持久化异步任务队列（async_jobs）：招标拆解、本机开源 OCR、补遗增量 Diff、逐章生成与定稿导出均持久化进度与检查点，刷新页面自动续接，失败支持断点重试。</div>
+      <table class="data-table card" style="margin-bottom:12px">
         <thead><tr><th>任务类型</th><th>所属对象</th><th>进度与当前步骤</th><th>检查点状态</th><th>操作</th></tr></thead>
         <tbody>
           ${APP.asyncJobs.map(j => `
@@ -3086,12 +3368,19 @@ function showGovernanceModal(tabKey) {
             </tr>
           `).join('')}
         </tbody>
-      </table>`;
+      </table>
+      <div class="card" style="padding:10px 14px;background:var(--surface-2);display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px">
+          <span class="live-dot"></span>
+          <span>当前登录账号：<strong>内部成员1</strong>（${esc(APP.loginEmail)} · HTTPS · 单组织 org_01）</span>
+        </div>
+        <button class="btn btn-sm" data-act="do-logout">${ic('logout','svg-i-xs')} 退出登录</button>
+      </div>`;
   }
 
   openModal(`
     <div class="modal-head">
-      <h3>规则配置、审计日志、外发台账与异步任务</h3>
+      <h3 style="display:inline-flex;align-items:center;gap:7px">${ic('settings','svg-i-sm')} 系统设置</h3>
       <div style="display:flex;align-items:center;gap:6px">
         <button class="btn btn-xs" data-act="do-logout">${ic('logout','svg-i-xs')} 退出登录</button>
         <button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button>
@@ -3173,6 +3462,7 @@ function render() {
   const body = override || (
     APP.view === 'projects' ? renderProjectsView()
     : APP.view === 'kb' ? renderKbView()
+    : APP.view === 'history' ? renderHistoryBidsView()
     : renderWorkspaceView()
   );
   const offlineBanner = APP.offlineMode
@@ -3226,6 +3516,7 @@ document.addEventListener('click', (e) => {
   if (act === 'toggle-right') { APP.rightOpen = !APP.rightOpen; render(); return; }
   if (act === 'open-governance') { showGovernanceModal('rules'); return; }
   if (act === 'gov-tab') { showGovernanceModal(btn.dataset.val); return; }
+  if (act === 'gov-record-sub') { APP.govRecordSub = btn.dataset.val; showGovernanceModal('records'); return; }
   if (act === 'toggle-offline-mode') {
     APP.offlineMode = !APP.offlineMode;
     addAudit(APP.offlineMode ? '开启离线演示模式' : '关闭离线演示模式', 'system_mode', APP.offlineMode ? '无 DEEPSEEK_API_KEY 旁路已启用' : '恢复在线脱敏模型网关');
@@ -3344,32 +3635,122 @@ document.addEventListener('click', (e) => {
   if (act === 'submit-import-history') {
     const title = (document.getElementById('ih-title').value || '').trim();
     const code = (document.getElementById('ih-code').value || 'HIST-NEW').trim();
-    if (!title) return;
-    APP.projects.push({
-      id: 'ph-' + Date.now(), title, code, buyer: '历史归档（已去旧甲方清洗）', category: '历史标书归档 · pgvector 已索引',
-      deadline: '已归档', countdown: '已拆解 4 积木块 · 零串标残留', updatedAt: '刚刚', archived: true, data: createProjectData('p3')
+    const outcomeEl = document.getElementById('ih-outcome');
+    const outcome = outcomeEl ? outcomeEl.value : 'won';
+    if (!title) { toast('请填写历史投标文件名称', 'warn'); return; }
+    const hid = 'HB-' + Date.now();
+    const today = new Date().toISOString().slice(0, 10);
+    APP.historyBids.unshift({
+      id: hid,
+      title,
+      code,
+      source: 'local_upload',
+      outcome,
+      date: today,
+      pages: 146,
+      sanitized: true,
+      summary: '由本地成品历史投标文件上传拆解，已自动剥离旧甲方名称、旧项目编号、旧报价与旧日期并同步 pgvector。',
+      blocks: [
+        { name: '总体架构与设备配置方案', tag: '总体架构', excerpt: '面向【本项目招标人】场景设计的双机巢+单北斗自主巡检总体架构，旧项目名称与编号已全部清洗为标准占位符。' },
+        { name: '极端天气应急保障预案', tag: '应急保障', excerpt: '针对强风、雷雨与强电磁环境制定三级降级与自动返航保障预案，确保巡检零安全事故。' },
+        { name: '运维培训与 CAAC 取证方案', tag: '培训交付', excerpt: '提供 5 天厂家定制化实操培训并包干完成【本项目约定人数】名运维人员飞手执照取证。' },
+        { name: '4h/24h 本地备件库售后 SLA', tag: '售后服务', excerpt: '建立项目属地备品备件库，严格执行严重故障 4 小时、一般故障 24 小时闭环 SLA 承诺。' }
+      ]
     });
-    APP.kbItems.push({
-      id: code, tab: '历史标书归档', name: title, code, issuer: '冷启动归档导入', expire: '长期留存',
-      status: 'valid', ocrStatus: 'verified', ocrNote: '已拆解 4 个方案积木块并清洗旧甲方/旧编号', pages: { stamp: true, date: true, scope: true }, ver: '定稿',
-      sanitized: true, blocks: ['总体架构方案', '应急保障预案', '培训与取证方案', '4h/24h售后SLA'],
-      summary: 'AI 已按章拆解为可复用方案积木块，并自动剥离旧甲方名、旧项目编号、旧报价与旧日期，防复用串标。'
-    });
-    addAudit('冷启动归档拆解', code, '拆解方案积木块并完成去旧甲方防串标清洗，写入 pgvector');
+    APP.selectedHbId = hid;
+    APP.expandedHbBlock = hid + ':0';
+    APP.view = 'history';
+    addAudit('上传历史投标书并防串标拆解', code, '拆解 4 个方案积木块并清洗旧甲方/旧编号/旧报价，写入 pgvector');
     closeModal();
-    toast('历史标书已拆解为防串标方案积木块并写入 pgvector', 'ok');
+    toast('已拆解 4 个防串标方案积木块并入库「历史投标书库」', 'ok');
     render();
     return;
   }
   if (act === 'toggle-archive') {
     e.stopPropagation();
     const target = APP.projects.find(x => x.id === btn.dataset.id);
-    if (target) {
-      target.archived = !target.archived;
-      addAudit(target.archived ? '归档项目' : '恢复项目', target.code, target.title);
-      toast(target.archived ? '项目已归档至历史标书库' : '项目已恢复为进行中', 'ok');
+    if (target && !target.archived) {
+      target.archived = true;
+      const hid = 'HB-ARCH-' + Date.now();
+      const today = new Date().toISOString().slice(0, 10);
+      APP.historyBids.unshift({
+        id: hid,
+        title: target.title + '（系统归档成品）',
+        code: target.code,
+        source: 'system_archive',
+        outcome: 'submitted',
+        date: today,
+        pages: 152,
+        sanitized: true,
+        summary: '由项目空间归档沉淀至历史投标书库，AI 已按章拆解可复用方案积木块并自动清洗甲方名称、项目编号与报价。',
+        blocks: [
+          { name: '已确认技术应答与单北斗方案', tag: '系统归档', excerpt: '提取自本工作台第 8 章定稿正文，旧项目编号与报价已脱敏清洗，可直接供后续同类电力巡检项目阶段 4 检索复用。' },
+          { name: '实施进度与 4h/24h 售后承诺', tag: '交付保障', excerpt: '提取自第 10 章定稿正文，保留 3 个月稳定试运行与 2 人取证培训标准承诺框架。' }
+        ]
+      });
+      APP.selectedHbId = hid;
+      APP.expandedHbBlock = hid + ':0';
+      addAudit('项目归档沉淀至历史投标书库', target.code, target.title + '（来源：系统归档）');
+      toast('项目已归档并沉淀至左侧「历史投标书库」（可随时标记中标状态）', 'ok');
       render();
     }
+    return;
+  }
+  // History Bids Library actions
+  if (act === 'hb-outcome-filter') { APP.hbOutcomeFilter = btn.dataset.val; render(); return; }
+  if (act === 'hb-source-filter') { APP.hbSourceFilter = btn.dataset.val; render(); return; }
+  if (act === 'sel-hb') { APP.selectedHbId = btn.dataset.id; APP.expandedHbBlock = btn.dataset.id + ':0'; render(); return; }
+  if (act === 'hb-toggle-block') {
+    APP.expandedHbBlock = APP.expandedHbBlock === btn.dataset.key ? '' : btn.dataset.key;
+    render();
+    return;
+  }
+  if (act === 'hb-set-outcome') {
+    const item = APP.historyBids.find(h => h.id === btn.dataset.id);
+    if (item) {
+      item.outcome = btn.dataset.val;
+      const lbl = btn.dataset.val === 'won' ? '已中标' : btn.dataset.val === 'submitted' ? '已投标' : '未中标';
+      addAudit('更新历史标书中标状态', item.code, '标记为「' + lbl + '」');
+      toast('已更新投标结果为「' + lbl + '」并写入审计日志', 'ok');
+      render();
+    }
+    return;
+  }
+  if (act === 'hb-preview-doc') {
+    const item = APP.historyBids.find(h => h.id === btn.dataset.id);
+    if (!item) return;
+    openModal(`
+      <div class="modal-head"><h3>归档成品投标文件预览 · ${esc(item.code)}</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
+      <div class="modal-body">
+        <div class="doc-preview-box" data-watermark="内部成员1 · 历史投标书库只读预览">
+          <div style="font-weight:600;margin-bottom:6px">${esc(item.title)}</div>
+          <div class="muted" style="font-size:12px;margin-bottom:8px">来源：${item.source==='system_archive'?'系统归档':'历史上传'} · 归档日期：${esc(item.date)} · 总页数：${item.pages} 页</div>
+          <div>${esc(item.summary)}</div>
+          <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);font-size:12px;color:var(--green)">${ic('check','svg-i-xs')} 防串标清洗状态：已将旧甲方名称、旧项目编号、旧报价与旧日期剥离替换为占位符，原件受控存储于私有 Bucket（orgs/org_01/history-bids/${esc(item.code)}.pdf）。</div>
+        </div>
+      </div>
+      <div class="modal-foot"><button class="btn btn-primary" data-act="close-modal">关闭</button></div>
+    `);
+    return;
+  }
+  if (act === 'hb-confirm-del') {
+    const item = APP.historyBids.find(h => h.id === btn.dataset.id);
+    if (!item) return;
+    openModal(`
+      <div class="modal-head"><h3>确认删除历史投标书（二次确认）</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
+      <div class="modal-body"><p>确定删除「<strong>${esc(item.title)}</strong>」及其已拆解的 ${(item.blocks||[]).length} 个方案积木块？删除后将同步移除 pgvector 检索索引并写入审计日志。</p></div>
+      <div class="modal-foot"><button class="btn" data-act="close-modal">取消</button><button class="btn btn-danger" data-act="hb-do-del" data-id="${item.id}">确认删除</button></div>
+    `);
+    return;
+  }
+  if (act === 'hb-do-del') {
+    const target = APP.historyBids.find(h => h.id === btn.dataset.id);
+    APP.historyBids = APP.historyBids.filter(h => h.id !== btn.dataset.id);
+    APP.selectedHbId = APP.historyBids[0] ? APP.historyBids[0].id : '';
+    addAudit('删除历史投标书', target ? target.code : btn.dataset.id, '二次确认后移除记录与 pgvector 积木块');
+    closeModal();
+    toast('已删除历史投标书并记入审计日志', 'ok');
+    render();
     return;
   }
   if (act === 'open-project') {
@@ -3811,9 +4192,27 @@ document.addEventListener('click', (e) => {
     d.stages[6] = 'confirmed';
     const fname = p.code + '-定稿标书包(.docx+.pdf).zip';
     d.exportedFiles = [fname, '未闭环风险自查提示页.pdf', '终审与豁免审计快照.json'];
-    addAudit('终审通过并导出定稿', p.code, '固化定稿快照并导出 ' + fname);
+    if (!APP.historyBids.some(h => h.code === p.code)) {
+      const today = new Date().toISOString().slice(0, 10);
+      APP.historyBids.unshift({
+        id: 'HB-EXP-' + Date.now(),
+        title: p.title + '（定稿导出自动归档）',
+        code: p.code,
+        source: 'system_archive',
+        outcome: 'submitted',
+        date: today,
+        pages: 158,
+        sanitized: true,
+        summary: '阶段 6 终审导出定稿后同步沉淀至历史投标书库，已清洗项目编号与报价生成可复用方案积木块。',
+        blocks: [
+          { name: '单北斗定位与 230km 点云巡检定稿方案', tag: '系统归档', excerpt: '提取自定稿标书第 8 章，旧甲方名称与具体报价已剥离为标准占位符，写入 pgvector。' },
+          { name: '实施进度与 4h/24h 售后 SLA 承诺', tag: '系统归档', excerpt: '提取自定稿标书第 10 章，含 3 个月试运行与 2 人取证培训标准承诺。' }
+        ]
+      });
+    }
+    addAudit('终审通过并导出定稿', p.code, '固化定稿快照并导出 ' + fname + '，同步沉淀至历史投标书库');
     closeModal();
-    toast('定稿标书已导出并固化审计快照！请由人工前往原电子招投标平台交标', 'ok');
+    toast('定稿标书已导出并同步沉淀至「历史投标书库」！请由人工前往原电子招投标平台交标', 'ok');
     render(); return;
   }
 
@@ -3999,6 +4398,7 @@ document.addEventListener('input', (e) => {
 
   if (key === 'proj-search') { APP.projSearch = el.value; render(); return; }
   if (key === 'kb-search') { APP.kbSearch = el.value; render(); return; }
+  if (key === 'hb-search') { APP.hbSearch = el.value; render(); return; }
   if (key === 's2-total-price') {
     d.totalPriceWan = parseFloat(el.value) || 0;
     const pm = d.matches.find(m => m.id === 'm-price');

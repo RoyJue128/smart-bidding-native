@@ -9,12 +9,13 @@
 ## 2. 范围
 **本期做：**
 - 登录认证与组织级底层隔离：阿里云全站 HTTPS + Supabase Auth 登录墙（无公开注册，管理员受控建号与重置密码）；一期面向 1–2 名内部人员登录后共用本组织项目、历史标书与企业知识库，数据库全表建 `org_id` + RLS 并预留 `owner_user_id`、`role` 与不可删除审计日志。
-- 项目空间与历史标书冷启动拆解：新建与归档投标项目、查看六阶段进度与红/黄/绿风险统计；支持本地历史旧标书冷启动归档，自动按章拆解为可复用「方案积木块」并清洗剥离旧甲方名称、旧项目编号、旧报价与旧日期后写入 `pgvector` 防串标。
+- 项目空间：聚焦正在编制中的投标项目，支持新建、搜索、筛选、查看六阶段进度与红/黄/绿风险统计；项目投完归档后自动沉淀流入「历史投标书库」。
 - 招标文件深度拆解（项目第 0 步起点）与补遗增量处理：上传招标文件后完成锚点解析与本机开源 OCR、多标包识别与选包（1 项目 = 1 标包）、星号条款与表格硬扫及分章脱敏抽取，结构化产出 6 张核心底表（含第六章官方规定格式范本库）；支持开标前导入《补遗 / 澄清答疑文件》做增量 Diff 并触发下游自动标黄待复核。
-- 企业知识库（6 分类 Wiki + 轻量关系本体 + `pgvector`）：企业信息与证照、资质与检测报告、业绩合同、供应商与产品参数、历史标书归档、公共方案与模板；扫描件由阿里云本机开源 OCR（PaddleOCR/RapidOCR）识别，原图不出服务器、低置信度双栏人工复核；证书过期/临期预警与合同关键页缺页提醒。
+- 企业知识库（5 分类静态底座 Wiki + 轻量关系本体 + `pgvector`）：聚焦公司复用基础资料，分为企业信息与证照、资质与检测报告、业绩合同、供应商与产品参数、公共方案与模板 5 个分类；扫描件由阿里云本机开源 OCR（PaddleOCR/RapidOCR）识别，原图不出服务器、低置信度双栏人工复核；证书过期/临期预警与合同关键页缺页提醒。
+- 历史投标书库（独立一级页面，双来源沉淀 + 防串标拆解）：专门管理已投过标的成品历史投标文件（区别于招标文件与编制中项目），承接本工作台 6 阶段定稿投完后的「系统归档」与冷启动人工上传的「历史上传」两个来源；支持投标结果标记（已中标 / 已投标 / 未中标）、按章自动拆解可复用「方案积木块」并清洗剥离旧甲方名称、旧项目编号、旧报价与旧日期后写入 `pgvector`，杜绝复用串标。
 - 独立状态机驱动的六阶段人工门禁流水线：招标解读 → 材料匹配（确定性排雷 + CSV/Excel 报价参数导入 + 4 选 1 人工裁决）→ 大纲生成（锁定第六章法定一级目录 + 100% 评分项覆盖门禁）→ 内容填充（双区防覆写 + 黄色 `【待补充】` 定位 + 报价/偏离表代码确定性渲染与人民币大写单源联动 + 章节版本快照回滚）→ 整本拼装与格式排版（自动插入资质/合同原件扫描件附件页 + A4 实时预览 + 正文文本 0 字变更 Diff 守卫 + 草稿水印导出）→ 合规终审与导出（5 类终检含三大致命雷区扫描、一键回跳整改、红项阻断与 ≥8 字豁免永久留痕、导出 `.docx`/`.pdf` 及《未闭环风险自查提示页》）。
 - 网页端 AI 助手与 7 个按阶段原子小 Skill：基于 DeepSeek Harness（MIT 开源）Web UI 插件化定制，按阶段按需加载 7 个原子小 Skill，配合单一常驻 DeepSeek 助手（`对话/任务`）与严格工具安全裁剪。
-- 参数化校验规则配置、离线演示旁路模式、持久化异步任务（`async_jobs`）、审计日志与大模型外发台账。
+- 底部「系统设置」（4 个页签）：集成参数化校验规则配置与一键重算、AI 引擎与技能受控只读状态（含离线演示旁路开关，网页前端不展示不输入明文 API 密钥）、操作与外发记录（`audit_logs` / `llm_outbound_logs` 子切换）以及持久化后台任务（`async_jobs` 检查点与断点重试）。
 
 **本期不做：**
 - 桌面客户端与移动端原生 App（第一版仅做网页端，1440px 优先、兼顾 1280px）。
@@ -31,12 +32,12 @@
 | 权限域 | 一期落地范围（1–2 名内部成员登录共用） | 二期演进预留 |
 | --- | --- | --- |
 | 登录与账号管理 | 除 `/login`、`/health` 外全站强制 Supabase Auth 登录；无公开注册，管理员通过后台或初始化脚本开户、停用与重置密码 | 扩展组织成员管理页 |
-| 项目空间与历史标书 | 同组织（`org_id`）已登录内部成员共享新建、推进、归档与冷启动导入本组织项目与历史标书 | 收紧 RLS 为专员仅看本人、负责人看全部 |
-| 企业知识库（Wiki） | 同组织全员可查看、上传、双栏复核 OCR、更新版本与删除（删除/覆盖须二次确认并记审计） | 按需增加资产密级 |
-| 合规终审、豁免与规则审计 | 同组织已登录成员可执行整改、填 ≥8 字豁免理由+二次确认放行、调开放参数表并只读查阅审计与外发台账；每次操作永久记录 `actor_id` | 收紧为仅负责人可终审豁免与改规则 |
+| 项目空间与历史投标书库 | 同组织（`org_id`）已登录内部成员共享新建、推进与归档编制中项目，以及查阅、上传、标记中标状态与复用历史投标书库中的成品标书与积木块 | 收紧 RLS 为专员仅看本人、负责人看全部 |
+| 企业知识库（5 分类 Wiki） | 同组织全员可查看、上传、双栏复核 OCR、更新版本与删除静态企业资料（删除/覆盖须二次确认并记审计） | 按需增加资产密级 |
+| 终审豁免与系统设置 | 同组织已登录成员可执行整改、填 ≥8 字豁免理由+二次确认放行、在底部「系统设置」调开放参数表、切换离线旁路并只读查阅 AI 受控状态、操作/外发记录与后台任务；每次操作永久记录 `actor_id` | 收紧为仅负责人可终审豁免与改规则 |
 
 核心使用场景：
-1. **冷启动建库与防串标入库**：上传本地公司资质、合同业绩、供应商参数（本机 OCR 识别并即时标红过期证书、标黄缺页合同），并将本地历史旧标书拆解为去旧甲方名的方案积木块入 `pgvector`。
+1. **企业静态建库与历史投标书冷启动入库**：在「企业知识库」（5 分类）上传公司资质、合同业绩与供应商参数（本机 OCR 识别并标红过期证书、标黄缺页合同），在「历史投标书库」上传本地已投旧标书并拆解为去旧甲方名的方案积木块入 `pgvector`。
 2. **新建项目与招标文件拆解**：创建项目并上传招标文件，自动完成锚点解析、多标包选包与 6 张底表/官方格式范本拆解，开标前收到补遗通知可直接做增量 Diff。
 3. **招标解读与材料排雷（阶段 1–2）**：逐条核对原文高亮确认废标条款；录入或导入 CSV/Excel 报价参数，由确定性引擎算出红/黄/绿风险与理由链，对缺口执行 4 选 1 人工裁决。
 4. **大纲锁定与防幻觉起草（阶段 3–4）**：在第六章法定目录骨架上完成 100% 评分项覆盖门禁；文字章在独立草稿区起草并标注 `【待补充】`，报价与偏离表由代码确定性渲染并与人民币大写单源联动，支持章节版本回滚。
@@ -47,9 +48,9 @@
 | 编号 | 需求 | 验收条件（满足什么就算做对） |
 | --- | --- | --- |
 | F1 | 登录认证、账号初始化与组织级隔离（`security-compliance §2、§6`） | 1. 除 `/login`、`/health` 外未登录访问页面、插件路由或 API 一律返回 `401` 并跳登录页；无公开注册。<br>2. 管理员可通过 Supabase Auth 后台或受控脚本建号、停用与重置密码；一期同组织 1–2 名内部人员登录共用。<br>3. 全表强制带 `org_id` + Supabase RLS，双组织自动化测试验证跨组织访问返回 `403` 或空集；预留 `owner_user_id`、`role`。 |
-| F2 | 项目空间与历史旧标书冷启动拆解（`ux-brand-standards §2、§4、§5`） | 1. 支持新建、搜索、筛选、归档投标项目，卡片展示 6 段进度条、当前阶段、红/黄/绿风险数（颜色+图标+文字）、待处理数与开标倒计时。<br>2. 支持「归档导入历史标书」：上传本地旧 Word/PDF 后按章拆解为可复用「方案积木块」，自动清洗剥离旧甲方名称、旧项目编号、旧报价与旧日期为标准占位符，标记 `sanitized_legacy_entities = true` 并写入 `pgvector` 索引，杜绝复用串标。 |
+| F2 | 项目空间与历史投标书库（独立沉淀 + 防串标拆解）（`ux-brand-standards §2、§4、§5`） | 1. **项目空间**聚焦编制中投标项目，支持新建、搜索、筛选（全部进行中 / 编制中 / 待终审）与归档；卡片展示 6 段进度条、当前阶段、红/黄/绿风险数（颜色+图标+文字）与开标倒计时；点击归档或在阶段 6 导出定稿后可沉淀流入「历史投标书库」（标记来源 `系统归档`）。<br>2. **历史投标书库**为独立一级页面，专门管理已投过标的成品历史投标文件（双来源：`系统归档` 与 `历史上传`），支持顶部统计卡、关键词搜索、投标结果筛选（`全部 / 已中标 / 已投标 / 未中标`）与来源筛选，详情区支持切换中标状态（写审计日志）、展开预览按章拆解的脱敏「方案积木块」、查看带水印归档原文与二次确认删除。<br>3. 点击「上传历史投标书」导入本地旧 Word/PDF 后，自动按章拆解为可复用方案积木块，清洗剥离旧甲方名称、旧项目编号、旧报价与旧日期为标准占位符，标记 `sanitized_legacy_entities = true` 并写入 `pgvector` 索引，杜绝复用串标。 |
 | F3 | 招标文件深度拆解（第 0 步）与补遗增量 Diff（`security-compliance §3、§4`） | 1. 上传招标文件后经 `async_jobs` 异步执行：白名单与魔数头校验 → DOCX XML / PDF 页码坐标解析（纯图像页路由本机 OCR）→ 多标包识别与人工选包（1 项目 = 1 标包，过滤其他包段）→ 确定性切章与星号/表格硬扫 → 分章脱敏调用 `tender-clause-extract` 合并去重并回填原文锚点。<br>2. 结构化产出 **6 张核心底表**：① 项目元数据卡、② 废标红线清单、③ 评标细则与分值矩阵、④ 资格与证照业绩门槛表、⑤ 供货清单与技术参数规格表、⑥ **第六章官方规定格式范本库**（`tender_official_templates`，含投标函/授权书/开标一览表/偏离表/专项承诺书，阶段 4/5 直接套打严禁 AI 自造格式）。<br>3. 支持开标前导入《补遗 / 澄清答疑文件》（`doc_kind = 'addendum'`）仅做增量差异拆解，更新底表后由状态机自动将受影响下游阶段标为 `needs_review`。 |
-| F4 | 企业知识库（6 分类 Wiki + 关系本体 + 本机开源 OCR）（`security-compliance §2、§3、§6`） | 1. 提供 6 分类 Tab（企业信息与证照、资质与检测报告、业绩合同、供应商与产品参数、历史标书归档、公共方案与模板），支持上传 PDF/DOCX/PNG/JPG（文档 ≤ 50MB、图片 ≤ 20MB）。<br>2. 扫描件/图片由阿里云自有服务器本机开源 OCR（PaddleOCR/RapidOCR）识别，**原图不出服务器**；置信度 `< 85%` 字段标黄提供双栏人工复核。<br>3. 证书有效期确定性预警：已过期标红（`✕ 已过期`）、距到期 ≤ 预警阈值（默认 60 天）标黄（`! 即将到期`）、正常标绿（`✓ 有效`）；合同核查盖章页/签订日期页/供货范围页，缺页标黄提醒（样本 `PERF-006` 必须命中）。<br>4. 上传新版本、覆盖与删除均须二次确认并写审计日志，同步更新 `pgvector` 索引。 |
+| F4 | 企业知识库（5 分类静态底座 Wiki + 关系本体 + 本机开源 OCR）（`security-compliance §2、§3、§6`） | 1. 提供 **5 个清晰静态分类 Tab**（企业信息与证照、资质与检测报告、业绩合同、供应商与产品参数、公共方案与模板；历史投标文件独立归口至「历史投标书库」消除重复入口），支持上传 PDF/DOCX/PNG/JPG（文档 ≤ 50MB、图片 ≤ 20MB）。<br>2. 扫描件/图片由阿里云自有服务器本机开源 OCR（PaddleOCR/RapidOCR）识别，**原图不出服务器**；置信度 `< 85%` 字段标黄提供左右双栏人工复核弹窗。<br>3. 证书有效期确定性预警：已过期标红（`✕ 已过期`）、距到期 ≤ 预警阈值（默认 60 天）标黄（`! 即将到期`）、正常标绿（`✓ 有效`）；合同核查盖章页/签订日期页/供货范围页，缺页标黄提醒（样本 `PERF-006` 必须命中）。<br>4. 上传新版本、覆盖与删除均须二次确认并写审计日志，同步更新 `pgvector` 索引。 |
 | F5 | 独立状态机门禁与跨阶段拦截（`security-compliance §4、§5`、`ux-brand-standards §3`） | 1. 六阶段受后端独立状态机管控，具备 5 种状态：`locked` / `not_started` / `in_progress` / `confirmed` / `needs_review`。<br>2. 前置阶段未 `confirmed` 时禁止经 UI、URL 或 AI 助手指令跳入后续阶段；上游实质变动自动将下游已完成阶段标黄 `needs_review`。<br>3. UI 操作与 AI 工具调用共用同一后端状态机校验器，任何“跳过确认/直接导出/篡改废标结论”指令一律被拦截并返回中文提示与审计记录。 |
 | F6 | 阶段 1 · 招标解读与原文锚点溯源（`security-compliance §4、§5`、`ux-brand-standards §1、§2`） | 1. 消费 6 张拆解底表并按 12 板块导航展示，支持随时查看 6 张底表与导入补遗；每条条款标注 `[规则判断]`/`[AI 建议]`、置信度、三色风险与原文出处（章/条/页码）。<br>2. 支持「批量确认非关键高置信项（≥85%）」；**所有红色废标关键项与低置信度项（<85%）强制逐条人工核对确认**，批量操作自动跳过并提示原因。<br>3. 点击任意条款联动内置文档预览高亮对应原文并叠加当前登录账号水印；文档内嵌对抗提示词不改变规则结论、不触发非白名单工具。 |
 | F7 | 阶段 2 · 材料匹配、确定性合规引擎与 4 选 1 裁决（`security-compliance §5`、`ux-brand-standards §1、§2、§3`） | 1. 按废标红线、资格与资质、评分项、技术参数、报价与零整比 5 类分组展示左右对照与确定性理由链；支持报价与技术参数网页编辑及 CSV/Excel 模板导入。<br>2. 严格按三层漏斗执行：确定性规则先算红/黄/绿 → `pgvector`+关键词召回候选 → **仅对红/黄缺口**调 AI 解释建议（绿项不消耗大模型 Token）。<br>3. 后端确定性规则引擎必须 100% 检出脱敏主样本 `tender_sample_02` + `bidder_profile_uav_grid_sample.json` 全部预设陷阱：`CERT-004` 过期（`2026-03-01 < 2026-05-06` 红）、`*1` 数据库未入目录缺截图（红）、`*3` 缺承诺书与兼容证明（红）、剔除 `PERF-004`（10kV）与 `PERF-005`（2022 年）并标黄 `PERF-006`（缺供货范围页）、有效业绩 `PERF-001/002/003` 不重复计分得 **`1.5` 分**（严禁错算为 `2.5` 分）、输入功率 `750W>700W` 与抗风 `11m/s<12m/s` 负偏离（黄）及外壳非铝合金扣 `2` 分、总报价 `462` 万 ≤ 限价 `488` 万（超限立即标红）、零整比 `52.44/46.0 = 1.14` 及假设基准价公式试算。<br>4. 缺失/存疑项打开 **4 选 1 人工裁决弹窗**：补素材 / 查历史 / **暂不响应**（强制校验 ≥8 字理由并自动流转至阶段 6 复核）/ 人工说明。 |
@@ -57,25 +58,30 @@
 | F9 | 阶段 4 · 内容填充、确定性渲染表格与版本回滚（`security-compliance §3`、`ux-brand-standards §1、§3`） | 1. 普通文字章节：逐章最小脱敏上下文调用 `section-draft-writer` 输出至独立「AI 建议草稿区」，与「人工正文区」物理隔离；逐段插入追加，整段覆盖人工内容须二次确认；缺数据处强制标出黄色 `【待补充：说明】` 并支持顶部清单点击定位快填，严禁编造数据。<br>2. **数字与结构化表格防幻觉铁律**：《开标一览表》《分项报价表》《商务偏离表》《技术偏离表》**一律由后端代码从阶段 2 数据确定性渲染**，并与总报价/人民币大写单源联动，严禁大模型手写数字表格。<br>3. 每次保存自动生成 `bid_section_versions` 快照，支持人工一键回滚历史版本（如 `v2 → v1`）；逐章确认后解锁阶段 5。 |
 | F10 | 阶段 5 · 整本拼装、格式排版与 0 字变更 Diff 守卫（`ux-brand-standards §3、§5`） | 1. 按确定性顺序拼装整本 `.docx`：封面与签章框 → 自动 TOC → 法定套打表 → 阶段 4 正文与确定性偏离/报价表 → **按绑定关系自动在对应章节后插入资质证书/检测报告/合同业绩原件扫描图附件页** → 样式注入 → LibreOffice Headless 转 `.pdf`。<br>2. 提供 AI 样式建议卡、格式检查清单、页面/字体/行距/签章位实时参数，以及 A4 分区预览（封面与目录 / 正文与确定性偏离表 / 附件页原件扫描件）。<br>3. **代码级正文文本 0 字变更 Diff 守卫**：比对阶段 4 与阶段 5 规范化纯文本流与逐段 SHA-256，仅当变更字符数 = `0` 时显示绿色通过并允许确认阶段 5，点击可查看 Diff 证明；未终审导出草稿须二次确认并加「草稿-仅供内部核对」水印。 |
 | F11 | 阶段 6 · 合规终审、三大致命雷区扫描、红项豁免与定稿导出（`security-compliance §5、§6`、`ux-brand-standards §2、§3`） | 1. 运行 **5 类确定性终检扫描器**：① 红色废标项闭环扫描；② 残余 `【待补充】` 全文正则扫描；③ **三大致命雷区扫描**（全篇金额含**人民币大写自动换算**/项目编号/招标人/工期/投标有效期单一数据源交叉一致校验；**旧甲方/旧项目名残留 0 处检测**防串标；**签章位与落款日期合法性核对**[落款日介于公告日与开标日之间]）；④ 阶段 2 暂不响应遗留汇入；⑤ 0 字 Diff 复验，并由 `supervisor-review-brief` 输出一页式简报。<br>2. 顶部展示待处理/高风险/已闭环/遗留问题 4 项动态统计卡，每条支持一键 **`打开位置 →`** 回跳对应阶段整改。<br>3. 导出定稿前存在未处理红项**强制弹窗阻断**；允许人工填写 **≥8 字豁免理由 + 二次确认** 放行，写入不可删除的 `review_decisions` 与 `audit_logs`，并在导出 `.docx`/`.pdf` 首页自动附带**《未闭环风险自查提示页》**，导出固化不可变快照。 |
-| F12 | 7 个按阶段原子小 Skill、常驻 AI 助手与安全裁剪（`security-compliance §3、§4、§6`、`ux-brand-standards §1`） | 1. 拆为 7 个按阶段原子小 Skill（`bidding-skills/<name>/SKILL.md`，经 `skill-filesystem` 按需加载，按需搭配 `skill-office`）：`tender-clause-extract`、`gap-remediation-advisor`、`deviation-table-draft`、`outline-planner`、`section-draft-writer`、`consistency-and-placeholder-scan`、`supervisor-review-brief`。<br>2. 单一常驻 DeepSeek 助手（`对话/任务`）与当前阶段联动，回复标注「AI 建议，请以原文和规则校验为准」，禁用“AI 保证”“100% 准确”。<br>3. 前端隐藏终端（`ui-sidebar-terminal`）、插件市场（`ui-plugin-market`）与插件管理；`cordis.patch.yml` 禁用宿主机 shell/terminal、任意本地读写、`plugin_manager`、`computer-use`；通过 `ctx.tools.guard()`、`tools/post-execute`、`tools/result` 钩子强制白名单、跨阶段拦截、前置脱敏与外发记账。 |
-| F13 | 参数化校验规则配置（`security-compliance §5、§6`） | 1. 硬性废标算法代码固化，禁止前端编辑任意公式。<br>2. 开放参数化配置表（证书临期预警天数 1–365、星号识别符号集 `*`/`★`/`▲`、限价临近告警比例、合同必备关键页清单），修改写审计日志并支持对进行中项目一键重算。 |
-| F14 | 离线演示与测试模式（`security-compliance §2、§3`） | 未配置 `DEEPSEEK_API_KEY`（或开启 `OFFLINE_DEMO_MODE=true`）时自动进入离线演示旁路，零报错跑通 `sample_data/` 六阶段全流程并通过 F7 全部确定性陷阱校验。 |
-| F15 | 持久化异步任务、审计日志与大模型外发台账（`security-compliance §2、§3、§6`） | 1. 招标拆解、本机 OCR、补遗 Diff、逐章生成与导出任务进度持久化至 `async_jobs`，页面刷新自动续接，失败支持断点重试。<br>2. 全部写操作、阶段确认、豁免、导出与规则修改写入只追加不可删的 `audit_logs`；每次 DeepSeek 外发写入 `llm_outbound_logs`（时间、组织、操作人、Skill、文件 ID 与段落定位，**零正文、零 PII**）。 |
+| F12 | 7 个按阶段原子小 Skill、常驻 AI 助手与 DeepSeek Harness 受控裁剪（`security-compliance §1、§3、§4、§6`、`ux-brand-standards §1`） | 1. 拆为 7 个按阶段原子小 Skill（`bidding-skills/<name>/SKILL.md`，经 `skill-filesystem` 按需加载，按需搭配 `skill-office`）：`tender-clause-extract`、`gap-remediation-advisor`、`deviation-table-draft`、`outline-planner`、`section-draft-writer`、`consistency-and-placeholder-scan`、`supervisor-review-brief`。<br>2. 单一常驻 DeepSeek 助手（`对话/任务`）与当前阶段联动，回复标注「AI 建议，请以原文和规则校验为准」，禁用“AI 保证”“100% 准确”。<br>3. 前端隐藏终端（`ui-sidebar-terminal`）、插件市场（`ui-plugin-market`）与插件管理；`cordis.patch.yml` 禁用宿主机 shell/terminal、任意本地读写、`plugin_manager`、`computer-use`；通过 `ctx.tools.guard()`、`tools/post-execute`、`tools/result` 钩子强制白名单、跨阶段拦截、前置脱敏与外发记账。<br>4. 在底部「系统设置 → AI 引擎与技能」只读展示 DeepSeek API 受控连接状态、离线演示旁路开关、7 个原子小 Skill 清单与安全裁剪/守卫开启状态；**API 密钥仅存阿里云服务器环境变量，网页前端严禁输入或展示明文密钥**。 |
+| F13 | 参数化校验规则配置（`security-compliance §5、§6`） | 1. 硬性废标算法代码固化，禁止前端编辑任意公式。<br>2. 在底部「系统设置 → 校验规则」开放参数化配置表（证书临期预警天数 1–365、星号识别符号集 `*`/`★`/`▲`、限价临近告警比例、合同必备关键页清单），修改写审计日志并支持「保存并对进行中项目一键重算」。 |
+| F14 | 离线演示与测试模式（`security-compliance §2、§3`） | 未配置 `DEEPSEEK_API_KEY`（或在「系统设置 → AI 引擎与技能」开启离线演示旁路）时自动进入离线演示旁路，主区顶部温和展示离线提示条，零报错跑通 `sample_data/` 六阶段全流程并通过 F7 全部确定性陷阱校验。 |
+| F15 | 系统设置中的后台任务、业务操作与外发台账（`security-compliance §2、§3、§6`） | 1. 在底部「系统设置 → 后台任务」展示 `async_jobs` 持久化任务队列（招标拆解、本机开源 OCR、补遗 Diff、逐章生成与导出进度、检查点状态），刷新页面自动续接，失败支持断点重试。<br>2. 在底部「系统设置 → 操作与外发记录」提供「业务操作记录（`audit_logs`）」与「AI 脱敏外发记录（`llm_outbound_logs`）」子切换，全部只追加不可删除；外发台账记录时间、组织、操作人、Skill、项目与段落定位，**零正文、零 PII**。 |
 
 ## 5. 页面与交互
 
 ### 5.1 全局导航框架与页面清单
 全站采用 **统一可折叠左侧边栏（`240px` 展开 / `58px` 收起图标栏，`0.2s cubic-bezier(0.16, 1, 0.3, 1)` 过渡）+ 右侧主区 `48px` 极简上下文顶栏** 的整体布局，不设顶部横向大导航栏，项目内单栏合一承载全局导航、6 阶段推进与 7 组工作文件产物树（杜绝双左侧边栏嵌套），`1440px` 展开态下为中间工作区保留 `884px` 宽敞操作区，兼顾 `1280px` 流畅收起：
-- **统一左侧边栏**：顶部品牌行（Logo + 智能标书工作台 + 折叠按钮）→ 全局导航组（`项目空间`、`企业知识库`、`规则与审计`）→ 中段动态滚动区（项目空间/知识库下显示「最近项目」及新建入口；项目工作区内显示「当前项目切换器 + 6 阶段推进 + 7 组工作文件产物树」，收起 `58px` 时仍保留可点击图标与 1–6 阶段状态数字徽标）→ 底部固定区（三态主题切换 `系统/浅色/深色` + 绿点登录状态条 `内部成员1 · HTTPS 内部共用`）。
+- **统一左侧边栏**：
+  - 顶部品牌行（Logo + 智能标书工作台 + 折叠按钮）；
+  - 上方主导航组（`工作台`）收敛为 **3 个纯业务入口**：`项目空间`（活跃项目数角标）、`企业知识库`（到期/缺页/OCR 预警角标）、`历史投标书库`（历史投标书份数角标）；
+  - 中段动态滚动区（处于项目空间/知识库/历史投标书库时显示「最近项目」与快捷新建入口；进入项目工作区时切换为「当前项目切换器 + 6 阶段推进 + 7 组工作文件产物树」，收起 `58px` 时仍保留可点击图标与 1–6 阶段状态数字徽标）；
+  - 底部固定区（`.sidebar-footer`）：三态主题切换（`系统 / 浅色 / 深色`，收起时图标循环切换）+ **`系统设置`** 按钮（齿轮图标）+ 登录账号状态条（绿点 + `内部成员1 · HTTPS 内部共用`）+ 「退出登录」入口。
 - **右侧主区 `48px` 上下文顶栏**：左侧为当前页面标题或面包屑（含当前阶段徽章），右侧为四态演示切换器与项目内右侧 `DeepSeek 助手` 折叠/展开按钮。
 
 | 页面 / 空间 | 路由 / 挂载位置 | 核心职责 | 唯一主按钮 |
 | --- | --- | --- | --- |
-| P0 登录页 | `/login` | Supabase Auth 内部账号登录（无公开注册） | 登录工作台 |
-| P1 项目空间 | `/projects` | 项目总览、6 段进度、新建项目（触发第 0 步拆解与选包）、历史旧标书冷启动拆解导入 | 新建投标项目 |
-| P2 企业知识库 | `/kb` | 6 分类资产台账、Wiki 说明、证书到期/缺页预警、本机 OCR 双栏复核、历史标书积木块与防串标标识 | 上传资料 / 新版本 |
-| P3 项目工作区（阶段 1–6） | `/projects/:id` | 统一左侧栏（6 阶段与 7 组产物树）+ 中间六阶段主工作台 + 右侧可折叠 DeepSeek 助手（`对话/任务`）及内置原文预览联动 | 确认当前阶段（阶段 6 为「终审通过并导出定稿」） |
-| P4 规则与审计台账 | 左侧栏「规则与审计」入口 | 开放校验参数配置、查阅 `audit_logs` 与 `llm_outbound_logs` | 保存规则配置 |
+| P0 登录页 | `/login` | Supabase Auth 内部账号登录（无公开注册），支持三态主题切换与中文出错态校验 | 登录工作台 |
+| P1 项目空间 | `/projects` | 编制中投标项目总览、6 段进度、风险计数、新建项目（触发第 0 步拆解与选包）及归档沉淀至历史投标书库 | 新建投标项目 |
+| P2 企业知识库 | `/kb` | 5 分类静态企业资产台账、Wiki 说明、证书到期/缺页预警与阿里云本机 OCR 左右双栏人工复核 | 上传资料 / 新版本 |
+| P3 历史投标书库 | `/history-bids` | 独立管理已投完成品历史投标文件（系统归档 + 历史上传双来源）、中标状态标记、防串标清洗证明与可展开方案积木块预览 | 上传历史投标书 |
+| P4 项目工作区（阶段 1–6） | `/projects/:id` | 统一左侧栏（6 阶段与 7 组产物树）+ 中间六阶段主工作台 + 右侧可折叠 DeepSeek 助手（`对话/任务`）及内置原文预览联动 | 确认当前阶段（阶段 6 为「终审通过并导出定稿」） |
+| P5 系统设置 | 左侧栏底部「系统设置」入口 | 4 页签统一治理：校验规则（含一键重算）、AI 引擎与技能（DeepSeek Harness 只读受控状态与离线旁路，不展示明文密钥）、操作与外发记录（`audit_logs`/`llm_outbound_logs` 子切换）、后台任务（`async_jobs` 与断点重试）及退出登录 | 保存并对进行中项目一键重算 |
 
 ### 5.2 端到端主流程、状态机契约与 AI 能力边界
 主流程：`登录 → 新建项目上传招标文件 → 第 0 步 AI 深度拆解（锚点/OCR、多标包选包、产出 6 张底表与第六章官方范本）→ 阶段 1 招标解读（支持 6 张底表查看与补遗增量 Diff）→ 阶段 2 材料匹配（确定性排雷 + 4 选 1 裁决）→ 阶段 3 大纲生成（100% 覆盖门禁）→ 阶段 4 内容填充（双区防覆写 + 确定性报价/偏离表 + 版本回滚）→ 阶段 5 整本拼装与排版（含原件附件页 + 0 字变更 Diff）→ 阶段 6 合规终审（5 类终检含三大致命雷区 + 红项阻断/豁免留痕）→ 导出定稿 .docx/.pdf 人工去原电子招投标平台交标`。
@@ -102,16 +108,17 @@ AI 能力边界矩阵：
 | 页面 | 空状态（告知第一步） | 加载中（显示进度） | 出错（发生了什么 + 怎么办） | 成功状态 |
 | --- | --- | --- | --- | --- |
 | P0 登录页 | “请使用管理员分配的内部账号登录智能标书工作台。” | 按钮置灰“正在验证登录信息…” | “登录失败，账号或密码不正确。请核对后重试，或联系管理员重置密码。” | 跳转项目空间并轻提示“欢迎回来”。 |
-| P1 项目空间 | “还没有投标项目。点击「新建投标项目」上传招标文件，或点击「归档导入历史标书」。” | 卡片骨架屏 + “正在加载项目进度与风险概览…” | “项目列表暂时无法读取，网络连接可能中断。请点击「重新加载」。” | 展示项目卡片、6 段进度与红/黄/绿计数。 |
-| P2 企业知识库 | “当前分类下还没有资料。点击「上传资料」，支持 PDF、Word 与图片扫描件。” | 骨架屏 + 上传与本机 OCR 进度百分比 | “文件上传未成功，单文件须 ≤ 50MB 且仅支持 PDF/DOCX/图片。请调整后重试。” | 列表刷新并标出到期/缺页/OCR/防串标积木块状态。 |
-| P3 项目工作区 | 告知当前阶段第一步（如上传招标文件启动拆解或插入片段起草）。 | 显示 `async_jobs` 实时阶段进度条，支持取消与刷新续接。 | “解析或 AI 建议未完成，确定性规则校验与已编内容已安全保留。请点击重试或人工录入。” | 轻提示结果并更新左侧 6 阶段状态徽章。 |
-| P4 规则与审计 | “所选筛选条件下暂无审计记录，请调整筛选范围。” | 表格骨架屏 + “正在加载规则参数与审计台账…” | “规则保存未生效，预警天数须在 1–365 天之间。请修改后重试。” | 提示“规则配置已保存并记入审计日志”。 |
+| P1 项目空间 | “还没有进行中的投标项目。点击「新建投标项目」上传招标文件开启第 0 步拆解。” | 卡片骨架屏 + “正在加载项目进度与风险概览…” | “项目列表暂时无法读取，网络连接可能中断。请点击「重新加载」。” | 展示编制中项目卡片、6 段进度与红/黄/绿计数。 |
+| P2 企业知识库 | “当前分类下还没有企业资料。点击「上传资料」，支持 PDF、Word 与图片扫描件。” | 骨架屏 + 上传与本机 OCR 进度百分比 | “文件上传未成功，单文件须 ≤ 50MB 且仅支持 PDF/DOCX/图片。请调整后重试。” | 列表刷新并标出到期、缺页与本机 OCR 复核状态。 |
+| P3 历史投标书库 | “还没有沉淀的历史投标书。点击「上传历史投标书」做冷启动防串标拆解，或在项目定稿后点击归档自动沉淀。” | 列表骨架屏 + “正在拆解历史标书方案积木块并清洗旧甲方信息…” | “历史投标书解析未完成，请核对文件格式（PDF/DOCX）且不超过 50MB 后重试。” | 展示双来源成品标书列表、中标状态、防串标证明与可展开方案积木块。 |
+| P4 项目工作区 | 告知当前阶段第一步（如上传招标文件启动拆解或插入片段起草）。 | 显示 `async_jobs` 实时阶段进度条，支持取消与刷新续接。 | “解析或 AI 建议未完成，确定性规则校验与已编内容已安全保留。请点击重试或人工录入。” | 轻提示结果并更新左侧 6 阶段状态徽章。 |
+| P5 系统设置 | “所选筛选条件下暂无操作或外发记录，请调整筛选范围。” | 表格骨架屏 + “正在加载规则参数、AI 受控状态与后台任务…” | “规则保存未生效，预警天数须在 1–365 天之间。请修改后重试。” | 提示“规则配置已保存并对进行中项目完成重算”，同步写审计日志。 |
 
 视觉与文案标准（逐条落实 `ux-brand-standards §1–§6`）：
 - **三态主题色值**（左侧栏底部支持跟随系统 / 浅色 / 深色即时切换）：浅色底 `#F6F6F7`、卡片 `#FFFFFF`、侧栏 `#FBFBFB`、主字 `#111113`、边框 `#E5E7EB`、红 `#B91C1C` / 黄 `#A16207` / 绿 `#15803D` / 蓝 `#1D4ED8`；深色底 `#0B0C0E`、卡片 `#121317`、侧栏 `#0F1014`、主字 `#F4F4F5`、边框 `rgba(255,255,255,0.09)`、红 `#F87171` / 黄 `#FBBF24` / 绿 `#34D399` / 蓝 `#60A5FA`。
 - **字体与图标**：`-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`，正文 `13px`，金额/编号/统计统一 `tabular-nums`，`1.5px` 线性 SVG 图标。
 - **风险编码与术语**：仅用红（`✕ 废标风险`）、黄（`! 待人工确认`）、绿（`✓ 已满足`）且颜色+图标+文字三重编码；每条结论标注 `[规则判断]`/`[AI 建议]` 与原文出处；每页唯一主按钮；全站简体中文短句、先说结果再说原因，统一 8 项术语（招标文件、投标文件、废标项、星号条款、偏离表、资格条件、评分项、基准价）。
-- **高保真可点击原型**：`specs/prototypes/bid-workbench-v1/index.html`（单文件纯静态 HTML/CSS/JS，零外部 CDN，浏览器双击即开，100% `sample_data/` 脱敏假数据，走通 P0 登录页与退出登录、全站左侧栏折叠、四态演示切换、知识库双栏 OCR 复核、规则与审计 4 Tab 及离线演示旁路、第 0 步拆解与选包、6 张底表与补遗 Diff、历史标书防串标积木块、六阶段全链路门禁与跨阶段 AI 拦截）。
+- **高保真可点击原型**：`specs/prototypes/bid-workbench-v1/index.html`（单文件纯静态 HTML/CSS/JS，零外部 CDN，浏览器双击即开，100% `sample_data/` 脱敏假数据，走通 P0 登录页与退出登录、左侧 3 主业务导航[项目空间 / 企业知识库 5 分类 / 历史投标书库独立页含筛选、中标标记、上传防串标拆解与可展开积木块]、底部系统设置 4 Tab[含 DeepSeek Harness 只读受控状态与离线旁路]、四态演示切换、知识库双栏 OCR 复核、第 0 步拆解与选包、6 张底表与补遗 Diff、六阶段全链路门禁与跨阶段 AI 拦截）。
 
 ## 6. 数据与集成
 
@@ -123,7 +130,7 @@ AI 能力边界矩阵：
 | 租户与成员 | `organizations`、`user_profiles` | `organizations(id bigint identity pk, name text, created_at timestamptz)`；`user_profiles(id uuid pk references auth.users(id), org_id bigint fk, role text check (...), display_name_alias text)` | 租户根边界；预留 `role`（`specialist`/`supervisor`/`admin`） |
 | 项目与任务 | `projects`、`project_stage_states`、`async_jobs` | `projects(id bigint identity pk, org_id bigint fk, owner_user_id uuid fk, title text, tender_code text, selected_package_name text, max_bid_limit_wan numeric(14,2), bid_deadline timestamptz, current_stage smallint, status text, is_historical_archive boolean)`；`project_stage_states(..., stage_no smallint, state text, confirmed_by uuid, confirmed_at timestamptz)`；`async_jobs(id bigint identity pk, org_id bigint, project_id bigint fk, job_type text, status text, progress_pct smallint, current_step text, checkpoint_json jsonb, error_message text, updated_at timestamptz)` | 全表 `org_id` + RLS；`async_jobs` 持久化长任务检查点支持刷新续接与断点重试 |
 | 招标条款与范本 | `tender_documents`、`tender_clauses`、`tender_official_templates` | `tender_documents(..., doc_kind text check ('primary_tender'/'addendum'), storage_path text, file_hash text, page_count int, ocr_confidence numeric(5,4))`；`tender_clauses(..., section_group text, chapter text, clause_no text, page_no int, is_star_clause boolean, confidence numeric(5,2), requirement_text text, structured_constraint jsonb, source_type text, confirmed boolean)`；`tender_official_templates(..., template_code text, template_name text, storage_path text, field_schema jsonb)` | 区分主招标文件与补遗通知；原生留存第六章官方套打范本 |
-| 企业资产 | `kb_nodes`、`kb_assets`、`knowledge_embeddings` | `kb_nodes(..., parent_id bigint fk, category_tab text, title text, wiki_markdown text)`；`kb_assets(..., node_id bigint fk, asset_type text, title text, storage_path text, structured_meta jsonb, reusable_blocks jsonb, sanitized_legacy_entities boolean default false, ocr_review_status text, version int)`；`knowledge_embeddings(..., source_type text, source_id bigint, chunk_index int, content_excerpt text, embedding vector(1536))` | 历史标书拆解 `reusable_blocks` 并强标 `sanitized_legacy_entities` 防串标 |
+| 企业资产与历史投标书 | `kb_nodes`、`kb_assets`、`history_bids`、`knowledge_embeddings` | `kb_nodes(..., parent_id bigint fk, category_tab text, title text, wiki_markdown text)`；`kb_assets(..., node_id bigint fk, asset_type text, title text, storage_path text, structured_meta jsonb, ocr_review_status text, version int)`；`history_bids(id bigint identity pk, org_id bigint fk, project_id bigint fk, source_kind text check ('system_archive'/'local_upload'), bid_outcome text check ('won'/'submitted'/'lost'), title text, bid_code text, submitted_at date, storage_path text, reusable_blocks jsonb, sanitized_legacy_entities boolean default false)`；`knowledge_embeddings(..., source_type text, source_id bigint, chunk_index int, content_excerpt text, embedding vector(1536))` | 企业静态知识库（5 分类）与成品「历史投标书库」（双来源+中标状态+防串标积木块）解耦存储并统一索引 `pgvector` |
 | 匹配与报价 | `clause_matches`、`bid_pricing_items` | `clause_matches(..., clause_id bigint fk, matched_asset_ids bigint[], risk_level text, decision_source text, rule_code text, reasoning_chain jsonb, human_action text, human_reason text, confirmed_by uuid, confirmed_at timestamptz)`；`bid_pricing_items(..., item_name text, qty numeric(12,2), unit_price_wan numeric(14,4), subtotal_wan numeric(14,2), is_spare_part_group boolean)` | 金额/单价/零整比一律精确 `numeric`，禁用 `float` |
 | 标书与排版 | `bid_sections`、`bid_section_versions`、`layout_configs` | `bid_sections(..., parent_id bigint fk, sort_order int, title text, is_mandatory boolean, render_mode text check ('narrative'/'deterministic_table'/'official_template'), mapped_scoring_ids bigint[], bound_asset_ids bigint[], human_content text, ai_draft_content text, placeholder_count int, content_sha256 text, confirmed boolean, version int)`；`bid_section_versions(id bigint identity pk, org_id bigint, section_id bigint fk, version int, human_content text, content_sha256 text, saved_by uuid, created_at timestamptz)`；`layout_configs(..., page_settings jsonb, last_diff_chars int, last_diff_verified_at timestamptz)` | 区分叙述章/确定性渲染表/官方套打表；版本快照支持一键回滚 |
 | 治理与审计 | `review_decisions`、`rule_configs`、`audit_logs`、`llm_outbound_logs` | `review_decisions(..., reviewer_id uuid, decision text, waived_clause_ids bigint[], reason text check (char_length(reason) >= 8), snapshot_export_path text, created_at timestamptz)`；`rule_configs(...)`；`audit_logs(...)`；`llm_outbound_logs(..., actor_id uuid, project_id bigint, skill_name text, doc_id bigint, segment_ref text, redacted boolean, status text, latency_ms int, created_at timestamptz)` | 只追加禁止物理删除；外发台账零正文零 PII |
