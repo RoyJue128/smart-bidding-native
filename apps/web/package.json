@@ -1,0 +1,81 @@
+{
+  "name": "@smart-bidding/preview",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.28.5",
+  "engines": {
+    "node": "24.22.3",
+    "pnpm": "11.28.5"
+  },
+  "exports": {
+    ".": "./build/guard.js",
+    "./client": "./dist/client.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar-documentpreview"
+      ]
+    }
+  },
+  "scripts": {
+    "generate": "openapi-typescript ../contracts/openapi.json -o src/adapters/apiTypes.ts",
+    "check:api": "openapi-typescript ../contracts/openapi.json -o src/adapters/apiTypes.ts --check",
+    "check:format": "prettier --check 'src/**/*.ts' '!src/adapters/apiTypes.ts' '*.mjs' '*.ts' '*.json' cordis.patch.yml",
+    "typecheck": "tsc --noEmit",
+    "lint": "pnpm run check:api && pnpm run check:format && eslint src playwright.config.ts --max-warnings 0 && pnpm run typecheck",
+    "build": "tsx -e 'import {assemble} from \"./src/index.ts\"; void assemble()'",
+    "test:e2e": "playwright test",
+    "m0:preview": "NODE_PATH=./node_modules playwright test --grep '@P1'",
+    "m0:guard": "tsx -e 'import {checkGuard} from \"./src/adapters/guard.ts\"; void checkGuard()' && NODE_PATH=./node_modules playwright test --grep '@P2'"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "4.3.0",
+    "@deepseek-ai/dsh-brand": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-client-locale": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-client-modules": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-client-resources": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-client-store": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-dockkit": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-file-drag": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-react": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-renderer": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-sidebar-documentpreview": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-sidebar-right": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-slots": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-llm": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-session-data-persisted": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-session-projection": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-system-prompt": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-tool-registry-native": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-tools": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-util-workspace-path": "0.4.0-rc.2",
+    "immer": "10.2.0",
+    "picomatch": "4.0.7",
+    "yaml": "2.9.0",
+    "zod": "4.6.6",
+    "zustand": "4.5.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.61.1",
+    "@types/node": "24.13.3",
+    "@types/picomatch": "4.0.3",
+    "@types/react": "19.3.2",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "eslint": "10.5.0",
+    "eslint-plugin-simple-import-sort": "14.0.0",
+    "openapi-typescript": "7.10.1",
+    "prettier": "3.10.3",
+    "tsx": "4.23.13",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.62.0"
+  }
+}

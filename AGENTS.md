@@ -3,12 +3,10 @@
 本仓库按 Anthropic《AI 原生 SDLC 实战手册》运行：每个阶段向 Git 提交一份制品，下一阶段读它开工；项目负责人在关卡上拍板。所有 Bot 每次开工先读本文件。
 
 ## 命令
-- 首次克隆：`make setup`（启用本地门禁）
-- 测试：`make test`（必须以 `ALL CHECKS PASSED` 结束）
-- Lint：`make lint`（必须以 `LINT OK` 结束）
-- 构建：`make build`
-- 进度：`make next`（每个需求走到哪一步、下一棒是谁）
-- 技术栈在 plan 获批后确定，届时 S3 把业务的测试/Lint/构建接入 `scripts/dev/` 并更新本节。
+- 首次克隆运行 `make setup` 启用门禁，`make next` 查看进度。使用 Python 3.12、uv 0.11.14、Node.js 24.22.3、pnpm 11.28.5，DSH 0.4.0-rc.2 以 `apps/web/harness.lock` 为准。
+- 在干净工作树根目录运行 `uv --no-config --no-python-downloads sync --project apps/api --python 3.12 --locked --no-build`，再运行 `(cd apps/web && pnpm install --frozen-lockfile --ignore-scripts)`。M0 仅对负责人批准、已核对 SHA-512 的 35 个 DSH 精确版本使用 `apps/web/pnpm-workspace.yaml` 中的发布年龄例外。其余版本仍须满 24 小时。禁止扩大范围或取消冻结安装。
+- `make lint` 检查格式、类型、依赖、体量和契约，末行须为 `LINT OK`。`make test` 运行治理和业务测试，末行须为 `ALL CHECKS PASSED`。`make build` 生成本地 API 归档与 Web 产物。
+- 独占验证须由主聊天放行，在本地隔离环境按 `scripts/dev/measure.sh` 的 P1 → P2 → P3 顺序执行。P1 需要两份独立干净环境和锁版浏览器，P2 从仓库根设置 `PYTHONPATH=$PWD` 并使用本地回环接收器。P1 或 P2 未通过即停。负责人已批准本批将 P3 记为未验证，目标规格确定后按原标准补测。
 
 ## 目录
 - 产品源码：`apps/`、`db/`、`tests/`；业务脚本 `scripts/dev/`、部署 `scripts/deploy/`

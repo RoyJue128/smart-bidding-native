@@ -1,0 +1,39 @@
+{
+  "source": "https://github.com/deepseek-ai/deepseek-harness",
+  "commit": "29eacede0b60be1d4943f53ab40854d55a207ffd",
+  "version": "0.4.0-rc.2",
+  "tag": "dsh-v0.4.0-rc.2",
+  "archiveSha256": "c9f5708fd5e5e17a9afc6afb29a272c6f1af89be21f8daa2ee1d0a00aaeaee6c",
+  "node": "24.22.3",
+  "nodeImage": "node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530",
+  "pnpm": "11.28.5",
+  "openapi": {
+    "version": "0.1.0",
+    "sha256": "22386c327fbdf7c8bf3169e0a888c889a94a58c702dcd35cf38d073733aaf2cf"
+  },
+  "playwright": "1.61.1",
+  "chromiumRevision": "1228",
+  "chromiumVersion": "149.0.7827.55",
+  "packages": [
+    "@deepseek-ai/dsh-brand",
+    "@deepseek-ai/dsh-client-locale",
+    "@deepseek-ai/dsh-client-modules",
+    "@deepseek-ai/dsh-client-resources",
+    "@deepseek-ai/dsh-client-store",
+    "@deepseek-ai/dsh-client-ui-dockkit",
+    "@deepseek-ai/dsh-client-ui-file-drag",
+    "@deepseek-ai/dsh-client-ui-primitives",
+    "@deepseek-ai/dsh-client-ui-react",
+    "@deepseek-ai/dsh-client-ui-renderer",
+    "@deepseek-ai/dsh-client-ui-sidebar-documentpreview",
+    "@deepseek-ai/dsh-client-ui-sidebar-right",
+    "@deepseek-ai/dsh-client-ui-slots",
+    "@deepseek-ai/dsh-llm",
+    "@deepseek-ai/dsh-session-data-persisted",
+    "@deepseek-ai/dsh-session-projection",
+    "@deepseek-ai/dsh-system-prompt",
+    "@deepseek-ai/dsh-tool-registry-native",
+    "@deepseek-ai/dsh-tools",
+    "@deepseek-ai/dsh-util-workspace-path"
+  ]
+}
