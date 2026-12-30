@@ -49,7 +49,7 @@ if [[ $# == 1 && ( $1 == '--m1-local' || $1 == '--m2-local' || $1 == '--m3-local
     export M1_LOCAL=1
     exec node node_modules/@playwright/test/cli.js test 'shell.spec.ts' --grep '@M1' --workers '1'
 fi
-[[ $# == 0 ]] || m0_error '仅支持默认回归、--m1-local、--m2-local、--m3-local、--m4-local 或 --m5-local'
+[[ $# == 0 ]] || m0_error '仅支持默认回归、--m1-local、--m2-local、--m3-local、--m4-local、--m5-local、--m6-local 或 --m7-local'
 
 # 仅在一次性托管作业准备默认回归所需的排版镜像，本机仍使用完整离线镜像。
 if [[ "${GITHUB_ACTIONS:-}" == true && "${CI:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then

@@ -88,7 +88,18 @@ async function upload(page: Page, run: Run) {
   ])
   expect(css.status()).toBe(200)
   expect(css.headers()['content-type']).toContain('text/css')
-  expect((await css.text()).includes('.review-columns')).toBe(true)
+  // 导航后 Chromium 可能已释放响应体，直接核对当前页面从该 URL 加载的样式规则。
+  const hasReviewColumns = await page.evaluate((url) => {
+    const theme = Array.from(document.styleSheets).find((sheet) => sheet.href === url && !sheet.disabled)
+    return (
+      theme !== undefined &&
+      Array.from(theme.cssRules).some(
+        (rule) =>
+          rule instanceof CSSStyleRule && rule.selectorText === '.review-columns' && rule.style.length > 0,
+      )
+    )
+  }, css.url())
+  expect(hasReviewColumns).toBe(true)
   const tabs = page.getByRole('tablist', { name: '资料分类' })
   await expect(tabs.getByRole('tab')).toHaveCount(5)
   for (const name of [
