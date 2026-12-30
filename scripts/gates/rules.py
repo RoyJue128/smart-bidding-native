@@ -8,6 +8,8 @@ from __future__ import annotations
 import re
 from typing import Callable, Iterable, Optional
 
+import document_status
+
 # 各阶段制品目录
 STAGE_DIRS = ("intent/", "specs/", "plans/", "evals/", "lessons/")
 
@@ -131,6 +133,29 @@ def check_fix_lock(branch: str, name_status: Iterable[tuple[str, str, Optional[s
                 f"fix/ 分支禁止修改已有测试 `{old_path or path}`（状态 {status}）。"
                 "先提交复现 Bug 的失败测试，再只改业务代码让它通过"
             )
+    return errors
+
+
+def check_document_status(
+    branch: str,
+    changes: Iterable[tuple[str, str, Optional[str]]],
+    read: Callable[[str], Optional[str]],
+) -> list[str]:
+    """只约束本阶段新增、修改或改名后的制品，不扫描其他已合入的文档。"""
+    prefix, slug = split_branch(branch)
+    if prefix not in document_status.FORMATS:
+        return []
+    folder, suffix = document_status.FORMATS[prefix]
+    errors = []
+    for kind, path, _ in changes:
+        if document_status.stage(path) != prefix:
+            continue
+        if kind == "D":
+            if path == f"{folder}/{slug}{suffix}":
+                errors.append(f"不能删除本分支的阶段制品 `{path}`")
+            continue
+        if document_status.status(read(path) or "") != "待审批":
+            errors.append(f"`{path}` 头部必须有唯一的「状态：待审批」，请按模板修改后重新提交")
     return errors
 
 

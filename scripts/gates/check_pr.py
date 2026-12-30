@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import rules  # noqa: E402
 import secrets_scan  # noqa: E402
-from gitutil import exists_at, git, parse_name_status, read_at  # noqa: E402
+from gitutil import changes, exists_at, git, parse_name_status, read_at  # noqa: E402
 
 
 def main() -> int:
@@ -25,7 +25,7 @@ def main() -> int:
     args = ap.parse_args()
 
     merge_base = git("merge-base", args.base, args.head).strip()
-    name_status = parse_name_status(git("diff", "--name-status", "-M", f"{merge_base}...{args.head}"))
+    name_status = changes(merge_base, args.head)
     paths = [p for _, p, _ in name_status]
     labels = {x.strip() for x in args.labels.split(",") if x.strip()}
     prefix, _ = rules.split_branch(args.branch)
@@ -33,6 +33,7 @@ def main() -> int:
     print(f"分支={args.branch} 基线={merge_base[:8]} 头={args.head[:8]} 改动文件={len(paths)}")
     errors: list[str] = []
     errors += rules.check_scope(args.branch, paths)
+    errors += rules.check_document_status(args.branch, name_status, lambda p: read_at(args.head, p))
     if prefix == "gov" and rules.GOVERNANCE_LABEL not in labels:
         errors.append(f"gov/ 分支修改的是规则和门禁，PR 必须由项目负责人打上 `{rules.GOVERNANCE_LABEL}` 标签")
 

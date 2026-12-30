@@ -13,12 +13,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import rules  # noqa: E402
 import secrets_scan  # noqa: E402
-from gitutil import exists_at, git, parse_name_status  # noqa: E402
+from gitutil import changes, exists_at, git, read_at  # noqa: E402
 
 
 def main() -> int:
     branch = git("rev-parse", "--abbrev-ref", "HEAD").strip()
-    name_status = parse_name_status(git("diff", "--cached", "--name-status", "-M"))
+    name_status = changes("--cached")
     if not name_status:
         return 0
     if branch in ("main", "master", "HEAD"):
@@ -29,14 +29,12 @@ def main() -> int:
     base = "main" if exists_at("main", "AGENTS.md") else "HEAD"
 
     def read_staged(path: str):
-        try:
-            return git("show", f":{path}")
-        except RuntimeError:
-            return None
+        return read_at("", path)
 
     errors: list[str] = []
     errors += rules.check_scope(branch, paths)
     errors += rules.check_fix_lock(branch, name_status)
+    errors += rules.check_document_status(branch, name_status, read_staged)
     errors += rules.check_chain(branch, paths, lambda p: exists_at(base, p), read_staged)
     errors += secrets_scan.check_files(paths)
     errors += secrets_scan.check_added_lines(
