@@ -596,6 +596,40 @@ button:disabled { opacity: 0.48; cursor: not-allowed; }
 .toast.err { background: #B91C1C; color: #FFFFFF; }
 .toast.warn { background: #B45309; color: #FFFFFF; }
 .toast.ok { background: #15803D; color: #FFFFFF; }
+
+/* P0 Login Page (/login) */
+.login-shell {
+  min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: var(--bg); padding: 24px; position: relative;
+}
+.login-theme-bar { position: absolute; top: 16px; right: 20px; }
+.login-card {
+  width: 100%; max-width: 408px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); padding: 28px 26px 22px;
+}
+.login-head { display: flex; align-items: center; gap: 11px; margin-bottom: 18px; }
+.login-foot-note {
+  margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line-soft);
+  font-size: 11.5px; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+
+/* Offline Demo Bypass Banner */
+.offline-banner {
+  padding: 7px 16px; background: var(--blue-bg); border-bottom: 1px solid var(--blue-border); color: var(--blue);
+  font-size: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0;
+}
+
+/* Dual-Column OCR Review Modal */
+.ocr-split { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 14px; }
+@media (max-width: 720px) { .ocr-split { grid-template-columns: 1fr; } }
+.ocr-scan-box {
+  position: relative; background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px;
+  padding: 14px 14px 32px; min-height: 240px; display: flex; flex-direction: column; justify-content: flex-start;
+}
+.ocr-hl-box {
+  background: var(--amber-bg); border: 1.5px dashed var(--amber-border); border-radius: 7px;
+  padding: 10px 12px; margin: 10px 0; color: var(--ink);
+}
 </style>
 </head>
 <body>
@@ -639,7 +673,8 @@ const ICONS = {
   clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
   archive: '<polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/>',
   trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/>',
-  eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>'
+  eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>'
 };
 function ic(name, cls) {
   return '<svg class="svg-i ' + (cls || '') + '" viewBox="0 0 24 24">' + (ICONS[name] || ICONS.file) + '</svg>';
@@ -955,6 +990,12 @@ function createProjectData(seed) {
 }
 
 const APP = {
+  loggedIn: true,
+  loginEmail: 'member1@example.com',
+  loginError: '',
+  offlineMode: false,
+  govTab: 'rules', // 'rules' | 'audit' | 'llm' | 'jobs'
+  pendingAssetMatch: null,
   view: 'projects', // 'projects' | 'kb' | 'workspace'
   demoState: 'normal', // 'normal' | 'empty' | 'loading' | 'error'
   themeMode: localStorage.getItem('bid_wb_theme_mode') || 'system',
@@ -1057,6 +1098,17 @@ const APP = {
     { time: '10:01:12', actor: '内部成员1', action: '登录工作台', target: 'Supabase Auth (HTTPS)', summary: '单组织 org_01 会话建立，RLS 激活' },
     { time: '10:02:30', actor: '内部成员1', action: '确认阶段 1', target: 'DEMO-ZB-2026-0310', summary: '完成 10 条核心招标条款核对并解锁阶段 2' },
     { time: '10:06:15', actor: 'DeepSeek 网关', action: '脱敏外发记录', target: 'tender-clause-extract', summary: '外发脱敏片段（零正文/零PII），写入 llm_outbound_logs' }
+  ],
+  llmOutboundLogs: [
+    { time: '10:02:08', actor: '内部成员1', skill: 'tender-clause-extract', project: 'DEMO-ZB-2026-0310', segment: '第五章 P82–P89（分章最小片段）', redacted: true, status: '成功', latencyMs: 1420 },
+    { time: '10:06:15', actor: '内部成员1', skill: 'gap-remediation-advisor', project: 'DEMO-ZB-2026-0310', segment: '红/黄缺口摘要（*1/*3/CERT-004）', redacted: true, status: '成功', latencyMs: 980 },
+    { time: '10:12:41', actor: '内部成员1', skill: 'deviation-table-draft', project: 'DEMO-ZB-2026-0310', segment: '表 5.1 / 5.3 偏离结构化输入', redacted: true, status: '成功', latencyMs: 1160 }
+  ],
+  asyncJobs: [
+    { id: 'job-001', kind: 'tender_parse', label: '招标文件第 0 步拆解', project: 'DEMO-ZB-2026-0310', progress: 100, step: '已产出 6 张底表与第六章 6 份官方范本', status: 'done', checkpoint: 'cp_06_templates' },
+    { id: 'job-002', kind: 'local_ocr', label: '阿里云本机开源 OCR', project: '企业知识库 · CERT-004', progress: 100, step: 'RapidOCR 识别完成（置信度 81%，待双栏复核）', status: 'done', checkpoint: 'cp_ocr_fields' },
+    { id: 'job-003', kind: 'chapter_draft', label: '第 8 章 AI 建议草稿生成', project: 'DEMO-ZB-2026-0310', progress: 65, step: '模拟网络抖动中断（已持久化检查点，支持断点续跑）', status: 'failed', checkpoint: 'cp_ch8_sec2' },
+    { id: 'job-004', kind: 'addendum_diff', label: '补遗增量 Diff 待命队列', project: 'DEMO-ZB-2026-0310', progress: 100, step: '监听补遗文档上传，刷新页面可自动续接', status: 'done', checkpoint: 'cp_ready' }
   ]
 };
 
@@ -1067,6 +1119,20 @@ function addAudit(action, target, summary) {
   const now = new Date();
   const ts = [now.getHours(), now.getMinutes(), now.getSeconds()].map(n => String(n).padStart(2,'0')).join(':');
   APP.auditLogs.unshift({ time: ts, actor: '内部成员1', action, target, summary });
+}
+function addLlmLog(skill, projectCode, segment, status, latencyMs) {
+  const now = new Date();
+  const ts = [now.getHours(), now.getMinutes(), now.getSeconds()].map(n => String(n).padStart(2,'0')).join(':');
+  APP.llmOutboundLogs.unshift({
+    time: ts,
+    actor: '内部成员1',
+    skill,
+    project: projectCode,
+    segment,
+    redacted: true,
+    status: APP.offlineMode ? '离线演练（未外发）' : (status || '成功'),
+    latencyMs: APP.offlineMode ? 12 : (latencyMs || Math.floor(720 + Math.random() * 680))
+  });
 }
 function toast(msg, kind) {
   const root = document.getElementById('toast-root');
@@ -1273,9 +1339,12 @@ function renderSidebar() {
   const activeProjects = APP.projects.filter(x => !x.archived);
   const kbWarnCount = APP.kbItems.filter(k => k.status === 'expired' || k.status === 'missing_page' || k.ocrStatus === 'needs_review').length;
 
+  const parseFiles = ['12板块结构化条款清单.json', '6张拆解底表与第六章官方范本.json'];
+  if (d.addendumApplied) parseFiles.push('补遗第1号增量Diff.json');
+
   const artifactGroups = [
     { name: '1. 招标资料', files: ['招标文件脱敏样本.md (144页)'] },
-    { name: '2. 解析产物', files: ['12板块结构化条款清单.json'] },
+    { name: '2. 解析产物', files: parseFiles },
     { name: '3. 匹配产物', files: ['确定性合规排雷表.json', '分项报价与零整比(1.14).xlsx'] },
     { name: '4. 大纲产物', files: ['第六章12节法定目录树.json'] },
     { name: '5. 标书章节', files: d.chapters.map(c => '第' + c.num + '章-' + c.title.slice(0,10) + '(v' + c.version + ').md') },
@@ -1410,13 +1479,16 @@ function renderSidebar() {
           <button class="seg-btn ${APP.themeMode==='light'?'active':''}" data-act="set-theme" data-val="light">${ic('sun','svg-i-xs')} 浅色</button>
           <button class="seg-btn ${APP.themeMode==='dark'?'active':''}" data-act="set-theme" data-val="dark">${ic('moon','svg-i-xs')} 深色</button>
         </div>
-        <button class="live-pill" data-act="open-governance" title="查看规则配置、审计日志与外发台账">
-          <span style="display:inline-flex;align-items:center;gap:7px;min-width:0">
-            <span class="live-dot"></span>
-            <span class="truncate" style="font-weight:600;color:var(--ink)">内部成员1</span>
-          </span>
-          <span class="muted" style="font-size:10.5px;white-space:nowrap">HTTPS · 内部共用</span>
-        </button>
+        <div style="display:flex;align-items:center;gap:5px">
+          <button class="live-pill" style="flex:1;min-width:0" data-act="open-governance" title="查看规则配置、审计日志、外发台账与异步任务">
+            <span style="display:inline-flex;align-items:center;gap:7px;min-width:0">
+              <span class="live-dot"></span>
+              <span class="truncate" style="font-weight:600;color:var(--ink)">内部成员1</span>
+            </span>
+            <span class="muted" style="font-size:10.5px;white-space:nowrap">HTTPS</span>
+          </button>
+          <button class="icon-btn" data-act="do-logout" title="退出登录（进入 P0 登录页）">${ic('logout','svg-i-sm')}</button>
+        </div>
       </div>
       <div class="collapsed-only" style="flex-direction:column;gap:6px;align-items:center">
         <button class="icon-btn" data-act="cycle-theme" title="${themeTip}">${ic(themeIcon, 'svg-i-sm')}</button>
@@ -1424,6 +1496,7 @@ function renderSidebar() {
           ${ic('shield','svg-i-sm')}
           <span class="live-dot" style="position:absolute;top:4px;right:4px;width:6px;height:6px"></span>
         </button>
+        <button class="icon-btn" data-act="do-logout" title="退出登录（进入 P0 登录页）">${ic('logout','svg-i-sm')}</button>
       </div>
     </div>
   </aside>`;
@@ -1479,7 +1552,7 @@ function renderDemoStateOverride() {
       ? '点击右上角「新建投标项目」上传招标文件开始第一步排雷，或点击「归档导入历史标书」完成冷启动。'
       : APP.view === 'kb'
       ? '支持上传 PDF、Word 与图片扫描件，系统将在阿里云本机完成开源 OCR 识别并检查证书有效期与关键页。'
-      : '请先上传招标文件并触发 stage 1 招标解读，系统将按 12 个板块提取星号条款、评分项与原文页码锚点。';
+      : '请先上传招标文件并触发阶段 1 招标解读，系统将按 12 个板块提取星号条款、评分项与原文页码锚点。';
     return `
       <div class="state-screen">
         <div class="card state-box">
@@ -1770,7 +1843,7 @@ function renderKbView() {
 
           <div style="display:flex;flex-wrap:wrap;gap:6px">
             <button class="btn btn-primary btn-sm" data-act="open-kb-upload" data-id="${sel.id}">${ic('upload','svg-i-xs')} ${sel.status==='missing_page'?'补传缺页扫描件':'上传新版本'}</button>
-            ${sel.ocrStatus === 'needs_review' ? `<button class="btn btn-sm" data-act="confirm-ocr" data-id="${sel.id}">${ic('check','svg-i-xs')} 确认 OCR 字段</button>` : ''}
+            ${sel.ocrStatus === 'needs_review' ? `<button class="btn btn-sm" data-act="open-ocr-review" data-id="${sel.id}">${ic('eye','svg-i-xs')} 双栏复核 OCR 字段</button>` : ''}
             <button class="btn btn-danger btn-sm" data-act="confirm-del-kb" data-id="${sel.id}">${ic('trash','svg-i-xs')} 删除</button>
           </div>
         </div>` : ''}
@@ -1876,7 +1949,7 @@ function renderStage1(p, d, meta) {
 
     <div class="pane pane-border-l">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-        <strong style="font-size:13px">原文位置预览（office-kit）</strong>
+        <strong style="font-size:13px">原文位置预览（带水印溯源）</strong>
         <span class="badge">带水印授权查看</span>
       </div>
       ${sel ? `
@@ -1929,6 +2002,7 @@ function renderStage2(p, d, meta) {
                   ${riskBadge(m.risk)}
                   <span class="src-tag rule">规则判断</span>
                   ${m.humanAction==='deferred' ? '<span class="badge badge-amber">已登记暂不响应 → 阶段6复核</span>'
+                    : m.humanAction==='added_asset' && m.status==='doubt' ? '<span class="badge badge-amber">待去知识库补传素材</span>'
                     : m.humanAction==='adopted' || m.status==='resolved' ? '<span class="badge badge-green">已处置</span>'
                     : m.humanAction==='manual_note' ? '<span class="badge badge-blue">已人工说明</span>'
                     : '<span class="badge badge-red">待人工裁决</span>'}
@@ -2848,38 +2922,237 @@ function showFinalExportModal() {
   `, true);
 }
 
-function showGovernanceModal() {
+function showOcrReviewModal(kbId) {
+  const item = APP.kbItems.find(k => k.id === kbId);
+  if (!item) return;
+  const isCert4 = item.id === 'CERT-004';
+  const isPerf6 = item.id === 'PERF-006';
+  const hlTitle = isCert4 ? '有效期截止日期区域 · 置信度 81%' : isPerf6 ? '供货范围页 / 合同签署日期 · 置信度 76%' : '低置信度识别区域 · 置信度 79%';
+  const hlSnippet = isCert4
+    ? '检验结论：符合 GB/T 17626.2/.3/.4/.8 要求；报告有效期至：2026 年 03 月 01 日（模糊盖章叠压）'
+    : isPerf6
+    ? '合同签署日：2025-08-09 · 扫描页数 2/3 页（未检出“供货范围内容页”，建议人工核对后补传）'
+    : item.summary;
+
   openModal(`
-    <div class="modal-head"><h3>规则参数配置、审计日志与外发台账</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
+    <div class="modal-head">
+      <h3>OCR 低置信度双栏人工复核 · ${esc(item.id)}</h3>
+      <button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button>
+    </div>
     <div class="modal-body">
-      <div class="card" style="padding:12px 14px;margin-bottom:14px">
-        <div style="font-weight:600;margin-bottom:8px">开放参数化规则配置（硬性废标逻辑代码固化不可改）</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
-          <div><label class="form-label">证书临期预警（天）</label><input id="rc-days" class="input input-sm num" style="width:100%" type="number" value="${APP.ruleConfig.certWarnDays}" /></div>
-          <div><label class="form-label">星号识别符号集</label><input id="rc-stars" class="input input-sm mono" style="width:100%" value="${esc(APP.ruleConfig.starSymbols)}" /></div>
-          <div><label class="form-label">限价临近提醒（%）</label><input id="rc-lim" class="input input-sm num" style="width:100%" type="number" value="${APP.ruleConfig.limitWarnPct}" /></div>
+      <div class="alert-strip" style="margin-bottom:12px">
+        <span>${ic('alert','svg-i-sm')} 扫描件由阿里云自有服务器本机开源 OCR 识别，原图不外发公网。请对照左侧原件高亮区核对并修正右侧结构化字段。</span>
+      </div>
+      <div class="ocr-split">
+        <div class="ocr-scan-box doc-preview-box" data-watermark="内部成员1 · 阿里云本机开源 OCR，原图未外发">
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px">
+              <strong style="font-size:12.5px">扫描原件预览（只读）</strong>
+              <span class="badge badge-amber">低置信度高亮</span>
+            </div>
+            <div class="muted mono" style="font-size:11px;margin-bottom:6px">${esc(item.name)} · ${esc(item.ver)}</div>
+            <div class="ocr-hl-box">
+              <div style="font-size:11px;font-weight:600;color:var(--amber);margin-bottom:4px">${ic('alert','svg-i-xs')} ${esc(hlTitle)}</div>
+              <div style="font-size:12px;line-height:1.6">${esc(hlSnippet)}</div>
+            </div>
+            <div class="muted" style="font-size:11.5px">原件存储位置：orgs/org_01/kb/${esc(item.id)}.pdf（私有 Bucket 签名访问）</div>
+          </div>
         </div>
-        <div style="margin-top:10px;display:flex;justify-content:flex-end">
-          <button class="btn btn-primary btn-xs" data-act="save-rule-config">保存规则配置并写审计</button>
+
+        <div class="card" style="padding:12px 14px">
+          <div style="font-size:12.5px;font-weight:600;margin-bottom:10px">结构化识别字段核对与修正</div>
+          <div class="form-row">
+            <label class="form-label">证书 / 合同编号</label>
+            <input id="ocr-code" class="input mono" style="width:100%" value="${esc(item.code)}" />
+          </div>
+          <div class="form-row">
+            <label class="form-label">有效期 / 签订日期</label>
+            <input id="ocr-expire" class="input num" style="width:100%" value="${esc(item.expire)}" />
+          </div>
+          <div class="form-row" style="margin-bottom:0">
+            <label class="form-label">核心范围摘要</label>
+            <textarea id="ocr-summary" class="textarea" style="min-height:92px">${esc(item.summary)}</textarea>
+          </div>
         </div>
       </div>
-      <div style="font-weight:600;margin-bottom:6px">实时操作审计日志 &amp; 大模型脱敏外发台账（只追加、零正文、零 PII）</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-act="close-modal">取消</button>
+      <button class="btn btn-primary" data-act="submit-ocr-review" data-id="${esc(item.id)}">${ic('check','svg-i-xs')} 确认核对无误并落库</button>
+    </div>
+  `, true);
+}
+
+function showGovernanceModal(tabKey) {
+  if (tabKey) APP.govTab = tabKey;
+  const tab = APP.govTab || 'rules';
+  const tabs = [
+    { key: 'rules', label: '参数化规则配置' },
+    { key: 'audit', label: '操作审计日志 (' + APP.auditLogs.length + ')' },
+    { key: 'llm', label: '大模型外发台账 (' + APP.llmOutboundLogs.length + ')' },
+    { key: 'jobs', label: '持久化异步任务 (' + APP.asyncJobs.length + ')' }
+  ];
+
+  let tabBody = '';
+  if (tab === 'rules') {
+    tabBody = `
+      <div class="alert-strip blue" style="margin-bottom:12px">
+        <span>${ic('shield','svg-i-sm')} <strong>固化红线说明：</strong>硬性废标逻辑（证书过期、星号废标项、业绩年限/电压/关键页/不重复计分、超限价、零整比、基准价公式）在代码层固化，严禁页面或 AI 绕过。</span>
+      </div>
+      <div class="card" style="padding:12px 14px;margin-bottom:12px">
+        <div style="font-weight:600;margin-bottom:10px">开放参数化规则配置（修改后记入 audit_logs）</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px">
+          <div><label class="form-label">证书临期预警（1–365 天）</label><input id="rc-days" class="input input-sm num" style="width:100%" type="number" min="1" max="365" value="${APP.ruleConfig.certWarnDays}" /></div>
+          <div><label class="form-label">星号识别符号集</label><input id="rc-stars" class="input input-sm mono" style="width:100%" value="${esc(APP.ruleConfig.starSymbols)}" /></div>
+          <div><label class="form-label">限价临近提醒（%）</label><input id="rc-lim" class="input input-sm num" style="width:100%" type="number" min="50" max="100" value="${APP.ruleConfig.limitWarnPct}" /></div>
+        </div>
+        <div class="form-row" style="margin-bottom:10px">
+          <label class="form-label">合同必备关键页清单</label>
+          <input id="rc-pages" class="input input-sm" style="width:100%" value="${esc(APP.ruleConfig.requiredContractPages)}" />
+        </div>
+        <div style="display:flex;justify-content:flex-end">
+          <button class="btn btn-primary btn-sm" data-act="save-rule-config">${ic('check','svg-i-xs')} 保存并对进行中项目一键重算</button>
+        </div>
+      </div>
+
+      <div class="card" style="padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px">
+        <div>
+          <div style="font-weight:600;margin-bottom:3px">离线演示旁路模式（无 DEEPSEEK_API_KEY）</div>
+          <div class="muted" style="font-size:12px">开启后不发起外部模型请求，确定性规则引擎与六阶段流程完整可用，AI 建议切换为本地脱敏演练输出。</div>
+        </div>
+        <button class="btn btn-sm ${APP.offlineMode?'btn-primary':''}" data-act="toggle-offline-mode">
+          ${APP.offlineMode ? '已开启（点击关闭）' : '开启离线演示模式'}
+        </button>
+      </div>`;
+  } else if (tab === 'audit') {
+    tabBody = `
+      <div class="muted" style="font-size:12px;margin-bottom:8px">操作审计日志表（audit_logs）：只追加、不可删除，记录登录、拆解、阶段确认、豁免、规则修改与导出动作。</div>
       <table class="data-table card">
         <thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>对象与摘要</th></tr></thead>
         <tbody>
-          ${APP.auditLogs.slice(0, 10).map(l => `
+          ${APP.auditLogs.slice(0, 14).map(l => `
             <tr>
-              <td class="mono num" style="font-size:11.5px">${esc(l.time)}</td>
-              <td style="font-size:12px">${esc(l.actor)}</td>
+              <td class="mono num" style="font-size:11.5px;white-space:nowrap">${esc(l.time)}</td>
+              <td style="font-size:12px;white-space:nowrap">${esc(l.actor)}</td>
               <td><span class="badge">${esc(l.action)}</span></td>
               <td style="font-size:12px"><strong>${esc(l.target)}</strong> · ${esc(l.summary)}</td>
             </tr>
           `).join('')}
         </tbody>
-      </table>
+      </table>`;
+  } else if (tab === 'llm') {
+    tabBody = `
+      <div class="muted" style="font-size:12px;margin-bottom:8px">大模型外发台账表（llm_outbound_logs）：每次调用原子 Skill 均经前置脱敏守卫，仅外发最小片段，零正文、零 PII 落日志。</div>
+      <table class="data-table card">
+        <thead><tr><th>时间</th><th>操作人</th><th>原子 Skill</th><th>项目与段落定位</th><th>脱敏标记</th><th>状态 / 耗时</th></tr></thead>
+        <tbody>
+          ${APP.llmOutboundLogs.slice(0, 14).map(l => `
+            <tr>
+              <td class="mono num" style="font-size:11.5px;white-space:nowrap">${esc(l.time)}</td>
+              <td style="font-size:12px;white-space:nowrap">${esc(l.actor)}</td>
+              <td class="mono" style="font-size:11.5px">${esc(l.skill)}</td>
+              <td style="font-size:12px"><span class="mono">${esc(l.project)}</span> · ${esc(l.segment)}</td>
+              <td><span class="badge badge-green">✓ 已脱敏 · 零正文/零PII</span></td>
+              <td class="num" style="font-size:12px;white-space:nowrap">${esc(l.status)} · ${l.latencyMs}ms</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>`;
+  } else {
+    tabBody = `
+      <div class="muted" style="font-size:12px;margin-bottom:8px">持久化异步任务表（async_jobs）：招标拆解、本机开源 OCR、补遗增量 Diff、逐章生成均持久化进度与检查点，刷新页面自动续接，失败支持断点重试。</div>
+      <table class="data-table card">
+        <thead><tr><th>任务类型</th><th>所属对象</th><th>进度与当前步骤</th><th>检查点状态</th><th>操作</th></tr></thead>
+        <tbody>
+          ${APP.asyncJobs.map(j => `
+            <tr>
+              <td><div style="font-weight:600;font-size:12px">${esc(j.label)}</div><div class="muted mono" style="font-size:10.5px">${esc(j.kind)}</div></td>
+              <td class="mono" style="font-size:11.5px">${esc(j.project)}</td>
+              <td style="font-size:12px">
+                <div class="num" style="font-weight:600">${j.progress}%</div>
+                <div class="muted" style="font-size:11.5px">${esc(j.step)}</div>
+              </td>
+              <td>
+                ${j.status === 'done'
+                  ? '<span class="badge badge-green">' + ic('check','svg-i-xs') + '已完成</span>'
+                  : '<span class="badge badge-red">' + ic('alert','svg-i-xs') + '中断可续跑</span>'}
+                <div class="muted mono" style="font-size:10.5px;margin-top:2px">${esc(j.checkpoint)}</div>
+              </td>
+              <td>
+                ${j.status !== 'done'
+                  ? `<button class="btn btn-primary btn-xs" data-act="retry-async-job" data-id="${j.id}">模拟断点重试</button>`
+                  : `<span class="muted" style="font-size:11.5px">支持刷新续接</span>`}
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>`;
+  }
+
+  openModal(`
+    <div class="modal-head">
+      <h3>规则配置、审计日志、外发台账与异步任务</h3>
+      <div style="display:flex;align-items:center;gap:6px">
+        <button class="btn btn-xs" data-act="do-logout">${ic('logout','svg-i-xs')} 退出登录</button>
+        <button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="kb-tabs" style="margin-bottom:12px">
+        ${tabs.map(t => `<button class="kb-tab ${tab===t.key?'active':''}" data-act="gov-tab" data-val="${t.key}">${esc(t.label)}</button>`).join('')}
+      </div>
+      ${tabBody}
     </div>
     <div class="modal-foot"><button class="btn btn-primary" data-act="close-modal">关闭</button></div>
   `, true);
+}
+
+/* ==================== P0 LOGIN VIEW (/login) ==================== */
+function renderLoginPage() {
+  return `
+  <div class="login-shell">
+    <div class="login-theme-bar">
+      <div class="seg" title="三态主题切换（跟随系统 / 浅色 / 深色）">
+        <button class="seg-btn ${APP.themeMode==='system'?'active':''}" data-act="set-theme" data-val="system">${ic('monitor','svg-i-xs')} 系统</button>
+        <button class="seg-btn ${APP.themeMode==='light'?'active':''}" data-act="set-theme" data-val="light">${ic('sun','svg-i-xs')} 浅色</button>
+        <button class="seg-btn ${APP.themeMode==='dark'?'active':''}" data-act="set-theme" data-val="dark">${ic('moon','svg-i-xs')} 深色</button>
+      </div>
+    </div>
+
+    <div class="login-card">
+      <div class="login-head">
+        <span class="brand-logo" style="width:36px;height:36px">${ic('logo')}</span>
+        <div>
+          <h1 style="margin:0;font-size:17px;font-weight:700;letter-spacing:-0.02em">智能标书工作台</h1>
+          <div class="muted" style="font-size:12px">仅限管理员分配的内部账号登录，不开放公开注册</div>
+        </div>
+      </div>
+
+      ${APP.loginError ? `
+      <div class="alert-strip red" style="margin-bottom:14px">
+        <span>${ic('xCircle','svg-i-sm')} ${esc(APP.loginError)}</span>
+      </div>` : ''}
+
+      <div class="form-row">
+        <label class="form-label" for="login-email">内部工作账号</label>
+        <input id="login-email" class="input" style="width:100%" value="${esc(APP.loginEmail)}" placeholder="请输入管理员分配的内部邮箱账号" />
+      </div>
+      <div class="form-row">
+        <label class="form-label" for="login-pwd">登录密码</label>
+        <input id="login-pwd" class="input" type="password" style="width:100%" value="demo-internal-pass" placeholder="请输入登录密码" />
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:16px">
+        <button class="btn btn-primary" style="width:100%;height:38px" data-act="do-login">登录工作台</button>
+        <button class="btn btn-ghost btn-sm" style="width:100%" data-act="demo-login-error">演示登录出错态（校验错误文案）</button>
+      </div>
+
+      <div class="login-foot-note">
+        <span>${ic('shield','svg-i-xs')} 全站 HTTPS · Supabase Auth</span>
+        <span>单组织 org_01 · 内部共用</span>
+      </div>
+    </div>
+  </div>`;
 }
 
 /* ==================== MAIN RENDER ==================== */
@@ -2891,17 +3164,27 @@ function render() {
   const selEnd = active && typeof active.selectionEnd === 'number' ? active.selectionEnd : null;
 
   const root = document.getElementById('app');
+  if (!APP.loggedIn) {
+    root.innerHTML = renderLoginPage();
+    return;
+  }
+
   const override = APP.demoState !== 'normal' ? renderDemoStateOverride() : '';
   const body = override || (
     APP.view === 'projects' ? renderProjectsView()
     : APP.view === 'kb' ? renderKbView()
     : renderWorkspaceView()
   );
+  const offlineBanner = APP.offlineMode
+    ? '<div class="offline-banner"><span>' + ic('shield','svg-i-sm') + ' 当前为离线演示旁路模式：确定性规则引擎与六阶段流程正常运行，AI 建议采用本地脱敏演练输出</span><button class="btn btn-xs" data-act="toggle-offline-mode">退出离线模式</button></div>'
+    : '';
+
   root.innerHTML =
     '<div class="app-shell ' + (APP.sidebarCollapsed ? 'sidebar-collapsed' : '') + '">' +
       renderSidebar() +
       '<div class="main-column">' +
         renderContextTopbar() +
+        offlineBanner +
         '<div class="main-body">' + body + '</div>' +
       '</div>' +
     '</div>';
@@ -2941,7 +3224,60 @@ document.addEventListener('click', (e) => {
   if (act === 'toggle-sidebar') { APP.sidebarCollapsed = !APP.sidebarCollapsed; render(); return; }
   if (act === 'toggle-art-group') { const i = Number(btn.dataset.idx); APP.artifactOpen[i] = !APP.artifactOpen[i]; render(); return; }
   if (act === 'toggle-right') { APP.rightOpen = !APP.rightOpen; render(); return; }
-  if (act === 'open-governance') { showGovernanceModal(); return; }
+  if (act === 'open-governance') { showGovernanceModal('rules'); return; }
+  if (act === 'gov-tab') { showGovernanceModal(btn.dataset.val); return; }
+  if (act === 'toggle-offline-mode') {
+    APP.offlineMode = !APP.offlineMode;
+    addAudit(APP.offlineMode ? '开启离线演示模式' : '关闭离线演示模式', 'system_mode', APP.offlineMode ? '无 DEEPSEEK_API_KEY 旁路已启用' : '恢复在线脱敏模型网关');
+    toast(APP.offlineMode ? '已切换为离线演示旁路模式（不发起外部模型请求）' : '已退出离线演示模式', 'ok');
+    if (document.getElementById('modal-root').innerHTML) showGovernanceModal(APP.govTab);
+    render();
+    return;
+  }
+  if (act === 'retry-async-job') {
+    const job = APP.asyncJobs.find(j => j.id === btn.dataset.id);
+    if (job) {
+      job.progress = 100;
+      job.status = 'done';
+      job.step = '已从检查点 ' + job.checkpoint + ' 断点续跑完成';
+      addAudit('异步任务断点重试', job.id, job.label + ' 从 ' + job.checkpoint + ' 续跑成功');
+      toast('任务「' + job.label + '」已从检查点续跑完成', 'ok');
+      showGovernanceModal('jobs');
+    }
+    return;
+  }
+  if (act === 'do-logout') {
+    closeModal();
+    APP.loggedIn = false;
+    APP.loginError = '';
+    addAudit('退出登录', 'Supabase Auth', '已安全注销当前会话并返回 P0 登录页');
+    render();
+    return;
+  }
+  if (act === 'demo-login-error') {
+    APP.loginError = '登录失败，账号或密码不正确。请核对后重试，或联系管理员重置密码。';
+    render();
+    return;
+  }
+  if (act === 'do-login') {
+    const emailEl = document.getElementById('login-email');
+    const pwdEl = document.getElementById('login-pwd');
+    const email = (emailEl && emailEl.value || '').trim();
+    const pwd = (pwdEl && pwdEl.value || '').trim();
+    APP.loginEmail = email || 'member1@example.com';
+    if (!email || !pwd) {
+      APP.loginError = '登录失败，账号或密码不正确。请核对后重试，或联系管理员重置密码。';
+      render();
+      return;
+    }
+    APP.loggedIn = true;
+    APP.loginError = '';
+    APP.view = 'projects';
+    addAudit('登录工作台', 'Supabase Auth (HTTPS)', '内部账号 ' + APP.loginEmail + ' 验证通过，进入项目空间');
+    toast('登录成功，欢迎回到智能标书工作台', 'ok');
+    render();
+    return;
+  }
 
   // Projects space
   if (act === 'proj-filter') { APP.projFilter = btn.dataset.val; render(); return; }
@@ -2994,6 +3330,10 @@ document.addEventListener('click', (e) => {
     d.selectedSection = 'sec-07';
     d.selectedClauseId = 'c-addendum-1';
     if (d.stages[1] === 'confirmed') d.stages[1] = 'in_progress';
+    APP.asyncJobs.unshift({
+      id: 'job-' + Date.now(), kind: 'addendum_diff', label: '补遗第 1 号增量 Diff 拆解',
+      project: p.code, progress: 100, step: '已产出 3 项差异并触发下游待复核', status: 'done', checkpoint: 'cp_addendum_01'
+    });
     addAudit('导入补遗增量 Diff', p.code, '新增补遗第 1 号条款并联动下游阶段转待复核');
     closeModal();
     markDownstreamNeedsReview(p, 1);
@@ -3056,15 +3396,30 @@ document.addEventListener('click', (e) => {
         item.pages.scope = true; item.ver = 'v2.0';
         item.ocrNote = '本机 PaddleOCR 复核通过（原图未外发）';
         item.summary = '已更新至最新有效版本，到期日与关键页均已校验通过。';
-        // Sync with active project CERT-004 if applicable
+        // Sync with active project CERT-004 / PERF-006 if applicable
         if (id === 'CERT-004') {
           APP.projects.forEach(pr => {
             const m = pr.data.matches.find(x => x.id === 'm-cert4');
             if (m) { m.risk = 'green'; m.status = 'resolved'; m.humanAction = 'added_asset'; m.humanReason = '已在知识库上传有效新版本（止 ' + exp + '），规则重算通过。'; m.title = 'CERT-004 电磁兼容型式试验报告有效（止 ' + exp + '）'; }
           });
         }
+        if (id === 'PERF-006') {
+          APP.projects.forEach(pr => {
+            const m = pr.data.matches.find(x => x.id === 'm-perf');
+            if (m) { m.risk = 'green'; m.status = 'resolved'; m.humanAction = 'added_asset'; m.humanReason = '已在知识库补齐 PERF-006 供货范围内容页，确定性规则重算通过。'; m.title = '同类业绩核验：4 项有效得 2.0 分（含补齐后的 PERF-006，不重复计分）'; }
+          });
+        }
+        if (APP.pendingAssetMatch) {
+          const pmProj = APP.projects.find(x => x.id === APP.pendingAssetMatch.projId);
+          const pmItem = pmProj && pmProj.data.matches.find(x => x.id === APP.pendingAssetMatch.matchId);
+          if (pmItem && pmItem.status === 'doubt') {
+            pmItem.risk = 'green'; pmItem.status = 'resolved'; pmItem.humanAction = 'added_asset';
+            pmItem.humanReason = '已在企业知识库完成素材更新（' + id + '），确定性规则重算通过。';
+          }
+          APP.pendingAssetMatch = null;
+        }
         addAudit('知识库更新版本', id, '更新资料并触发确定性重算');
-        toast('新版本已入库，并已完成有效期与关键页重算', 'ok');
+        toast('新版本已入库，并已完成有效期与关键页确定性重算', 'ok');
       }
     } else {
       const nid = 'KB-' + Math.floor(100 + Math.random()*899);
@@ -3074,16 +3429,39 @@ document.addEventListener('click', (e) => {
         pages: { stamp: true, date: true, scope: true }, ver: 'v1.0', summary: '新上传企业资料，已写入轻量关系本体与 pgvector 索引。'
       });
       APP.selectedKbId = nid;
+      if (APP.pendingAssetMatch) {
+        const pmProj = APP.projects.find(x => x.id === APP.pendingAssetMatch.projId);
+        const pmItem = pmProj && pmProj.data.matches.find(x => x.id === APP.pendingAssetMatch.matchId);
+        if (pmItem && pmItem.status === 'doubt') {
+          pmItem.risk = 'green'; pmItem.status = 'resolved'; pmItem.humanAction = 'added_asset';
+          pmItem.humanReason = '已在企业知识库补传新素材 ' + nid + '（' + name + '），确定性规则重算通过。';
+        }
+        APP.pendingAssetMatch = null;
+      }
       addAudit('知识库上传资料', nid, name);
-      toast('资料已入库并完成本机 OCR 解析', 'ok');
+      toast('资料已入库并完成本机 OCR 解析与规则重算', 'ok');
     }
     closeModal();
     render();
     return;
   }
-  if (act === 'confirm-ocr') {
+  if (act === 'open-ocr-review') { showOcrReviewModal(btn.dataset.id); return; }
+  if (act === 'submit-ocr-review') {
     const item = APP.kbItems.find(k => k.id === btn.dataset.id);
-    if (item) { item.ocrStatus = 'verified'; item.ocrNote = '人工双栏复核已确认（原图未外发）'; addAudit('确认 OCR 复核', item.id, item.name); toast('OCR 字段已确认', 'ok'); render(); }
+    if (item) {
+      const codeVal = (document.getElementById('ocr-code').value || '').trim();
+      const expVal = (document.getElementById('ocr-expire').value || '').trim();
+      const sumVal = (document.getElementById('ocr-summary').value || '').trim();
+      if (codeVal) item.code = codeVal;
+      if (expVal) item.expire = expVal;
+      if (sumVal) item.summary = sumVal;
+      item.ocrStatus = 'verified';
+      item.ocrNote = '人工双栏复核已确认落库（阿里云本机 OCR，原图未外发）';
+      addAudit('双栏复核 OCR 落库', item.id, '人工核对修正结构化字段并确认：' + item.code + ' / ' + item.expire);
+      closeModal();
+      toast('OCR 双栏复核已确认落库并写入审计日志', 'ok');
+      render();
+    }
     return;
   }
   if (act === 'confirm-del-kb') {
@@ -3114,12 +3492,19 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (act === 'preview-artifact') {
+    const fname = btn.dataset.file || '';
+    let extraDesc = '本产物与六阶段独立状态机同步维护，存储于 Supabase 私有 Storage Bucket（orgs/org_01/projects/' + p.id + '/），通过短时签名链接受控访问。';
+    if (fname.includes('6张拆解底表')) {
+      extraDesc = '包含第 0 步拆解产出的 6 张结构化底表（项目元数据卡、废标红线清单、评标分值矩阵、资格业绩门槛、供货与技术参数表）以及 6 份第六章官方原生格式范本（tender_official_templates），已绑定所选标包：' + (d.selectedPackageName || '标包 1') + '。';
+    } else if (fname.includes('补遗第1号增量Diff')) {
+      extraDesc = 'doc_kind = addendum 增量差异记录：交货期由 2026-11-30 顺延至 2026-12-15；试运行统一为 3 个月；开标一览表须同步注明人民币大写。已触发状态机将受影响下游阶段标记为「待复核」。';
+    }
     openModal(`
-      <div class="modal-head"><h3>产物只读预览 · ${esc(btn.dataset.file)}</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
+      <div class="modal-head"><h3>产物只读预览 · ${esc(fname)}</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
       <div class="modal-body">
         <div class="doc-preview-box" data-watermark="内部成员1 · 脱敏演示产物">
           <div class="muted" style="margin-bottom:6px">项目：${esc(p.title)}（${esc(p.code)}）</div>
-          <div>本产物与六阶段独立状态机同步维护，存储于 Supabase 私有 Storage Bucket（orgs/org_01/projects/${esc(p.id)}/），通过短时签名链接受控访问。</div>
+          <div>${esc(extraDesc)}</div>
         </div>
       </div>
       <div class="modal-foot"><button class="btn btn-primary" data-act="close-modal">关闭</button></div>
@@ -3180,10 +3565,30 @@ document.addEventListener('click', (e) => {
       toast('选择「暂不响应」时，必须填写不少于 8 个字的理由，供阶段 6 强制复核', 'err');
       return;
     }
+    if (chosen.value === 'added_asset') {
+      m.humanAction = 'added_asset';
+      m.status = 'doubt';
+      m.humanReason = reason || '待前往企业知识库补传/更新对应素材，实际上传后触发确定性规则重算';
+      APP.pendingAssetMatch = { projId: p.id, matchId: m.id };
+      addAudit('阶段 2 人工裁决', m.id, '选择去企业知识库补素材（保持风险态，待上传后重算）');
+      closeModal();
+      const targetKbId = m.id === 'm-cert4' ? 'CERT-004' : m.id === 'm-perf' ? 'PERF-006' : '';
+      APP.view = 'kb';
+      APP.kbFilter = 'all';
+      if (targetKbId) {
+        const kbItem = APP.kbItems.find(k => k.id === targetKbId);
+        if (kbItem) { APP.kbTab = kbItem.tab; APP.selectedKbId = kbItem.id; }
+      } else {
+        APP.kbTab = '资质与检测报告';
+      }
+      render();
+      toast('已跳转至企业知识库：请完成实际素材上传，系统将按确定性规则重算状态', 'warn');
+      showKbUploadModal(targetKbId);
+      return;
+    }
     m.humanAction = chosen.value;
     m.humanReason = reason || '人工已确认处理方式';
-    m.status = chosen.value === 'deferred' ? 'deferred' : chosen.value === 'added_asset' ? 'resolved' : 'adopted';
-    if (chosen.value === 'added_asset') m.risk = 'green';
+    m.status = chosen.value === 'deferred' ? 'deferred' : 'adopted';
     addAudit('阶段 2 人工裁决', m.id, chosen.value + '：' + m.humanReason);
     markDownstreamNeedsReview(p, 2);
     closeModal();
@@ -3196,7 +3601,7 @@ document.addEventListener('click', (e) => {
       <div class="modal-head"><h3>导入分项报价与技术参数（CSV / Excel 模板）</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
       <div class="modal-body">
         <p class="muted" style="margin-top:0;font-size:12.5px">导入后由后端确定性引擎自动核算分项小计求和、最高限价（488万）及单台机巢零整比（52.44/46.0=1.14）。</p>
-        <div class="card" style="padding:10px;background:var(--surface-2);font-size:12px" class="mono">已载入模板：bid_pricing_uav_grid_v1.csv（7 个分项 · 合计 462.00 万元 · 零整比 1.14）</div>
+        <div class="card mono" style="padding:10px;background:var(--surface-2);font-size:12px">已载入模板：bid_pricing_uav_grid_v1.csv（7 个分项 · 合计 462.00 万元 · 零整比 1.14）</div>
       </div>
       <div class="modal-foot"><button class="btn" data-act="close-modal">取消</button><button class="btn btn-primary" data-act="do-csv-import">执行确定性核算导入</button></div>
     `);
@@ -3265,8 +3670,10 @@ document.addEventListener('click', (e) => {
   if (act === 's4-gen-draft') {
     const ch = d.chapters.find(c => c.id === btn.dataset.id);
     if (ch) {
-      ch.aiDraft = '【AI 新生成建议草稿 · section-draft-writer · 脱敏最小片段】\n已结合已确认材料重写第 ' + ch.num + ' 章要点；缺失现场编号与盖章扫描件均已保留【待补充】标记，绝不编造数据，亦未触碰左侧人工正文区。';
+      ch.aiDraft = '【AI 新生成建议草稿 · section-draft-writer · ' + (APP.offlineMode ? '本地脱敏演练输出' : '脱敏最小片段') + '】\n已结合已确认材料重写第 ' + ch.num + ' 章要点；缺失现场编号与盖章扫描件均已保留【待补充】标记，绝不编造数据，亦未触碰左侧人工正文区。';
       APP.aiTasks.unshift({ id: 't-'+Date.now(), stage: 4, skill: 'section-draft-writer', title: '生成第 ' + ch.num + ' 章建议草稿', segment: '章节最小脱敏片段', status: '已完成', time: '刚刚' });
+      addLlmLog('section-draft-writer', p.code, '第 ' + ch.num + ' 章最小脱敏片段', '成功');
+      addAudit('生成章节草稿', '第' + ch.num + '章', '调用 section-draft-writer，未覆盖人工正文');
       toast('已生成 AI 建议草稿（未覆盖人工正文）', 'ok');
       render();
     }
@@ -3426,6 +3833,11 @@ document.addEventListener('click', (e) => {
         toast('状态机拦截：尚有 ' + pend.length + ' 项红/黄项未完成 4 选 1 人工裁决，禁止跳过', 'err');
         return;
       }
+      const unuploaded = d.matches.filter(m => m.humanAction === 'added_asset' && m.status === 'doubt');
+      if (unuploaded.length > 0) {
+        toast('状态机拦截：尚有 ' + unuploaded.length + ' 项选择「去知识库补素材」但未完成实际上传，请补传或改选其他裁决', 'err');
+        return;
+      }
       if (d.totalPriceWan > d.maxLimitWan) {
         toast('状态机拦截：总报价 ' + d.totalPriceWan + ' 万超过最高限价 ' + d.maxLimitWan + ' 万，请修正后再确认', 'err');
         return;
@@ -3442,6 +3854,34 @@ document.addEventListener('click', (e) => {
       const unc = d.chapters.filter(c => !c.confirmed);
       if (unc.length > 0) {
         toast('状态机拦截：尚有 ' + unc.length + ' 个章节未点击「确认本章」', 'warn');
+        return;
+      }
+      const residual = [];
+      d.chapters.forEach(c => {
+        const list = String(c.content || '').match(/【待补充[^】]*】/g) || [];
+        list.forEach(ph => residual.push({ chapter: '第 ' + c.num + ' 章 · ' + c.title, ph }));
+      });
+      if (residual.length > 0) {
+        openModal(`
+          <div class="modal-head"><h3>确认进入阶段 5：尚有 ${residual.length} 处残余【待补充】项</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
+          <div class="modal-body">
+            <div class="alert-strip" style="margin-bottom:12px">
+              <span>${ic('alert','svg-i-sm')} <strong>确认进入阶段 5 后，上述残余待补充项将自动带入阶段 6 合规审查强制复核。</strong></span>
+            </div>
+            <div class="card" style="padding:10px 12px;display:flex;flex-direction:column;gap:8px">
+              ${residual.map((r, i) => `
+                <div style="font-size:12px;padding-bottom:6px;${i < residual.length - 1 ? 'border-bottom:1px dashed var(--line)' : ''}">
+                  <div class="muted" style="font-size:11px;margin-bottom:2px">${esc(r.chapter)}</div>
+                  <div style="color:var(--amber);font-weight:500">${esc(r.ph)}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <div class="modal-foot">
+            <button class="btn" data-act="close-modal">返回章节继续补填</button>
+            <button class="btn btn-primary" data-act="force-confirm-s4">二次确认并解锁阶段 5 ${ic('arrowRight','svg-i-xs')}</button>
+          </div>
+        `, true);
         return;
       }
     }
@@ -3463,16 +3903,32 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  if (act === 'force-confirm-s4') {
+    d.stages[4] = 'confirmed';
+    if (d.stages[5] === 'locked' || d.stages[5] === 'not_started') d.stages[5] = 'in_progress';
+    d.currentStage = 5;
+    addAudit('二次确认阶段 4', p.code, '含残余【待补充】项，已登记带入阶段 6 合规审查强制复核并解锁阶段 5');
+    closeModal();
+    toast('已二次确认阶段 4 并解锁阶段 5（残余待补充项已自动带入阶段 6 复核）', 'warn');
+    render();
+    return;
+  }
+
   // Rule config save
   if (act === 'save-rule-config') {
     const days = parseInt(document.getElementById('rc-days').value, 10);
     if (!days || days < 1 || days > 365) { toast('预警天数须在 1–365 天之间', 'err'); return; }
     APP.ruleConfig.certWarnDays = days;
-    APP.ruleConfig.starSymbols = document.getElementById('rc-stars').value || '*, ★, ▲';
+    APP.ruleConfig.starSymbols = (document.getElementById('rc-stars').value || '*, ★, ▲').trim();
     APP.ruleConfig.limitWarnPct = parseInt(document.getElementById('rc-lim').value, 10) || 95;
-    addAudit('修改校验规则参数', 'rule_configs', '预警天数=' + days + '，星号集=' + APP.ruleConfig.starSymbols);
-    toast('规则配置已保存并写入审计日志', 'ok');
-    closeModal(); render(); return;
+    const pagesEl = document.getElementById('rc-pages');
+    if (pagesEl && pagesEl.value.trim()) APP.ruleConfig.requiredContractPages = pagesEl.value.trim();
+    const activeCnt = APP.projects.filter(x => !x.archived).length;
+    addAudit('修改校验规则并重算', 'rule_configs', '预警天数=' + days + '，星号集=' + APP.ruleConfig.starSymbols + '，已对 ' + activeCnt + ' 个进行中项目一键重算');
+    toast('规则配置已保存，并已对 ' + activeCnt + ' 个进行中项目完成确定性一键重算', 'ok');
+    showGovernanceModal('rules');
+    render();
+    return;
   }
 
   // AI Assistant actions
@@ -3482,7 +3938,7 @@ document.addEventListener('click', (e) => {
     APP.aiMessages.push({ role: 'user', text: '运行当前阶段原子 Skill：' + sm.skill });
     APP.aiMessages.push({
       role: 'assistant',
-      text: '[AI 建议 · ' + sm.skill + '] 已按脱敏最小片段执行完成（结果仅供辅助，以原文和规则校验为准）。本阶段建议重点核查未闭环的红色废标项与待补充占位符。',
+      text: '[AI 建议 · ' + sm.skill + (APP.offlineMode ? ' · 离线演练' : '') + '] 已按脱敏最小片段执行完成（结果仅供辅助，以原文和规则校验为准）。本阶段建议重点核查未闭环的红色废标项与待补充占位符。',
       actions: d.currentStage === 2
         ? [{ act: 's2-sel', val: 'm-star1', label: '定位 *1 废标项' }]
         : d.currentStage === 5
@@ -3490,6 +3946,7 @@ document.addEventListener('click', (e) => {
         : []
     });
     APP.aiTasks.unshift({ id: 't-'+Date.now(), stage: sm.no, skill: sm.skill, title: '手动触发 ' + sm.name + ' 辅助分析', segment: p.code + ' 当前阶段脱敏切片', status: '已完成', time: '刚刚' });
+    addLlmLog(sm.skill, p.code, '阶段 ' + sm.no + ' 当前脱敏切片', '成功');
     addAudit('调用原子 Skill', sm.skill, '脱敏最小片段外发，写入 llm_outbound_logs');
     render();
     return;
@@ -3523,9 +3980,10 @@ document.addEventListener('click', (e) => {
       const sm = STAGE_META[d.currentStage - 1];
       APP.aiMessages.push({
         role: 'assistant',
-        text: '[AI 建议 · ' + sm.skill + '] 已在当前阶段上下文内检索脱敏切片：建议先点击左侧带红色徽章的条款核对原文出处，或使用「人工处理」记录裁决依据。',
+        text: '[AI 建议 · ' + sm.skill + (APP.offlineMode ? ' · 离线演练' : '') + '] 已在当前阶段上下文内检索脱敏切片：建议先点击左侧带红色徽章的条款核对原文出处，或使用「人工处理」记录裁决依据。',
         actions: []
       });
+      addLlmLog(sm.skill, p.code, '对话提问最小脱敏切片（阶段 ' + sm.no + '）', '成功');
     }
     render();
     return;
@@ -3603,6 +4061,11 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target && e.target.id === 'ai-input') {
     e.preventDefault();
     const b = document.querySelector('[data-act="ai-send"]');
+    if (b) b.click();
+  }
+  if (e.key === 'Enter' && e.target && (e.target.id === 'login-pwd' || e.target.id === 'login-email')) {
+    e.preventDefault();
+    const b = document.querySelector('[data-act="do-login"]');
     if (b) b.click();
   }
 });
