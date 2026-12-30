@@ -6,7 +6,7 @@ help:
 	@echo "make lint           静态检查"
 	@echo "make build          构建业务代码"
 	@echo "make next           查看每个需求走到哪一步、下一棒是谁"
-	@echo "make deploy-staging 部署预发环境"
+	@echo "make deploy-staging 部署预发环境（需本地试用同版本通过门禁）"
 	@echo "make deploy-prod    部署生产（需要项目负责人授权）"
 	@echo "make rollback       回滚到上一个版本"
 
@@ -31,7 +31,7 @@ test-app:
 
 lint:
 	python3 -m py_compile scripts/gates/*.py scripts/loop/*.py scripts/tests/*.py
-	bash -n scripts/gates/production-gate.sh .githooks/pre-commit .githooks/pre-push
+	bash -n scripts/gates/*.sh .githooks/pre-commit .githooks/pre-push
 	@if [ -x scripts/dev/lint-app.sh ]; then scripts/dev/lint-app.sh; fi
 	@echo "LINT OK"
 
@@ -43,6 +43,7 @@ next:
 	@python3 scripts/loop/route.py --status
 
 deploy-staging:
+	bash scripts/gates/staging-gate.sh
 	@test -x scripts/deploy/deploy-staging.sh || { echo "❌ 预发部署脚本尚未实现（阶段五由 S5 按 spec 实现）"; exit 1; }
 	scripts/deploy/deploy-staging.sh
 
