@@ -35,7 +35,10 @@ def _check_required_rule_files(repo_root: Path) -> EvalResult:
     missing = [rel for rel in required if not (repo_root / rel).is_file()]
     passed = len(missing) == 0
     evidence = "全部 9 个核心规则与门禁文件存在" if passed else f"缺失文件: {', '.join(missing)}"
-    return EvalResult("GOV-01", "governance", "M0", "核心规则与门禁文件完整存在", passed, evidence)
+    return EvalResult(
+        "GOV-01", "governance", "M0", "核心规则与门禁文件完整存在", passed, evidence,
+        priority="P0", is_regression=True, related_req="AI规则回归",
+    )
 
 
 def _check_skill_clauses(repo_root: Path) -> EvalResult:
@@ -50,7 +53,10 @@ def _check_skill_clauses(repo_root: Path) -> EvalResult:
         if passed
         else f"缺失红线条款: {', '.join(missing)}"
     )
-    return EvalResult("GOV-02", "governance", "M0", "安全合规与界面规范红线条款未漂移", passed, evidence)
+    return EvalResult(
+        "GOV-02", "governance", "M0", "安全合规与界面规范红线条款未漂移", passed, evidence,
+        priority="P0", is_regression=True, related_req="安全/UX规范",
+    )
 
 
 def _check_parallel_routing(repo_root: Path) -> EvalResult:
@@ -73,7 +79,10 @@ def _check_parallel_routing(repo_root: Path) -> EvalResult:
 
     passed = len(failures) == 0
     evidence = "plan/merged 并行 S3+S4、feat/opened→S4、feat/merged 本地先行全部符合" if passed else "; ".join(failures)
-    return EvalResult("GOV-03", "governance", "M0", "并行路由与本地先于云端守则生效", passed, evidence)
+    return EvalResult(
+        "GOV-03", "governance", "M0", "并行路由与本地先于云端守则生效", passed, evidence,
+        priority="P0", is_regression=True, related_req="并行路由",
+    )
 
 
 def _check_gate_scope_and_locks(repo_root: Path) -> EvalResult:
@@ -94,7 +103,10 @@ def _check_gate_scope_and_locks(repo_root: Path) -> EvalResult:
 
     passed = len(failures) == 0
     evidence = "eval/feat/fix 目录隔离与受保护文件门禁全部生效" if passed else "; ".join(failures)
-    return EvalResult("GOV-04", "governance", "M0", "分支目录隔离与修 Bug 锁测试门禁有效", passed, evidence)
+    return EvalResult(
+        "GOV-04", "governance", "M0", "分支目录隔离与修 Bug 锁测试门禁有效", passed, evidence,
+        priority="P0", is_regression=True, related_req="门禁隔离",
+    )
 
 
 def _check_secrets_scanner(repo_root: Path) -> EvalResult:
@@ -122,7 +134,10 @@ def _check_secrets_scanner(repo_root: Path) -> EvalResult:
 
     passed = len(failures) == 0
     evidence = "密钥、真实手机号、非脱敏邮箱与 .env 拦截均有效且无误报" if passed else "; ".join(failures)
-    return EvalResult("GOV-05", "governance", "M0", "密钥与个人信息扫描门禁无回归", passed, evidence)
+    return EvalResult(
+        "GOV-05", "governance", "M0", "密钥与个人信息扫描门禁无回归", passed, evidence,
+        priority="P0", is_regression=True, related_req="安全门禁",
+    )
 
 
 def _check_sample_data_desensitized(repo_root: Path) -> EvalResult:
@@ -137,7 +152,10 @@ def _check_sample_data_desensitized(repo_root: Path) -> EvalResult:
     ]
     missing = [f for f in expected_files if not (sample_dir / f).is_file()]
     if missing:
-        return EvalResult("GOV-06", "governance", "M0", "脱敏样本完整且无密钥/PII泄漏", False, f"缺失样本: {missing}")
+        return EvalResult(
+            "GOV-06", "governance", "M0", "脱敏样本完整且无密钥/PII泄漏", False, f"缺失样本: {missing}",
+            priority="P0", is_regression=True, related_req="样本脱敏",
+        )
 
     lines: list[tuple[str, str]] = []
     for name in expected_files:
@@ -147,7 +165,10 @@ def _check_sample_data_desensitized(repo_root: Path) -> EvalResult:
     hits = scan_mod.check_added_lines(lines)
     passed = len(hits) == 0
     evidence = f"4 份脱敏样本完整且通过密钥/PII 扫描（共 {len(lines)} 行）" if passed else "; ".join(hits[:5])
-    return EvalResult("GOV-06", "governance", "M0", "脱敏样本完整且无密钥/PII泄漏", passed, evidence)
+    return EvalResult(
+        "GOV-06", "governance", "M0", "脱敏样本完整且无密钥/PII泄漏", passed, evidence,
+        priority="P0", is_regression=True, related_req="样本脱敏",
+    )
 
 
 def run_governance_evals(repo_root: Path) -> list[EvalResult]:

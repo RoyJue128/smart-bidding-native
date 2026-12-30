@@ -17,6 +17,11 @@ class EvalResult:
     title: str
     passed: bool
     evidence: str
+    priority: str = "P0"
+    is_regression: bool = False
+    related_req: str = ""
+    how_verified: str = ""
+    expected: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

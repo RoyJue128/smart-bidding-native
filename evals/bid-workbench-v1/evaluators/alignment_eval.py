@@ -1,4 +1,4 @@
-"""Suite B: Cross-document consistency evals across spec, architecture, plan, and eval fixtures."""
+"""Suite B: Cross-document consistency evals across spec, architecture, plan, and eval artifacts."""
 from __future__ import annotations
 
 import re
@@ -7,15 +7,19 @@ from typing import Any
 
 from . import EvalResult, load_json, read_text
 
+SUMMARY_ROW_RE = re.compile(r"^\|\s*(M[0-7])\s*\|[^|]+\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|")
+CASE_ROW_RE = re.compile(r"^\|\s*(TC-[A-Z0-9-]+)\s*\|([^|]+)\|\s*(P[012])\s*\|")
+MILESTONE_IN_TEXT_RE = re.compile(r"\((M[0-7])\)")
 
-def _check_approved_headers(repo_root: Path) -> EvalResult:
-    docs = [
+
+def _check_approved_headers(repo_root: Path, eval_dir: Path) -> EvalResult:
+    approved_docs = [
         "specs/bid-workbench-v1.spec.md",
         "plans/bid-workbench-v1.architecture.md",
         "plans/bid-workbench-v1.plan.md",
     ]
     failures: list[str] = []
-    for rel in docs:
+    for rel in approved_docs:
         path = repo_root / rel
         if not path.is_file():
             failures.append(f"缺失 {rel}")
@@ -24,33 +28,68 @@ def _check_approved_headers(repo_root: Path) -> EvalResult:
         if "状态：已批准" not in header:
             failures.append(f"{rel} 头部未标注「状态：已批准」")
 
+    for eval_doc in ("BLACKBOX_TEST_CASES.md", "EVAL_GUIDE.md"):
+        header = "\n".join(read_text(eval_dir / eval_doc).splitlines()[:6])
+        if "状态：待审批" not in header and "状态：已批准" not in header:
+            failures.append(f"{eval_doc} 头部缺少「状态：待审批」或「状态：已批准」")
+
     spec_header = "\n".join(read_text(repo_root / "specs/bid-workbench-v1.spec.md").splitlines()[:10])
     if "intent/bid-workbench-v1.md" not in spec_header:
         failures.append("spec 未声明源自 intent/bid-workbench-v1.md")
 
     passed = len(failures) == 0
-    evidence = "spec / architecture / plan 均为已批准基线且制品链完整" if passed else "; ".join(failures)
-    return EvalResult("ALIGN-01", "alignment", "M0", "已批准三文档状态与制品链一致", passed, evidence)
+    evidence = "spec/architecture/plan 已批准且 BLACKBOX_TEST_CASES/EVAL_GUIDE 头部状态合规范" if passed else "; ".join(failures)
+    return EvalResult(
+        "ALIGN-01", "alignment", "M0", "三文档批准基线与测试文档标准头部一致", passed, evidence,
+        priority="P0", is_regression=True, related_req="文档治理",
+    )
 
 
-def _check_f1_f15_traceability(repo_root: Path, eval_dir: Path) -> EvalResult:
+def _check_f1_f15_and_coverage_table(repo_root: Path, eval_dir: Path) -> EvalResult:
     spec_text = read_text(repo_root / "specs/bid-workbench-v1.spec.md")
     plan_text = read_text(repo_root / "plans/bid-workbench-v1.plan.md")
     cases_text = read_text(eval_dir / "BLACKBOX_TEST_CASES.md")
 
-    missing: list[str] = []
+    issues: list[str] = []
     for idx in range(1, 16):
         fid = f"F{idx}"
         if not re.search(rf"\|\s*{fid}\s*\|", spec_text):
-            missing.append(f"spec:{fid}")
+            issues.append(f"spec缺:{fid}")
         if not re.search(rf"\|\s*{fid}\s*\|", plan_text):
-            missing.append(f"plan:{fid}")
-        if f"BB-{fid}-" not in cases_text:
-            missing.append(f"blackbox:{fid}")
+            issues.append(f"plan缺:{fid}")
+        if f"TC-{fid}-" not in cases_text and fid != "F12":
+            issues.append(f"清单缺:TC-{fid}-")
+    if "TC-F12-" not in cases_text:
+        issues.append("清单缺:TC-F12-")
 
-    passed = len(missing) == 0
-    evidence = "F1–F15 在 spec、plan 追溯矩阵与黑盒用例清单中 100% 闭环" if passed else f"缺失追踪: {', '.join(missing)}"
-    return EvalResult("ALIGN-02", "alignment", "M0", "F1–F15 跨文档与黑盒用例全量追溯", passed, evidence)
+    declared: dict[str, tuple[int, int, int]] = {}
+    actual: dict[str, list[int]] = {f"M{i}": [0, 0, 0] for i in range(8)}
+    for line in cases_text.splitlines():
+        m_sum = SUMMARY_ROW_RE.match(line)
+        if m_sum:
+            declared[m_sum.group(1)] = (int(m_sum.group(2)), int(m_sum.group(3)), int(m_sum.group(4)))
+            continue
+        m_case = CASE_ROW_RE.match(line)
+        if m_case:
+            m_ms = MILESTONE_IN_TEXT_RE.search(m_case.group(2))
+            if not m_ms:
+                issues.append(f"{m_case.group(1)} 缺少里程碑标记 (M0..M7)")
+                continue
+            p_idx = {"P0": 0, "P1": 1, "P2": 2}[m_case.group(3)]
+            actual[m_ms.group(1)][p_idx] += 1
+
+    for ms, exp_counts in declared.items():
+        got_counts = tuple(actual[ms])
+        if got_counts != exp_counts:
+            issues.append(f"{ms} 覆盖总表 {exp_counts} 与明细实际 {got_counts} 不一致")
+
+    total_cases = sum(sum(v) for v in actual.values())
+    passed = len(issues) == 0 and len(declared) == 8
+    evidence = f"F1–F15 全量追溯闭环；M0–M7 覆盖率总表与 {total_cases} 条明细逐项一致" if passed else "; ".join(issues)
+    return EvalResult(
+        "ALIGN-02", "alignment", "M0", "F1–F15 追溯与里程碑×优先级总表精确一致", passed, evidence,
+        priority="P0", is_regression=True, related_req="F1–F15",
+    )
 
 
 def _check_skills_states_and_guards(repo_root: Path, adversarial: dict[str, Any]) -> EvalResult:
@@ -73,7 +112,10 @@ def _check_skills_states_and_guards(repo_root: Path, adversarial: dict[str, Any]
 
     passed = len(missing) == 0
     evidence = "7 个原子技能、5 态状态机与受控裁剪清单在 spec/architecture/fixture 中完全一致" if passed else f"不一致: {', '.join(missing)}"
-    return EvalResult("ALIGN-03", "alignment", "M0", "原子技能、状态机与裁剪红线对齐", passed, evidence)
+    return EvalResult(
+        "ALIGN-03", "alignment", "M0", "原子技能、状态机与裁剪红线对齐", passed, evidence,
+        priority="P0", is_regression=True, related_req="F5/F12",
+    )
 
 
 def _check_sample_fixture_anchoring(repo_root: Path, golden: dict[str, Any]) -> EvalResult:
@@ -106,7 +148,10 @@ def _check_sample_fixture_anchoring(repo_root: Path, golden: dict[str, Any]) -> 
 
     passed = len(failures) == 0
     evidence = "主样本与轻量样本实体编号、截止日期与黄金预期 100% 锚定" if passed else "; ".join(failures)
-    return EvalResult("ALIGN-04", "alignment", "M4", "脱敏样本与黄金预期基准完全锚定", passed, evidence)
+    return EvalResult(
+        "ALIGN-04", "alignment", "M4", "脱敏样本与黄金预期基准完全锚定", passed, evidence,
+        priority="P1", is_regression=True, related_req="F7",
+    )
 
 
 def run_alignment_evals(repo_root: Path, eval_dir: Path) -> list[EvalResult]:
@@ -114,8 +159,8 @@ def run_alignment_evals(repo_root: Path, eval_dir: Path) -> list[EvalResult]:
     golden = load_json(eval_dir / "fixtures/f7_golden_expectations.json")
     adversarial = load_json(eval_dir / "fixtures/adversarial_cases.json")
     return [
-        _check_approved_headers(repo_root),
-        _check_f1_f15_traceability(repo_root, eval_dir),
+        _check_approved_headers(repo_root, eval_dir),
+        _check_f1_f15_and_coverage_table(repo_root, eval_dir),
         _check_skills_states_and_guards(repo_root, adversarial),
         _check_sample_fixture_anchoring(repo_root, golden),
     ]

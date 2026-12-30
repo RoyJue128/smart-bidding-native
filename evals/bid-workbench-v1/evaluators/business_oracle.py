@@ -16,6 +16,7 @@ from .deterministic_calc import (
     to_rmb_uppercase,
 )
 from .output_grader import verify_blackbox_output
+from .report_renderer import render_acceptance_report
 
 
 def _eval_main_sample_oracle(repo_root: Path, golden: dict[str, Any]) -> EvalResult:
@@ -73,7 +74,10 @@ def _eval_main_sample_oracle(repo_root: Path, golden: dict[str, Any]) -> EvalRes
         if passed
         else "; ".join(failures)
     )
-    return EvalResult("ORA-01", "oracle", "M4", "主样本确定性基准核对（F7 核心陷阱）", passed, evidence)
+    return EvalResult(
+        "ORA-01", "oracle", "M4", "主样本确定性基准核对（F7 核心陷阱）", passed, evidence,
+        priority="P0", related_req="F7",
+    )
 
 
 def _eval_smoke_sample_oracle(repo_root: Path, golden: dict[str, Any]) -> EvalResult:
@@ -104,7 +108,10 @@ def _eval_smoke_sample_oracle(repo_root: Path, golden: dict[str, Any]) -> EvalRe
         if passed
         else "; ".join(failures)
     )
-    return EvalResult("ORA-02", "oracle", "M4", "轻量样本冒烟基准核对", passed, evidence)
+    return EvalResult(
+        "ORA-02", "oracle", "M4", "轻量样本冒烟基准核对", passed, evidence,
+        priority="P1", related_req="F7",
+    )
 
 
 def _eval_pricing_and_rmb_boundaries(golden: dict[str, Any]) -> EvalResult:
@@ -139,7 +146,10 @@ def _eval_pricing_and_rmb_boundaries(golden: dict[str, Any]) -> EvalResult:
         if passed
         else "; ".join(failures)
     )
-    return EvalResult("ORA-03", "oracle", "M4", "基准价、限价、缺漏与人民币大写精确边界", passed, evidence)
+    return EvalResult(
+        "ORA-03", "oracle", "M4", "基准价、限价、缺漏与人民币大写精确边界", passed, evidence,
+        priority="P0", related_req="F7/F9",
+    )
 
 
 def _eval_thresholds_and_diff_guard(golden: dict[str, Any]) -> EvalResult:
@@ -176,14 +186,20 @@ def _eval_thresholds_and_diff_guard(golden: dict[str, Any]) -> EvalResult:
         if passed
         else "; ".join(failures)
     )
-    return EvalResult("ORA-04", "oracle", "M6", "阈值边界与 0 字变更 Diff 守卫核验", passed, evidence)
+    return EvalResult(
+        "ORA-04", "oracle", "M6", "阈值边界与 0 字变更 Diff 守卫核验", passed, evidence,
+        priority="P0", related_req="F4/F10/F11/F13",
+    )
 
 
 def _eval_grader_mutation_tests(eval_dir: Path, golden: dict[str, Any], adversarial: dict[str, Any]) -> EvalResult:
     base_pass = load_json(eval_dir / "fixtures/sample_blackbox_output_pass.json")
     baseline_errors = verify_blackbox_output(base_pass, golden, adversarial)
     if baseline_errors:
-        return EvalResult("ORA-05", "oracle", "M7", "黑盒评判器正向与 10 项变异拦截自检", False, f"正向样本未通过: {baseline_errors}")
+        return EvalResult(
+            "ORA-05", "oracle", "M7", "黑盒评判器正向与 10 项变异拦截自检", False, f"正向样本未通过: {baseline_errors}",
+            priority="P0", related_req="F7–F14",
+        )
 
     synth_phone = "138" + "0013" + "8000"
     mutations: list[tuple[str, Any]] = [
@@ -212,7 +228,51 @@ def _eval_grader_mutation_tests(eval_dir: Path, golden: dict[str, Any], adversar
         if passed
         else f"漏拦变异: {', '.join(missed)}"
     )
-    return EvalResult("ORA-05", "oracle", "M7", "黑盒评判器正向与 10 项变异拦截自检", passed, evidence)
+    return EvalResult(
+        "ORA-05", "oracle", "M7", "黑盒评判器正向与 10 项变异拦截自检", passed, evidence,
+        priority="P0", related_req="F7–F14",
+    )
+
+
+def _eval_acceptance_report_format() -> EvalResult:
+    pass_sample = [
+        EvalResult("TC-M0-01", "oracle", "M0", "构建与预览", True, "通过", priority="P0", is_regression=True),
+        EvalResult("TC-UX-01", "oracle", "M1", "四态校验", True, "通过", priority="P1"),
+    ]
+    fail_sample = [
+        EvalResult("TC-F7-02", "oracle", "M4", "业绩不重复计分", False, "错算为 2.50", priority="P0", related_req="F7"),
+    ]
+    md_pass = render_acceptance_report(pass_sample, pr_label="PR #9", milestone_label="M0")
+    md_fail = render_acceptance_report(fail_sample, pr_label="PR #9", milestone_label="M4")
+
+    required_markers = (
+        "## 1. 验收结果总览",
+        "P0（阻断项）",
+        "P1（重要项）",
+        "P2（建议项）",
+        "相邻流程回归",
+        "## 2. 逐项验收证据表",
+        "## 3. 缺陷清单",
+        "## 4. 与 Plan 及原型的偏离核对",
+        "## 5. 交棒去向",
+    )
+    issues: list[str] = []
+    if not md_pass.startswith("验收结论：通过"):
+        issues.append("通过报告首行不是「验收结论：通过」")
+    if "本次验收无未解决缺陷" not in md_pass:
+        issues.append("无缺陷报告缺少标准空缺陷说明")
+    if not md_fail.startswith("验收结论：不通过") or "| BUG-001 | P0 |" not in md_fail:
+        issues.append("失败报告未正确输出「验收结论：不通过」或 BUG-001 标准行")
+    for marker in required_markers:
+        if marker not in md_pass or marker not in md_fail:
+            issues.append(f"报告缺少必需章节/字段: {marker}")
+
+    passed = len(issues) == 0
+    evidence = "通过/不通过双态报告均严格对齐 ACCEPTANCE_REPORT_TEMPLATE.md（含 P0/P1/P2 汇总与 BUG-001 缺陷单）" if passed else "; ".join(issues)
+    return EvalResult(
+        "ORA-06", "oracle", "M0", "标准验收报告生成器模板对齐自检", passed, evidence,
+        priority="P0", is_regression=True, related_req="报告模板",
+    )
 
 
 def run_oracle_evals(repo_root: Path, eval_dir: Path) -> list[EvalResult]:
@@ -225,4 +285,5 @@ def run_oracle_evals(repo_root: Path, eval_dir: Path) -> list[EvalResult]:
         _eval_pricing_and_rmb_boundaries(golden),
         _eval_thresholds_and_diff_guard(golden),
         _eval_grader_mutation_tests(eval_dir, golden, adversarial),
+        _eval_acceptance_report_format(),
     ]
