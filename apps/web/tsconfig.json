@@ -1,0 +1,40 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "strict": true,
+    "allowJs": true,
+    "checkJs": true,
+    "noImplicitReturns": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitOverride": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "paths": {
+      "@playwright/test": ["./node_modules/@playwright/test"],
+      "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/*.ts": [
+        "./node_modules/@deepseek-ai/dsh-client-ui-sidebar-right/lib/types/client/*.d.ts"
+      ],
+      "@deepseek-ai/dsh-client-modules/src/*.ts": [
+        "./node_modules/@deepseek-ai/dsh-client-modules/lib/types/*.d.ts"
+      ]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.mjs",
+    "playwright.config.ts",
+    "*.mjs",
+    "../../tests/e2e/**/*.ts",
+    "../../tests/unit/**/*.ts",
+    "../../scripts/dev/**/*.mjs"
+  ]
+}

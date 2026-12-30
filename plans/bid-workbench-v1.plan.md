@@ -22,7 +22,7 @@
 
 | 里程碑 | 核心交付目标 | 覆盖需求（F 编号） | 前置依赖 | 预估工期 | 验收与退出标准 | 可独立合并 |
 | --- | --- | --- | --- | --- | --- | --- |
-| M0 | 技术前提 PoC、工程骨架与 CI 门禁 | F1、F5、F12、F14、F15 的前提 | 两份规划获批合入且负责人明确启动 | 6.3–13.6 小时 | 架构 §8 三项通过，构建两次，质量检查生效 | 是 |
+| M0 | 技术前提 PoC、工程骨架与 CI 门禁 | F1、F5、F12、F14、F15 的前提 | 两份规划获批合入且负责人明确启动 | 6.3–13.6 小时 | P1 两轮、P2 和质量检查通过。P3 按负责人授权延期补测 | 是 |
 | M1 | 登录、项目、任务、设置与助手外框 | F1、F2、F5、F12、F14、F15 | M0 | 4.8–10.2 小时 | 两组织互不可见，三种入口同判，重试仅一份结果 | 是 |
 | M2 | 企业资料、历史库与本机 OCR | F2、F4、F13、F15 | M1 | 4.7–10 小时 | 五类资料与两种历史来源可区分，未复核、未清洗或失效项零召回 | 是 |
 | M3 | 拆解、选包、补遗和阶段 1 | F2、F3、F5、F6、F12、F15 | M2 文件处理 | 5.2–11 小时 | 六表可追溯，错包为零，补遗增量可复核，批量误确认为零 | 是 |
@@ -31,7 +31,7 @@
 | M6 | 阶段 5 整本排版与草稿 | F5、F9、F10 | M5 正文基线 | 5.2–11.2 小时 | 正文增删 0 字，附件齐序，篡改一字必拦截 | 是 |
 | M7 | 阶段 6 终审、导出、归档与本地交付 | F2、F5、F10–F15，回归 F1–F15 | M6 成品证明 | 8.8–19.2 小时 | 五检与双格式通过，完成本地全量回归，交付可复现试用版 | 是 |
 
-各批在前置合入后独立验证，统一运行 `make lint`、`make test`、`make build`，未完成的后续功能不开放。每次只合一批，顺序复用 `feat/bid-workbench-v1`。M0 任一关键项失败或未验证，按[架构 §8](bid-workbench-v1.architecture.md#8-首步-poc-验证清单与回退门禁)暂停并处理。
+各批在前置合入后独立验证，统一运行 `make lint`、`make test`、`make build`，未完成的后续功能不开放。每次只合一批，顺序复用 `feat/bid-workbench-v1`。除本次明确延期的 P3 外，M0 任一关键项失败或未验证，按[架构 §8](bid-workbench-v1.architecture.md#8-首步-poc-验证清单与回退门禁)暂停并处理。
 
 **一个需求主对话，按需复用执行对话**
 
@@ -150,7 +150,8 @@ M0 含两次干净构建、离线与限额试验。M1–M4 含增量构建、单
 下列均为实现阶段相对仓库根目录的拟用路径，按首次引入批次列出，后续同职责修改复用原文件。`AGENTS.md` 更新命令和架构摘要，`.env.example` 只列变量名。技能按编排用例挂载，独立存放。目录与准入规则见[四层职责](bid-workbench-v1.architecture.md#1-系统总览与目录分层)。
 
 - **工程与门禁配置**：
-  - M0 `apps/api/main.py`、`AGENTS.md`、`compose.yaml`、`.env.example`、`scripts/dev/test-app.sh`、`scripts/dev/lint-app.sh`、`scripts/dev/build-app.sh`、`scripts/dev/measure.sh`、`scripts/dev/check_dependencies.py`、`scripts/dev/check_limits.py`、`apps/web/Dockerfile`、`apps/web/package.json`、`apps/web/pnpm-lock.yaml`、`apps/web/tsconfig.json`、`apps/web/eslint.config.mjs`、`apps/web/prettier.config.mjs`、`apps/web/harness.lock`、`apps/web/cordis.patch.yml`、`apps/api/Dockerfile`、`apps/api/pyproject.toml`、`apps/api/uv.lock`、`apps/contracts/openapi.json`、`apps/web/playwright.config.ts`
+  - M0 `apps/api/main.py`、`AGENTS.md`、`compose.yaml`、`.env.example`、`scripts/dev/test-app.sh`、`scripts/dev/lint-app.sh`、`scripts/dev/build-app.sh`、`scripts/dev/measure.sh`、`scripts/dev/check_dependencies.py`、`scripts/dev/check_limits.py`、`apps/web/Dockerfile`、`apps/web/package.json`、`apps/web/pnpm-lock.yaml`、`apps/web/pnpm-workspace.yaml`、`apps/web/tsconfig.json`、`apps/web/eslint.config.mjs`、`apps/web/prettier.config.mjs`、`apps/web/harness.lock`、`apps/web/cordis.patch.yml`、`apps/api/Dockerfile`、`apps/api/pyproject.toml`、`apps/api/uv.lock`、`apps/contracts/openapi.json`、`apps/web/playwright.config.ts`
+  - M0 本地隔离容量实验专用 `scripts/dev/m0/Dockerfile`、`scripts/dev/m0/runtime.py`（离线装配与前置核验）、`scripts/dev/m0/gateway.py`（受保护的同源预览）、`scripts/dev/m0/browser.mjs`（macOS 沙箱浏览器驱动与交互计时）、`scripts/dev/m0/client_metrics.py`（仅采集本轮浏览器与 Node 驱动开销）、`scripts/dev/m0/host_client.py`（校准跨进程时钟、汇总客户端指标）、`scripts/dev/m0/ocr.py`、`scripts/dev/m0/documents.py`（同样本候选对照及串行扫描、转换、恢复）、`scripts/dev/m0/run.py`（驱动本机客户端，对齐任务时序并汇总服务与客户端采样）、`scripts/dev/m0/sampling.py`（按项目批量采集，分别报告同窗用量、生命周期峰值和后台负载）。限 P1、P2 通过后的本机独占试验，不提前实现 M1、M2 业务。
   - M1 `scripts/dev/init_account.py`
   - M7 `scripts/dev/demo.sh`、`scripts/dev/local_acceptance.md`
 
@@ -214,7 +215,7 @@ M0 含两次干净构建、离线与限额试验。M1–M4 含增量构建、单
   - M7 `apps/web/src/ui/review.ts`、`apps/web/src/ui/exports.ts`、`apps/web/src/application/review.ts`、`apps/web/src/application/exports.ts`
 
 - **测试（`tests/`）**：
-  - M0 `tests/conftest.py`、`tests/test_poc.py`、`tests/test_guard.py`、`tests/test_contracts.py`、`tests/test_boundaries.py`、`tests/e2e/poc.spec.ts`、`tests/test_capacity.py`
+  - M0 `tests/conftest.py`、`tests/test_poc.py`、`tests/test_guard.py`、`tests/test_contracts.py`、`tests/test_boundaries.py`、`tests/e2e/poc.spec.ts`、`tests/test_capacity.py`（服务帧内同步客户端采样）、`tests/test_sampling.py`（离线验证错峰、容器去重和缺测处理）、`tests/test_anchors.py`（验证会话到期、版本及阶段授权边界）、`tests/unit/anchor.test.ts`（验证页内行框边界和高亮坐标换算）、`tests/test_host_client.py`（离线核对双用户隔离、时间重叠、服务去重、客户端归属与缺测拒绝）、`tests/unit/host-client.macos.test.ts`（macOS 专项，拦截浏览器启动，核对真实驱动的校时、保活、错序和断管）
   - M1 `tests/test_identity.py`、`tests/test_rls.py`、`tests/test_workflow.py`、`tests/test_jobs.py`、`tests/e2e/shell.spec.ts`、`tests/test_audit.py`
   - M2 `tests/test_uploads.py`、`tests/test_library.py`、`tests/test_history.py`、`tests/test_ocr.py`、`tests/test_retrieval.py`、`tests/e2e/library.spec.ts`
   - M3 `tests/test_tenders.py`、`tests/test_addenda.py`、`tests/test_anchors.py`、`tests/test_outbound.py`、`tests/e2e/interpret.spec.ts`
@@ -252,17 +253,21 @@ M0 含两次干净构建、离线与限额试验。M1–M4 含增量构建、单
 
 每个里程碑单独开一个 PR。用独立 worktree，从最新 `origin/main` 建 `feat/bid-workbench-v1`。上一里程碑获批合并并清理旧 worktree 后，基于更新后的 main 重建同名分支，序号只写在 PR 标题中。每批先写验收测试，再实现并跑全量回归。数据库迁移随声明式 Schema 提交，同批验证空库与上一版本升级。偏离计划同提交更新本文，架构变化同 PR 更新架构文档并说明理由。代码合并后经后续 PR 将架构摘要补入 `AGENTS.md`「目录与架构」，全文保持一页。
 
-**合并与部署分开控制。** 当前 `scripts/loop/route.py` 在功能或修复 PR 合并后会发出预发通知。首批代码合并前，主对话与发布负责人核实缺少本地通过记录时发布入口能停住。每批 PR 写明仅限本地，发布前核对版本与放行记录。若现有自动化会直接上云，交项目负责人处理流程配置，未解除风险前保留待合并状态。本次规划不改路由、工作流和钩子。
+**合并与部署分开控制。** 主分支已接入同版本预发门禁。功能和修复 PR 合并后仅进入本地回归。完整版经负责人本地试用通过后，预发入口核对同版本记录和放行授权。生产另行授权。
 
 ### M0 · 技术 PoC 与骨架门禁（预估：6.3–13.6 小时）
 
-按规格 §7.3 的窗口先验证构建、预览与安全，随后测容量，必要时延续至第 2 天，全部在本地隔离环境执行。将三项实测、锁定版本、资源规格和复现命令附在 M0 PR，门禁通过才进入 M1。
+**本批退出条件变更。** 2026-12-30 项目负责人经 S0 转达决定，原定三项均通过改为 P1 两轮干净构建与真实预览、P2 权限与离线验证和工程检查通过后即可提 M0 PR。P3 同机容量未验证（因目标服务器规格暂缓，待定规格后再补测）。该决定仅允许在本批独立验收、评审并合入后推进 M1，不构成容量达标或上云许可。
 
 1. **构建与预览**。锁定[候选提交](bid-workbench-v1.architecture.md#2-技术栈与锁定版本)，干净环境构建两次，验证 `./client` lazy-CJS 自定义插件、从条款跳到 `ui-sidebar-documentpreview` 指定页/框及带水印回显。检查实际导出入口、包清单、锁文件，禁止漂移跟随上游分支。
+   - 2026-12-30 负责人批准 M0 正式验收使用 [pnpm 精确版本清单](../apps/web/pnpm-workspace.yaml)。仅对已核对 SHA-512 的 35 个 DSH 包的 `0.4.0-rc.2` 版本免除发布等待。其他包和版本仍须满 1440 分钟。本地、CI 和容器均使用相同清单、冻结锁及禁用安装脚本的配置。升级不得沿用例外。
 2. **裁剪与离线**。逐项核对后端实际启用的插件、工具以及可达路由。用本地接收器验证 UI 和工具同一阶段校验，未登录、非白名单、未确认越阶段、文件内指令均被拒绝。模拟出站只允许脱敏字段，每一次有记录，断网、无密钥和主动离线均零模型请求。日志与报错无原文。守卫或记账失败就阻断外发。
-3. **单机容量**。按已核实的目标机 CPU、内存上限在本地模拟，先测应用组，再叠加数据与检索服务。DSH、FastAPI、本机 OCR、带中文字体的 LibreOffice 同驻，计入本地 Supabase 等常驻开销。先单并发，再叠加两名内部用户操作、扫描与导出，记录各进程及整机内存峰值、队列等待、首个进度、耗时与失败次数。排队限流后须无 OOM、无任务丢失、满足规格 §8 的适用时限。结果逐项记录通过、失败或未验证。未取得目标规格仅报本地测量，不宣称目标容量通过。缺口先由团队核实，云上实测只能在负责人本地验收通过后进行。
+3. **单机容量**。按负责人 2026-12-30 在事项 143 的决定，P1 两轮干净构建和真实预览、P2 权限与离线验证依次通过后，在 P3 补测时用 macOS 本机沙箱浏览器操作。按[架构 §8](bid-workbench-v1.architecture.md#8-首步-poc-验证清单与回退门禁)单列客户端采样结果，服务仍按原限额先测应用组，再叠加数据与检索服务。目标规格待定，核实后按目标 CPU、内存上限复测。
+   - 构建文档镜像时，从 `approved/gl` 离线校验 Debian 12 arm64 的 `libgl1`、`libglx0`、`libglvnd0` 三包及所需运行库。OCR 实际加载和识别仍待验证。
+   - DSH、FastAPI、本机 OCR、带中文字体的 LibreOffice 同驻，叠加组计入本地 Supabase 和嵌入等常驻开销。先单并发，再叠加两名内部用户操作、扫描与导出，记录各进程及整机内存峰值、队列等待、首个进度、耗时与失败次数。排队限流后须无 OOM、无任务丢失、满足规格 §8 的适用时限。结果逐项记录通过、失败或未验证。未取得目标规格仅报本地测量，不宣称目标容量通过。缺口先由团队核实，云上实测只能在负责人本地验收通过后进行。
 4. **工程骨架。** 建前后端四层目录、依赖约束与接口样例，先验证一条违规依赖能被拦下，再接入 Ruff、mypy、ESLint、tsc 和体量检查。把业务 Lint、测试和构建接入 `scripts/dev/` 三个可执行入口，补 `AGENTS.md` 命令。构建或资源阻断时先缩减非必要插件、错峰处理，重测仍失败则带证据提交 §7.1 方案 B 回退评估，交负责人决策。安全边界不可降级。
-5. **完成标志与命令**：`scripts/dev/measure.sh` 输出三项验证证据，`make lint && make test && make build` 全通过。M0 只证明最小链路和限定负载，完整业务性能在 M7 验收。
+   - 在 macOS arm64 的隔离副本预置锁版 Node、Playwright 和 Chromium，将 `PLAYWRIGHT_BROWSERS_PATH` 指向已核验的浏览器缓存绝对路径。在仓库根单独运行 `apps/web/build/runtime/bin/node --test tests/unit/host-client.macos.test.ts`，缺前置须报错。此项只验证控制帧，不能作为 P3 实测证据。
+5. **完成标志与命令。** `scripts/dev/measure.sh` 附 P1 两轮和 P2 的脱敏结果，`make lint && make test && make build` 全通过。PR 另列 P3 未验证及补测条件。完整业务性能在 M7 验收。
 
 ### M1 · 登录后新建项目并安全续接任务（预估：4.8–10.2 小时）
 

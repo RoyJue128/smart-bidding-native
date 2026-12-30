@@ -1,0 +1,363 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "智能标书工作台 · 本地预览",
+    "version": "0.1.0",
+    "description": "仅限同源只读访问。所有错误只返回公开的中文指引和字段位置。"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "检查服务状态",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                },
+                "example": {
+                  "status": "ok"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "服务暂不可用，请稍后重试。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "SERVICE_UNAVAILABLE",
+                  "message": "服务暂不可用，请稍后重试。",
+                  "detail": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/previews": {
+      "get": {
+        "operationId": "getPreview",
+        "summary": "按锚点核对带水印的原文页",
+        "description": "只接受下列参数各一次。禁止指定组织、路径、页码、账号、阶段或传递请求体。服务端按有效成员会话校验组织、项目、版本、阶段和锚点。失效版本或未进入可预览阶段返回 409。仅返回当前成员别名已嵌入的 PNG，不返回原件、链接或凭证。示例图片仅含合成标记。",
+        "security": [
+          {
+            "MemberSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "example": "project-01"
+          },
+          {
+            "name": "anchorId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "example": "anchor-01"
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "已叠加当前账号别名水印",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatermarkedPage"
+                },
+                "examples": {
+                  "anchor-01": {
+                    "summary": "第 1 页 · 源第 3 行 · M0-A 合成示意图",
+                    "value": {
+                      "anchorId": "anchor-01",
+                      "revision": 1,
+                      "page": 1,
+                      "bbox": {
+                        "x0": 0.08,
+                        "y0": 0.2,
+                        "x1": 0.92,
+                        "y1": 0.26
+                      },
+                      "imageBase64": "iVBORw0KGgoAAAANSUhEUgAAAZAAAAH0AQAAAAA7oUYtAAACSUlEQVR4nO3bsW7TUACF4eNDBoYOKRMTyYTaCWYWMjLyAkh5DpaEjYdg8CPwBDQDYi4TnUCthNQpSlCQGFAvSqqCCnbiX0gIxPkHJ7Xzya5zk+FepSqiGQuF0IyFQmjGQiE0Y6EQmrFQCM1YKIRmLBRCMxYKoRkLhdCMhUJoxkIhNGOhEJqxUAjNWCjkD9wxlVLAdN+klOKrJ91S3kr/FilTSadltIv0fvp7/oKc5bLP6kpOPz7sv14+Hb1905nMJ+9P5h+OZrrZmfR7z/Yeqdr5ev0gQ33d0/GYkLNrD53I/PLhDiDHXS7pl/dlpfu17o06kwvdWO188XVyVz7Q/ky31gNtR6WU0v2zP7n6umA55K/85q+yMAQzBQrBOQRmChSCcwjMFCgE5xCYKVAIziEwU6CQf+kmn+n5cqpP8CzvahVITl5qRUjRtokCN+3sabg+NGUXVt/WOTmLJluuS43EWk+tzGbswiTtk7NUr6Zg4u57pb8ciJFqMRqT/+XJZrsgRBqfl81t60wW603bHJYb9z7YbL+wCzt4fLEZaIAcjltHc5XpDpgpUAjOITBToBCcQ2CmQCE4h8BMgUJwDoGZAoXgHAIzBQrBOQRmChSCcwjMFCgE5xCYKVAIziEwU6AQnENgpkAhDWV9v876/qBpZCjr+81lfb8ttx4Jac7COQRmChSCcwjMFCgE5xCYKVAIziEwU6AQnENgpkAhOIfA3LQzc3115voGzQOm1zaS8lueIfiIKb/lac9bjoU0ZeEcAjMF+t/JN7Me5zZFs9HgAAAAAElFTkSuQmCC"
+                    }
+                  },
+                  "anchor-02": {
+                    "summary": "第 2 页 · 源第 11 行 · M0-A 合成示意图",
+                    "value": {
+                      "anchorId": "anchor-02",
+                      "revision": 1,
+                      "page": 2,
+                      "bbox": {
+                        "x0": 0.08,
+                        "y0": 0.1,
+                        "x1": 0.92,
+                        "y1": 0.16
+                      },
+                      "imageBase64": "iVBORw0KGgoAAAANSUhEUgAAAZAAAAH0AQAAAAA7oUYtAAACUklEQVR4nO3bMY4ScRiG8ZdXyi1Yq62EyqyV1iYbKS29gAkewAvYgJ29F+AIewKlsLRYK7dSdxOTrQgYCk2U/wYIJpoZmCfaGN+nmIGBX2aAYbOZL7SKaMZCITRjoRCasVAIzVgohGYsFEIzFgqhGQuF4Eop4B+/YSnF2xvNUj4X/xEpI0kX31bLnbV/uz99+RbsZVN7oIbk4vODzpv5s/67UzUl0+GH8+nH1xMdNSad9vODh2pJGjUlPX0/0NnqdfSaksvtqvSbkulmdUvLxgd2tt3wQ+BzWejeWHfvNyZL3VjsffKv5LZ8rMOJbj7tNT3HTk70ZLXu6tM+4n1PCPlX/vK3cokAZgoUgnMIzBQoBOcQmClQCM4hMFOgEJxDYKZAITiHwEyBQnAOgZkCheAcAjMFCsE5BGYKFPJ33uRLvZiP9IUQSe/HKpCcn2pBSNk5gnPVxvZ6BOcRO7Dxka7IXjTccVyqJNZq0DeZsAOTdEj20no1AuPan5XOvCtGWrP+gLyWx+vljBBpcFXWb1tjMlst6iaqrty6mXN+ZQd2/GhZN+t1DbkzqD2bWxlywUyBQnAOgZkCheAcAjMFCsE5BGYKFIJzCMwUKATnEJgpUAjOITBToBCcQ2CmQCE4h8BMgUJwDoGZAoXgHAIzBQqpKPP9ceb73aozQ5nvV5f5fl2ufSSkOgvnEJgpUAjOITBToBCcQ2CmQCE4h8BMgUJwDoGZAoXgHAJz1cZc6xvnWl+3+oRp151J+S1PD3zFlN/y1Ocdj4VUZeEcAjMF+t/JNa51vQ3urdSPAAAAAElFTkSuQmCC"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录已失效，请重新登录。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "UNAUTHENTICATED",
+                  "message": "登录已失效，请重新登录。",
+                  "detail": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权查看此页，请联系项目负责人。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "FORBIDDEN",
+                  "message": "无权查看此页，请联系项目负责人。",
+                  "detail": {}
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "项目已有更新，请刷新后核对改动。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "STALE_VERSION",
+                  "message": "项目已有更新，请刷新后核对改动。",
+                  "detail": {}
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "预览参数有误，请从条款重新打开。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "INVALID_REQUEST",
+                  "message": "预览参数有误，请从条款重新打开。",
+                  "detail": {
+                    "field": "revision"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "服务暂不可用，请稍后重试。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "SERVICE_UNAVAILABLE",
+                  "message": "服务暂不可用，请稍后重试。",
+                  "detail": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "MemberSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "session",
+        "description": "仅服务端验证同源成员会话。禁止用请求参数或自报身份替代会话。"
+      }
+    },
+    "schemas": {
+      "Health": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok"
+          }
+        }
+      },
+      "BoundingBox": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "x0",
+          "y0",
+          "x1",
+          "y1"
+        ],
+        "properties": {
+          "x0": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "y0": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "x1": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "y1": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "description": "整页左上角为原点，横向向右、纵向向下，坐标归一化，x0 < x1 且 y0 < y1。"
+      },
+      "WatermarkedPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "anchorId",
+          "revision",
+          "page",
+          "bbox",
+          "imageBase64"
+        ],
+        "properties": {
+          "anchorId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "bbox": {
+            "$ref": "#/components/schemas/BoundingBox"
+          },
+          "imageBase64": {
+            "type": "string",
+            "format": "byte",
+            "contentEncoding": "base64",
+            "contentMediaType": "image/png",
+            "pattern": "^iVBORw0KGgo",
+            "description": "服务端已叠加账号别名的整页 PNG，标准 Base64，不带数据 URL 前缀。"
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "message",
+          "detail"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "UNAUTHENTICATED",
+              "FORBIDDEN",
+              "STALE_VERSION",
+              "STAGE_CONFLICT",
+              "INVALID_REQUEST",
+              "SERVICE_UNAVAILABLE"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          },
+          "detail": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [],
+            "properties": {
+              "field": {
+                "type": "string",
+                "enum": [
+                  "id",
+                  "anchorId",
+                  "revision"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

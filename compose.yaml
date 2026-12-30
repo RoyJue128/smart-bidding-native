@@ -1,0 +1,157 @@
+# 本机 M0 资源清单。无默认启动组。P3 只允许在专用临时目录准备离线构建上下文。
+# x-m0 是静态核对资料，Compose 不执行其中的构建、分档、角色映射或任务。
+name: m0-bid-workbench-v1
+
+x-isolation: &isolated
+  pull_policy: never
+  network_mode: none
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+
+x-experiment: &experiment
+  <<: *isolated
+  profiles: [p3-app]
+  stdin_open: true
+  init: true
+  cpus: 2.0
+  environment:
+    M0_PREVIOUS: ${M0_PREVIOUS:-}
+    M0_EXCLUSIVE: ${M0_EXCLUSIVE:-}
+    M0_REPORT_SHA256: ${M0_REPORT_SHA256:-}
+  # 独立容器各用自己的 tmpfs，样本只经受控标准输入进入本轮进程。
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,size=512m,mode=1777
+    - /work/sample_data:rw,noexec,nosuid,nodev,size=1m,mode=1777
+
+services:
+  api:
+    <<: *isolated
+    profiles: [api-only]
+    image: m0-api-682e:0.1.0
+    # 架构 §6.2 高档 Web 与 API 合计上限。仅此进程，容器内回环 8000，不发布端口。
+    cpus: 2.0
+    mem_limit: 3g
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import http.client, json, sys;
+          client = http.client.HTTPConnection("127.0.0.1", 8000, timeout=2);
+          client.request("GET", "/health");
+          result = client.getresponse();
+          sys.exit(result.status != 200 or json.load(result) != {"status": "ok"})
+      timeout: 3s
+  office:
+    <<: *isolated
+    profiles: [office-version]
+    image: m0-documents-682e:0.1.0
+    # 一次性核对版本，不以版本命令代替常驻转换或队列负载。
+    command: ["--version"]
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=64m"]
+  p3-web:
+    <<: *experiment
+    # 私有管道承载本轮合成会话和受保护响应，禁止 Docker 持久化标准输出。
+    logging: {driver: none}
+    mem_limit: 3g
+    build:
+      context: ./scripts/dev/m0
+      target: gateway
+      network: none
+  p3-doc:
+    <<: *experiment
+    mem_limit: 4g
+    build:
+      context: ./scripts/dev/m0
+      target: documents
+      network: none
+
+x-m0:
+  # 上轮实测构建标识。仅供对照，不含宿主挂载。使用前应重新核对本地镜像 ID。
+  artifacts:
+    platform: linux/arm64
+    web:
+      dockerfile: apps/web/Dockerfile
+      target: assets
+      kind: static-files
+    api:
+      dockerfile: apps/api/Dockerfile
+      image_id: sha256:8598dc27c9affbde3ddcf56f4dce8dc1aa06704f0da9aed0b10a511685684386
+      kind: loopback-api
+    office:
+      dockerfile: apps/api/clients/documents/Dockerfile
+      image_id: sha256:91fe92d9d13222eb5607add785cb888ab057b15ce34e6c7b6b4f4e1c3755ec50
+      kind: headless-converter
+
+  # 机器分档由隔离试验环境设定。容器配额只约束该容器，不能替代机器实测。
+  # 低档只有整机上限。高档按组共用，尚未拆出 Auth 份额。目标机核实前不填 --target。
+  tiers:
+    low: {cpu: 4, memory_gib: 8}
+    high:
+      cpu: 8
+      memory_gib: 16
+      budgets:
+        web_api: {cpu: 2, memory_gib: 3}
+        database_storage: {cpu: 2, memory_gib: 4}
+        ocr_office: {cpu: 2, memory_gib: 4}
+        embedding: {cpu: 1, memory_gib: 2}
+        system: {cpu: 1, memory_gib: 3}
+
+  # 仅供 p3-app 准备就绪后按服务标签去重。配置不代表已启动或已实测。
+  # 高档两个容器各 2 核。低档尚无分组额度。full 仍缺四项服务，禁用于测量。
+  roles:
+    app: &app
+      web: p3-web
+      api: p3-web
+      ocr: p3-doc
+      office: p3-doc
+    full:
+      <<: *app
+      db: null
+      auth: null
+      storage: null
+      embedding: null
+  # P1 两轮和 P2 均通过并获独占窗口后，依次 app 1/2 人、full 1/2 人。
+  # 每个去重后的服务名必须只有一个常驻容器，支持 cat 和带限额的 cgroup v2。
+  # 实验入口为 python -m scripts.dev.m0.run，采用独占项目的一次性前台容器。
+  # 只接受事先核验的离线运行包。不能在仓库写入 approved 目录或挂接宿主文件。
+  prerequisites:
+    web: 容器内 create_app 保护同源页面和预览，主机只转发固定 GET 清单。
+    client: macOS 用 P1 锁版 Node 和沙箱浏览器，按真实采样窗口另报进程树开销。
+    office: 需要可持续接收并完成真实转换的进程，按任务隔离输入输出，与 OCR 错峰。
+    ocr: 先比对 PaddleOCR 和 RapidOCR，再锁定引擎、离线模型校验值和单并发扫描入口。
+    embedding: 锁定本机模型和校验值，实测 1536 维生成、入库及召回。
+    supabase: 锁定数据库、pgvector、Auth 和 Storage，独立初始化组织隔离、私桶和本地会话。
+    queue: 需要实际扫描与转换的提交、领取、进度、去重、重试恢复和完成事件。
+
+  # 下面是获批计划中的后续实现位置，不能据此推断本轮已经具备这些服务。
+  planned_files:
+    ocr:
+      - apps/api/clients/documents/ocr.py
+      - tests/test_ocr.py
+    embedding:
+      - apps/api/clients/embeddings.py
+      - apps/api/repositories/vectors.py
+      - tests/test_retrieval.py
+    supabase:
+      - db/migrations/001_core.sql
+      - apps/api/clients/auth.py
+      - apps/api/clients/storage.py
+      - tests/test_rls.py
+    queue:
+      - db/schema/03_jobs_audit.sql
+      - apps/api/services/jobs.py
+      - apps/api/repositories/jobs.py
+      - tests/test_jobs.py
+
+  # 消费端为 scripts/dev/measure.sh P3 和 tests/test_capacity.py。此处只描述输入。
+  # 先取基线，负载中至少一条 tick，完成时送末包。通过两端往返校时，在主机单调时钟域核对交集。
+  workload:
+    completion_fields: [submitted, jobs, interactionMs, concurrency]
+    job_kinds: [scan, convert]
+    job_fields: [id, kind, queued, started, progress, finished, retries, failures, resumed, deduplicated, status]
+    # 交互 P95 不高于 1500 ms，任务一一完成，须实际观察到去重和检查点重试恢复。
+    max_p95_ms: 1500
