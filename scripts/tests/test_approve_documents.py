@@ -15,6 +15,15 @@ WORKFLOW = ROOT / ".github/workflows/approve-documents.yml"
 
 
 class ApprovalWorkflowTest(unittest.TestCase):
+    def test_public_repo_trigger_and_read_only_lookup(self):
+        workflow = WORKFLOW.read_text()
+        self.assertNotIn("pull_request_target:", workflow)
+        self.assertIn("on:\n  push:\n    branches: [main]", workflow)
+        lookup, update = workflow.split("\n  approve-documents:", 1)
+        self.assertNotIn(": write", lookup)
+        self.assertIn("needs: identify-merge", update)
+        self.assertIn("BASE_SHA: ${{ github.event.before }}", update)
+
     def git(self, *args):
         return subprocess.check_output(["git", *args], cwd=self.repo).decode()
 
@@ -43,28 +52,72 @@ class ApprovalWorkflowTest(unittest.TestCase):
         self.base = self.commit()
         gh = self.root / "gh"
         gh.write_text("""#!/bin/sh
-case "$1" in
-  auth) test "$2" = setup-git ;;
-  api) test "$2" = --paginate && test "$3" = --slurp && cat "$FILES" ;;
+case "$*" in
+  "auth setup-git --hostname github.com") exit 0 ;;
+  "api --paginate --slurp repos/test/project/commits/$GITHUB_SHA/pulls?per_page=100") cat "$ASSOCIATED" ;;
+  "api repos/test/project/pulls/42") cat "$DETAIL" ;;
+  "api --paginate --slurp repos/test/project/pulls/42/files?per_page=100") cat "$FILES" ;;
   *) exit 1 ;;
 esac
 """)
         gh.chmod(0o755)
 
-    def workflow(self, pages, total=None, ok=True):
-        event = {"pull_request": {"number": 42, "merge_commit_sha": self.merge,
-                                  "changed_files": sum(map(len, pages)) if total is None else total}}
+    def association(self):
+        return {"number": 42, "merge_commit_sha": self.merge, "merged_at": "2026-12-30T06:00:07Z",
+                "base": {"ref": "main", "repo": {"full_name": "test/project"}}}
+
+    def workflow(self, pages, total=None, ok=True, associated=None, detail=None):
+        if associated is None:
+            associated = [[self.association()]]
+        pr = dict(self.association(), merged=True, changed_files=sum(map(len, pages)) if total is None else total)
+        pr.update(detail or {})
         with tempfile.TemporaryDirectory(dir=self.root) as runner:
             env = dict(os.environ, PATH=f"{self.root}:{os.environ['PATH']}",
                        GITHUB_SERVER_URL=self.root.as_uri(), GITHUB_REPOSITORY="test/project",
-                       GITHUB_EVENT_PATH=str(self.root / "event.json"), FILES=str(self.root / "files.json"),
+                       GITHUB_SHA=self.merge, GITHUB_OUTPUT=f"{runner}/output", FILES=f"{runner}/files.json",
+                       ASSOCIATED=f"{runner}/associated.json", DETAIL=f"{runner}/detail.json",
                        BASE_SHA=self.base, MERGE_SHA=self.merge, GITHUB_STEP_SUMMARY=f"{runner}/summary")
-            Path(env["GITHUB_EVENT_PATH"]).write_text(json.dumps(event))
+            Path(env["ASSOCIATED"]).write_text(json.dumps(associated))
+            Path(env["DETAIL"]).write_text(json.dumps(pr))
             Path(env["FILES"]).write_text(json.dumps(pages))
-            script = textwrap.dedent(WORKFLOW.read_text().split("        run: |\n", 1)[1])
-            proc = subprocess.run(["bash", "-c", script], env=env, cwd=runner, text=True, capture_output=True)
+            check, update = WORKFLOW.read_text().split("\n  approve-documents:", 1)
+
+            def run(job):
+                script = textwrap.dedent(job.split("        run: |\n", 1)[1])
+                return subprocess.run(["bash", "-c", "sleep() { :; }\n" + script],
+                                      env=env, cwd=runner, text=True, capture_output=True)
+
+            proc = run(check)
+            if proc.returncode == 0:
+                output = Path(env["GITHUB_OUTPUT"]).read_text().strip()
+                self.assertEqual(output, "number=42")
+                env["PR_NUMBER"] = output.split("=")[1]
+                proc = run(update)
             self.assertEqual(proc.returncode == 0, ok, proc.stdout + proc.stderr)
-            return Path(env["GITHUB_STEP_SUMMARY"]).read_text() if ok else proc.stderr
+            return Path(env["GITHUB_STEP_SUMMARY"]).read_text() if ok else proc.stdout + proc.stderr
+
+    def test_only_unique_merge_into_this_main_can_write(self):
+        (self.repo / "intent/new.md").write_text("状态：待审批")
+        self.merge = self.commit()
+        pages = [[{"filename": "intent/new.md", "status": "added"}]]
+        pr = self.association()
+        others = [dict(pr, merged_at=None), dict(pr, merge_commit_sha=self.base),
+                  dict(pr, base=dict(pr["base"], ref="release")),
+                  dict(pr, base=dict(pr["base"], repo={"full_name": "other/project"}))]
+        for candidates in ([], others):
+            self.assertIn("无法确认", self.workflow(pages, ok=False, associated=[candidates]))
+        self.assertIn("多个 PR", self.workflow(pages, ok=False, associated=[[pr], [dict(pr, number=43)]]))
+        self.assertIn("拒绝更新", self.workflow(pages, ok=False, detail={"merged": False}))
+        self.assertEqual(self.git("branch", "--list", "gov/*"), "")
+        self.assertIn("gov/approve-pr-42", self.workflow(pages, associated=[others, [pr]]))
+
+    def test_trigger_upgrade_without_documents_skips_old_script(self):
+        (self.repo / "scripts/gates/approve_documents.py").write_text("raise SystemExit(5)")
+        self.base = self.commit()
+        (self.repo / "scripts/gates/approve_documents.py").write_text("raise SystemExit(6)")
+        self.merge = self.commit()
+        self.assertIn("未修改制品目录", self.workflow([]))
+        self.assertEqual(self.git("branch", "--list", "gov/*"), "")
 
     def test_merged_files_only_and_idempotent(self):
         (self.repo / "intent/old.md").rename(self.repo / "intent/new.md")
