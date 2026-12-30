@@ -40,7 +40,7 @@ targets = {
     ("Linux", "x86_64"): (
         "linux-x64", "061ec3e3062115705b56b51fa9cc330ab50d34b6969387d4e4b1a50c6809acc2",
         "12/4d/163fe746b97bd1129627e8b1f943e17583ddc143eaab532d56a799a9ba5a/"
-        "uv-0.11.14-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.musllinux_1_1_x86_64.whl",
+        "uv-0.11.14-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
         "379e64b236cf55f762a8308d7efe4365d5296ba29f3a4868761bc45b4e915a71",
     ),
     ("Darwin", "arm64"): (
