@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -117,14 +118,78 @@ class SecretsTest(unittest.TestCase):
 
 
 class RouteTest(unittest.TestCase):
-    def test_handoffs(self):
-        self.assertEqual(route.route("intent/bid-check", "merged")["next_bot"], route.S2)
-        self.assertEqual(route.route("spec/bid-check", "merged")["action"], "plan")
-        self.assertEqual(route.route("plan/bid-check", "merged")["action"], "build")
-        self.assertEqual(route.route("feat/bid-check", "opened")["next_bot"], route.S4)
-        self.assertEqual(route.route("feat/bid-check", "merged")["next_bot"], route.S5)
-        self.assertIsNone(route.route("gov/x1", "merged")["next_bot"])
-        self.assertIn("specs/bid-check.spec.md", route.route("intent/bid-check", "merged")["instruction"])
+    def assert_primary(self, result, bot, action):
+        self.assertEqual(result["next_bot"], bot)
+        self.assertEqual(result["action"], action)
+        self.assertEqual(result["tasks"][0], {
+            "bot": bot, "action": action, "instruction": result["instruction"],
+        })
+
+    def test_plan_merged_runs_build_and_eval_in_parallel(self):
+        result = route.route("plan/bid-check", "merged")
+        self.assertEqual(len(result["tasks"]), 2)
+        self.assert_primary(result, route.S3, "build")
+        build, evaluation = result["tasks"]
+        for phrase in ("feat/bid-check", "按里程碑", "本地跑通", "make lint", "make test"):
+            self.assertIn(phrase, build["instruction"])
+        self.assertEqual(set(evaluation), {"bot", "action", "instruction"})
+        self.assertEqual((evaluation["bot"], evaluation["action"]), (route.S4, "eval"))
+        for phrase in ("eval/bid-check", "并行", "提前", "已批准", "specs/bid-check.spec.md",
+                       "plans/bid-check.architecture.md", "plans/bid-check.plan.md", "黑盒测试用例", "离线评测集"):
+            self.assertIn(phrase, evaluation["instruction"])
+
+    def test_feat_merged_only_verifies_locally(self):
+        result = route.route("feat/bid-check", "merged")
+        self.assertEqual(len(result["tasks"]), 1)
+        self.assert_primary(result, route.S4, "verify")
+        self.assertEqual(result["instruction"], (
+            "feat/bid-check 已合入 main。此阶段仅在本地验证与回归，不得提前部署阿里云。"
+            "只有完整版本在本地跑通、项目负责人亲自试用通过后，才由 S0-项目总管PMO 通知 "
+            "S5-评审与发布官准备阿里云预发部署。生产上线仍须项目负责人授权。"
+        ))
+
+    def test_fix_merged_only_verifies_locally_and_adds_regression_eval(self):
+        result = route.route("fix/bid-check", "merged")
+        self.assertEqual(len(result["tasks"]), 1)
+        self.assert_primary(result, route.S4, "verify")
+        self.assertNotIn(route.S5, [t["bot"] for t in result["tasks"]])
+        self.assertEqual(result["instruction"], (
+            "fix/bid-check 已合入 main。此阶段仅在本地回归验证并把该问题补成一条永久回归评测，不得提前部署阿里云。"
+            "只有完整版本在本地跑通、项目负责人亲自试用通过后，才由 S0-项目总管PMO 通知 "
+            "S5-评审与发布官准备阿里云预发部署。生产上线仍须项目负责人授权。"
+        ))
+
+    def test_serial_handoffs_keep_original_assignment(self):
+        for branch, event, bot, action, phrase in (
+            ("intent/bid-check", "merged", route.S2, "spec", "specs/bid-check.spec.md"),
+            ("spec/bid-check", "merged", route.S3, "plan", "plans/bid-check.plan.md"),
+            ("feat/bid-check", "opened", route.S4, "verify", "只报告不改代码"),
+            ("fix/bid-check", "opened", route.S4, "verify", "会失败的复现测试"),
+        ):
+            with self.subTest(branch=branch, event=event):
+                result = route.route(branch, event)
+                self.assertEqual(len(result["tasks"]), 1)
+                self.assert_primary(result, bot, action)
+                self.assertIn(phrase, result["instruction"])
+
+    def test_unmatched_events_have_no_tasks(self):
+        for branch, event, slug in (("gov/x1", "merged", "x1"), ("plan/x1", "opened", "x1"),
+                                    ("eval/x1", "merged", "x1"), ("main", "merged", None)):
+            with self.subTest(branch=branch, event=event):
+                self.assertEqual(route.route(branch, event), {
+                    "branch": branch, "event": event, "slug": slug, "tasks": [],
+                    "next_bot": None, "action": None, "instruction": "这个事件不需要自动接棒。",
+                })
+
+    def test_cli_emits_route_json(self):
+        output = subprocess.check_output(
+            [sys.executable, route.__file__, "--branch", "plan/demo-v2", "--event", "merged"], text=True,
+        )
+        result = json.loads(output)
+        self.assertEqual(result, route.route("plan/demo-v2", "merged"))
+        self.assertEqual((result["branch"], result["event"], result["slug"]), ("plan/demo-v2", "merged", "demo-v2"))
+        self.assertIn("feat/demo-v2", result["tasks"][0]["instruction"])
+        self.assertIn("eval/demo-v2", result["tasks"][1]["instruction"])
 
 
 class ProductionGateTest(unittest.TestCase):
