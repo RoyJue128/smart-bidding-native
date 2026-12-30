@@ -630,6 +630,19 @@ button:disabled { opacity: 0.48; cursor: not-allowed; }
   background: var(--amber-bg); border: 1.5px dashed var(--amber-border); border-radius: 7px;
   padding: 10px 12px; margin: 10px 0; color: var(--ink);
 }
+
+/* Real File Upload Dropzone */
+.dropzone {
+  border: 1.5px dashed var(--line); border-radius: 9px; padding: 14px 16px;
+  background: var(--surface-2); text-align: center; cursor: pointer; transition: all .15s;
+}
+.dropzone:hover, .dropzone.dragover { border-color: var(--blue); background: var(--blue-bg); }
+.dropzone.has-file { border-style: solid; border-color: var(--green-border); background: var(--green-bg); text-align: left; }
+.dropzone-file-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.return-s6-bar {
+  padding: 7px 16px; background: var(--blue-bg); border-bottom: 1px solid var(--blue-border); color: var(--blue);
+  font-size: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0;
+}
 </style>
 </head>
 <body>
@@ -965,12 +978,21 @@ function createProjectData(seed) {
     ? { 1: 'confirmed', 2: 'in_progress', 3: 'locked', 4: 'locked', 5: 'locked', 6: 'locked' }
     : { 1: 'confirmed', 2: 'confirmed', 3: 'confirmed', 4: 'confirmed', 5: 'confirmed', 6: 'in_progress' };
 
-  return {
+  const pricingItems = [
+    { id: 'pi-1', name: '双机固定机场（含1架无人机+2年RTK/保险/通信）', unit: '套', qty: 5, unitPriceWan: 46.00, isCoreDock: true },
+    { id: 'pi-2', name: '信创服务器（应用/存储/无人机）', unit: '套', qty: 3, unitPriceWan: 18.00 },
+    { id: 'pi-3', name: '移动机场（含运载车辆+2架无人机）', unit: '套', qty: 1, unitPriceWan: 68.00 },
+    { id: 'pi-4', name: '信创防火墙、交换机、备用电池、管控软件与 230km 实施服务', unit: '批', qty: 1, unitPriceWan: 110.00 }
+  ];
+
+  const dataObj = {
     stages: stageStates,
     currentStage: isP2 ? 1 : (isP1 ? 2 : 6),
     selectedPackageName: '标包 1：主网无人机自主巡检系统（限价 488 万元）',
+    isPackage2: false,
     addendumApplied: false,
-    selectedSection: isP2 ? 'sec-02' : 'sec-02',
+    returnToStage6: false,
+    selectedSection: 'sec-02',
     selectedClauseId: 'c-star1',
     selectedMatchId: 'm-star1',
     selectedOutlineId: 'o-5',
@@ -979,6 +1001,8 @@ function createProjectData(seed) {
     assumedBenchmarkWan: 472.0,
     totalPriceWan: 462.0,
     maxLimitWan: 488.0,
+    partsRatio: 1.14,
+    pricingItems,
     clauses,
     matches,
     scoringItems,
@@ -988,6 +1012,8 @@ function createProjectData(seed) {
     waivers: [],
     exportedFiles: []
   };
+  chapters.forEach(ch => { ch._savedContent = ch.content; ch._dirty = false; });
+  return dataObj;
 }
 
 const APP = {
@@ -998,6 +1024,7 @@ const APP = {
   govTab: 'rules', // 'rules' | 'ai_engine' | 'records' | 'jobs'
   govRecordSub: 'audit', // 'audit' | 'llm'
   pendingAssetMatch: null,
+  modalFiles: {},
   view: 'projects', // 'projects' | 'kb' | 'history' | 'workspace'
   demoState: 'normal', // 'normal' | 'empty' | 'loading' | 'error'
   themeMode: localStorage.getItem('bid_wb_theme_mode') || 'system',
@@ -1118,7 +1145,7 @@ const APP = {
     { id: 'PERF-002', tab: '业绩合同', name: '中部某火电基地 35kV/110kV 架空线路机巢巡检合同', code: 'PERF-002 · 265万', issuer: '签订日 2025-03-11', expire: '2028-12-31', status: 'valid', ocrStatus: 'verified', ocrNote: '本机 OCR 置信度 95%', pages: { stamp: true, date: true, scope: true }, ver: 'v1.0', summary: '35kV/110kV · 2 固定 + 1 移动机场 + 单北斗平台，三页齐全。' },
     { id: 'PERF-003', tab: '业绩合同', name: '西南某能源园区 220kV 输电通道无人机巡检合同', code: 'PERF-003 · 420万', issuer: '签订日 2025-11-22', expire: '2029-12-31', status: 'valid', ocrStatus: 'verified', ocrNote: '本机 OCR 置信度 97%', pages: { stamp: true, date: true, scope: true }, ver: 'v1.0', summary: '220kV · 4 套固定机场 + AI 缺陷识别平台，可用于额外加分 +0.5 分。' },
     { id: 'PERF-006', tab: '业绩合同', name: '华南某变电站 220kV 无人机巡检系统扩建合同', code: 'PERF-006 · 198万', issuer: '签订日 2025-08-09', expire: '2029-12-31', status: 'missing_page', ocrStatus: 'needs_review', ocrNote: '本机 OCR 扫描页数核对：缺失“合同供货范围内容页”', pages: { stamp: true, date: true, scope: false }, ver: 'v1.0', summary: '【缺页提醒】已具备盖章页与签订日期页，但缺“供货范围内容页”，补扫后可再加 0.5 分！' },
-    { id: 'SUP-001', tab: '供应商与产品参数', name: '固定机巢 V2 与单北斗无人机标准参数台账', code: 'SPEC-DOCK-V2', issuer: '产品部（内部）', expire: '2027-06-30', status: 'expiring', ocrStatus: 'verified', ocrNote: '结构化表格直导', pages: { stamp: true, date: true, scope: true }, ver: 'v2.4', summary: '重量 118kg、防护 IP55、最大输入功率 750W（注意 ≤700W 项目需优化）、抗风 11m/s。' },
+    { id: 'SUP-001', tab: '供应商与产品参数', name: '固定机巢 V2 与单北斗无人机标准参数台账', code: 'SPEC-DOCK-V2', issuer: '产品部（内部）', expire: '2026-06-20', status: 'expiring', ocrStatus: 'verified', ocrNote: '结构化表格直导', pages: { stamp: true, date: true, scope: true }, ver: 'v2.4', summary: '重量 118kg、防护 IP55、最大输入功率 750W（注意 ≤700W 项目需优化）、抗风 11m/s。' },
     { id: 'SNIP-001', tab: '公共方案与模板', name: 'SNIP-UAV-01/02/03/04 标准技术应答片段库', code: 'SNIP-PACK-UAV', issuer: '团队公共 Wiki', expire: '长期有效', status: 'valid', ocrStatus: 'verified', ocrNote: 'Markdown 结构化片段', pages: { stamp: true, date: true, scope: true }, ver: 'v1.3', summary: '含 230km 点云建模、7 类柔性航线、11 大类开放接口及培训取证承诺标准模板。' }
   ],
   aiMessages: [
@@ -1157,7 +1184,102 @@ const APP = {
 };
 
 function curProject() {
-  return APP.projects.find(p => p.id === APP.activeProjectId) || APP.projects[0];
+  const active = APP.projects.filter(p => !p.archived);
+  return active.find(p => p.id === APP.activeProjectId) || active[0] || APP.projects[0];
+}
+function recomputeKbStatuses() {
+  const refDate = new Date('2026-05-06T00:00:00Z');
+  const warnDays = Number(APP.ruleConfig.certWarnDays || 60);
+  APP.kbItems.forEach(item => {
+    if (item.tab === '业绩合同' && item.pages && !item.pages.scope) {
+      item.status = 'missing_page';
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(item.expire || ''))) {
+      item.status = 'valid';
+      return;
+    }
+    const expDate = new Date(item.expire + 'T00:00:00Z');
+    const diffDays = Math.floor((expDate.getTime() - refDate.getTime()) / 86400000);
+    if (diffDays < 0) item.status = 'expired';
+    else if (diffDays <= warnDays) item.status = 'expiring';
+    else item.status = 'valid';
+  });
+}
+function recomputePricing(d) {
+  const items = d.pricingItems || [];
+  const total = items.reduce((sum, it) => sum + Number(it.qty || 0) * Number(it.unitPriceWan || 0), 0);
+  d.totalPriceWan = Number(total.toFixed(2));
+  const dock = items.find(it => it.isCoreDock);
+  d.partsRatio = dock && Number(dock.unitPriceWan) > 0 ? Number((52.44 / Number(dock.unitPriceWan)).toFixed(2)) : 1.00;
+  const pm = (d.matches || []).find(m => m.id === 'm-price');
+  if (pm) {
+    const over = d.totalPriceWan > d.maxLimitWan;
+    const marginPct = d.maxLimitWan > 0 ? (((d.maxLimitWan - d.totalPriceWan) / d.maxLimitWan) * 100).toFixed(2) : '0.00';
+    pm.risk = over ? 'red' : 'green';
+    pm.status = over ? 'doubt' : 'adopted';
+    pm.title = over
+      ? '总报价 ' + d.totalPriceWan.toFixed(2) + ' 万超过最高限价 ' + d.maxLimitWan.toFixed(2) + ' 万（废标阻断！）'
+      : '总报价 ' + d.totalPriceWan.toFixed(2) + ' 万 ≤ 最高限价 ' + d.maxLimitWan.toFixed(2) + ' 万；零整比 = ' + d.partsRatio.toFixed(2) + '（确定性验算通过）';
+    const expr = items.map(it => (Number(it.qty || 0) * Number(it.unitPriceWan || 0)).toFixed(2)).join('+');
+    pm.reasoning = [
+      { ok: !over, text: 'check_bid_limit：分项合计 ' + expr + ' = ' + d.totalPriceWan.toFixed(2) + ' 万 ' + (over ? '> 最高限价 ' : '≤ 最高限价 ') + d.maxLimitWan.toFixed(2) + ' 万（裕度 ' + marginPct + '%）。' },
+      { ok: true, text: dock ? 'check_parts_ratio：单台固定机场解体配件总价 52.44 万 / 整机价 ' + Number(dock.unitPriceWan).toFixed(2) + ' 万 = ' + d.partsRatio.toFixed(2) + '（保留两位小数）。' : 'check_parts_ratio：备品备件包不涉及整机零整比换算（1.00）。' },
+      { ok: true, text: 'check_bid_bond：保证金已由公司基本户电汇。' }
+    ];
+  }
+}
+function applyPackage2Filter(d) {
+  d.isPackage2 = true;
+  d.maxLimitWan = 165.0;
+  d.assumedBenchmarkWan = 158.0;
+  d.pricingItems = [
+    { id: 'p2-1', name: '双机固定机场核心备品包（桨叶/电池/云台传感器）', unit: '套', qty: 5, unitPriceWan: 16.00 },
+    { id: 'p2-2', name: '便携式巡检配件与 RTK 差分定位备件模块', unit: '套', qty: 4, unitPriceWan: 12.00 },
+    { id: 'p2-3', name: '属地备件库保管及 24 个月质保响应服务', unit: '批', qty: 1, unitPriceWan: 20.00 }
+  ];
+  d.clauses = [
+    {
+      id: 'c-p2-limit', sec: 'sec-02', title: '【标包 2 限价】最高投标限价 165.00 万元，超限直接否决',
+      risk: 'red', critical: true, sourceType: 'rule', confidence: 99, anchor: '第一章 2.5（标包 2）· P3', confirmed: false,
+      excerpt: '标包 2（变电站备品备件与巡检配件包）最高投标限价为人民币 165.00 万元，超过最高限价的投标将被直接否决。'
+    },
+    {
+      id: 'c-p2-compat', sec: 'sec-02', title: '【标包 2 实质项】备品备件须 100% 兼容现有固定机巢接口与单北斗模组',
+      risk: 'red', critical: true, sourceType: 'rule', confidence: 96, anchor: '第五章 标包 2 规格表 · P102', confirmed: false,
+      excerpt: '所供备品备件须原厂适配现有固定机巢电源、舱门与单北斗定位模组，提供原厂兼容性承诺函。'
+    },
+    {
+      id: 'c-p2-sla', sec: 'sec-07', title: '【标包 2 交付】常规备件 72 小时送达，紧急配件 24 小时直达站区',
+      risk: 'amber', critical: false, sourceType: 'ai', confidence: 82, anchor: '第四章 标包 2 交付条款 · P61', confirmed: false,
+      excerpt: '中标人应在收到招标人备件调拨单后 72 小时内完成常规备件送达，紧急抢修配件 24 小时内直达变电站现场。'
+    }
+  ];
+  d.matches = [
+    {
+      id: 'm-p2-compat', group: '废标红线', clauseId: 'c-p2-compat',
+      title: '标包 2 原厂兼容承诺函待补传（已自动过滤主系统 *1/*3 与 230km 点云条款）',
+      anchor: '第五章 标包 2 · P102', risk: 'red', sourceType: 'rule', score: 50, status: 'doubt',
+      humanAction: 'pending', humanReason: '',
+      reasoning: [
+        { ok: true, text: 'package_filter：已按标包 2 自动过滤主系统信创服务器（*1）、监控对接（*3）及 230km 点云建模条款。' },
+        { ok: false, text: 'check_p2_compat：缺少标包 2 专用《原厂备件兼容性承诺函》，需在知识库补传。' }
+      ],
+      candidates: [
+        { id: 'SUP-001', name: 'SUP-001 固定机巢 V2 与单北斗无人机标准参数台账', source: '企业知识库', score: 88, note: '可作型号匹配参考，但仍需补传盖章原厂兼容函' }
+      ]
+    },
+    {
+      id: 'm-price', group: '报价与零整比', clauseId: 'c-p2-limit',
+      title: '', anchor: '第一章 2.5（标包 2）· P3', risk: 'green', sourceType: 'rule', score: 100,
+      status: 'adopted', humanAction: 'adopted', humanReason: '标包 2 分项报价合计 148.00 万 ≤ 限价 165.00 万。',
+      reasoning: [], candidates: []
+    }
+  ];
+  d.selectedSection = 'sec-02';
+  d.selectedClauseId = 'c-p2-limit';
+  d.selectedMatchId = 'm-p2-compat';
+  recomputePricing(d);
 }
 function addAudit(action, target, summary) {
   const now = new Date();
@@ -1204,23 +1326,46 @@ if (window.matchMedia) {
 }
 
 function toRmbUpperWan(wan) {
-  const n = Math.round(Number(wan || 0));
-  if (!n) return '零元整';
+  const yuan = Math.round(Number(wan || 0) * 10000);
+  if (!yuan) return '零元整';
   const digits = ['零','壹','贰','叁','肆','伍','陆','柒','捌','玖'];
-  const units = ['', '拾', '佰', '仟'];
-  const s = String(n);
-  let out = '';
-  for (let i = 0; i < s.length; i++) {
-    const d = Number(s[i]);
-    const pos = s.length - 1 - i;
-    if (d === 0) {
-      if (out && !out.endsWith('零')) out += '零';
-    } else {
-      out += digits[d] + (units[pos] || '');
+  const smallUnits = ['', '拾', '佰', '仟'];
+  const bigUnits = ['', '万', '亿'];
+  function sectionToCn(num) {
+    let s = '';
+    let zero = false;
+    for (let i = 0; i < 4 && num > 0; i++) {
+      const d = num % 10;
+      if (d === 0) {
+        if (s && !zero) s = '零' + s;
+        zero = true;
+      } else {
+        s = digits[d] + smallUnits[i] + s;
+        zero = false;
+      }
+      num = Math.floor(num / 10);
     }
+    return s;
   }
-  out = out.replace(/零+$/, '');
-  return out + '万元整';
+  let n = Math.abs(yuan);
+  let res = '';
+  let unitIdx = 0;
+  let needZero = false;
+  while (n > 0) {
+    const sec = n % 10000;
+    if (sec > 0) {
+      let secStr = sectionToCn(sec);
+      if (needZero && sec < 1000 && res) secStr = secStr + '零';
+      res = secStr + bigUnits[unitIdx] + res;
+      needZero = sec < 1000;
+    } else if (res && !res.startsWith('零')) {
+      needZero = true;
+    }
+    n = Math.floor(n / 10000);
+    unitIdx++;
+  }
+  res = res.replace(/零+/g, '零').replace(/零+$/, '');
+  return (yuan < 0 ? '负' : '') + res + '元整';
 }
 
 /* ==================== DETERMINISTIC BUSINESS HELPERS ==================== */
@@ -1239,18 +1384,21 @@ function getOutlineCoverage(d) {
 }
 function computeReviewIssues(d) {
   const issues = [];
-  // 1. Red veto items from Stage 2
+  // 1. Red veto items from Stage 2 — REDLINE: NEVER closed while m.risk === 'red'!
   d.matches.forEach(m => {
     if (m.risk === 'red') {
       const waived = d.waivers.find(w => w.issueId === 'rev-' + m.id);
-      const closed = m.status === 'resolved' || m.status === 'adopted';
+      let detailMsg = '确定性合规引擎判定为红色废标风险，导出定稿前必须补齐素材重算变绿，或履行豁免留痕。';
+      if (m.humanAction === 'deferred') {
+        detailMsg = '阶段 2 选择「暂不响应」，理由：' + m.humanReason + '（红项未闭环，导出前须整改或履行豁免留痕）';
+      } else if (m.humanAction === 'manual_note' || m.humanAction === 'referenced_history') {
+        detailMsg = '阶段 2 已记录「' + (m.humanAction === 'manual_note' ? '人工说明' : '历史标书复用') + '」：' + m.humanReason + '；但确定性规则仍判定为红色废标项，未补件重算变绿前严禁静默闭环，导出前必须整改或走豁免留痕。';
+      }
       issues.push({
         id: 'rev-' + m.id, group: '废标风险', severity: 'red', stage: 2, targetId: m.id,
         title: m.title, anchor: m.anchor,
-        detail: m.status === 'deferred'
-          ? '阶段 2 选择「暂不响应」，理由：' + m.humanReason
-          : '确定性合规引擎判定为红色废标风险，导出定稿前必须补齐整改或履行豁免留痕。',
-        state: closed ? 'closed' : waived ? 'waived' : 'open',
+        detail: detailMsg,
+        state: waived ? 'waived' : 'open',
         waiver: waived || null
       });
     } else if (m.status === 'deferred') {
@@ -1340,6 +1488,9 @@ function computeReviewIssues(d) {
 }
 
 function markDownstreamNeedsReview(proj, changedStage) {
+  if (proj.data.stages[changedStage] === 'confirmed') {
+    proj.data.stages[changedStage] = 'in_progress';
+  }
   let affected = 0;
   for (let s = changedStage + 1; s <= 6; s++) {
     if (proj.data.stages[s] === 'confirmed' || proj.data.stages[s] === 'in_progress') {
@@ -1472,7 +1623,7 @@ function renderSidebar() {
             <button class="crumb-btn" style="font-size:11px;padding:1px 4px" data-act="go-view" data-view="projects">← 全部项目</button>
           </div>
           <select class="proj-switcher-select" data-input="switch-project" aria-label="切换当前投标项目">
-            ${APP.projects.map(pr => `<option value="${pr.id}" ${pr.id===p.id?'selected':''}>${esc(pr.code)} · ${esc(pr.title.slice(0,12))}</option>`).join('')}
+            ${activeProjects.map(pr => `<option value="${pr.id}" ${pr.id===p.id?'selected':''}>${esc(pr.code)} · ${esc(pr.title.slice(0,12))}</option>`).join('')}
           </select>
         </div>
 
@@ -1580,7 +1731,8 @@ function renderContextTopbar() {
   <header class="context-topbar">
     <div class="topbar-left">${leftHtml}</div>
     <div class="topbar-right">
-      <div class="seg" title="四态演示切换器（ux-brand-standards §4）">
+      <span class="muted" style="font-size:11px;white-space:nowrap" title="仅静态原型演示使用，正式系统由后台自动触发">原型四态：</span>
+      <div class="seg" title="仅静态原型演示使用，正式系统由后台自动触发（ux-brand-standards §4）">
         <button class="seg-btn ${APP.demoState==='normal'?'active':''}" data-act="set-demo-state" data-val="normal">正常</button>
         <button class="seg-btn ${APP.demoState==='empty'?'active':''}" data-act="set-demo-state" data-val="empty">空态</button>
         <button class="seg-btn state-warn ${APP.demoState==='loading'?'active':''}" data-act="set-demo-state" data-val="loading">加载中</button>
@@ -1887,21 +2039,16 @@ function renderKbView() {
             </div>
           </div>` : ''}
 
-          ${sel.tab === '历史标书归档' && sel.blocks ? `
-          <div style="padding:10px;border:1px solid var(--green-border);border-radius:8px;background:var(--green-bg);margin-bottom:12px">
-            <div style="font-size:11.5px;font-weight:600;color:var(--green);margin-bottom:6px">${ic('check','svg-i-xs')} 已清洗旧甲方 / 旧编号 / 旧报价 / 旧日期（防串标）</div>
-            <div style="font-size:11px;color:var(--ink-2);margin-bottom:6px">AI 按章拆解的可复用「方案积木块」（已同步 pgvector）：</div>
-            <div style="display:flex;flex-wrap:wrap;gap:5px">
-              ${sel.blocks.map(b => '<span class="badge">' + esc(b) + '</span>').join('')}
-            </div>
-          </div>` : ''}
-
           <div style="display:flex;flex-wrap:wrap;gap:6px">
             <button class="btn btn-primary btn-sm" data-act="open-kb-upload" data-id="${sel.id}">${ic('upload','svg-i-xs')} ${sel.status==='missing_page'?'补传缺页扫描件':'上传新版本'}</button>
             ${sel.ocrStatus === 'needs_review' ? `<button class="btn btn-sm" data-act="open-ocr-review" data-id="${sel.id}">${ic('eye','svg-i-xs')} 双栏复核 OCR 字段</button>` : ''}
             <button class="btn btn-danger btn-sm" data-act="confirm-del-kb" data-id="${sel.id}">${ic('trash','svg-i-xs')} 删除</button>
           </div>
-        </div>` : ''}
+        </div>` : `
+        <div class="card" style="padding:28px 18px;text-align:center">
+          <div class="muted" style="font-size:12.5px;margin-bottom:10px">当前分类下暂无选中资料</div>
+          <button class="btn btn-primary btn-sm" data-act="open-kb-upload">${ic('upload','svg-i-xs')} 上传企业资料</button>
+        </div>`}
       </div>
     </div>
   </div>`;
@@ -2077,11 +2224,15 @@ function renderWorkspaceView() {
   const d = p.data;
   const st = d.currentStage;
   const meta = STAGE_META[st - 1];
+  const returnBar = (d.returnToStage6 && st < 6)
+    ? `<div class="return-s6-bar"><span>${ic('arrowRight','svg-i-xs')} 正在从阶段 6 合规审查回跳整改（阶段 ${st} · ${meta.name}），改完并重新确认后可一键返回阶段 6 复核</span><button class="btn btn-primary btn-xs" data-act="return-stage-6">返回阶段 6 复核</button></div>`
+    : '';
 
   return `
   <div class="ws-shell">
     <!-- Center Stage Main -->
     <main class="ws-center">
+      ${returnBar}
       ${renderStageContent(p, d, st, meta)}
     </main>
 
@@ -2222,8 +2373,9 @@ function renderStage2(p, d, meta) {
                   <span class="src-tag rule">规则判断</span>
                   ${m.humanAction==='deferred' ? '<span class="badge badge-amber">已登记暂不响应 → 阶段6复核</span>'
                     : m.humanAction==='added_asset' && m.status==='doubt' ? '<span class="badge badge-amber">待去知识库补传素材</span>'
+                    : m.humanAction==='referenced_history' ? (m.risk==='red' ? '<span class="badge badge-amber">已引用历史标书（红项未闭环）</span>' : '<span class="badge badge-blue">已引用历史标书</span>')
+                    : m.humanAction==='manual_note' ? (m.risk==='red' ? '<span class="badge badge-amber">已人工说明（红项未闭环）</span>' : '<span class="badge badge-blue">已人工说明</span>')
                     : m.humanAction==='adopted' || m.status==='resolved' ? '<span class="badge badge-green">已处置</span>'
-                    : m.humanAction==='manual_note' ? '<span class="badge badge-blue">已人工说明</span>'
                     : '<span class="badge badge-red">待人工裁决</span>'}
                 </div>
                 <span class="muted num" style="font-size:11.5px">匹配度 ${m.score}%</span>
@@ -2262,20 +2414,36 @@ function renderStage2(p, d, meta) {
 
         ${sel.id === 'm-price' ? `
         <div class="card" style="padding:12px 14px;margin-bottom:12px;background:var(--surface-2)">
-          <div style="font-size:12px;font-weight:600;margin-bottom:8px">报价限价与基准价试算器（第三章 2.2.2/2.2.3 公式）</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap">
+            <strong style="font-size:12px">单一数据源分项报价与基准价试算器（实时联动阶段 4/5/6）</strong>
+            <span class="badge num">限价 ${d.maxLimitWan.toFixed(2)} 万</span>
+          </div>
+          <table class="data-table card" style="margin-bottom:10px">
+            <thead><tr><th>分项名称</th><th style="width:68px">数量</th><th style="width:94px">单价（万）</th><th style="width:82px">小计（万）</th></tr></thead>
+            <tbody>
+              ${(d.pricingItems || []).map(it => `
+                <tr>
+                  <td style="font-size:11.5px">${esc(it.name)}</td>
+                  <td><input class="input input-sm num" style="width:58px;padding:3px 6px" type="number" min="0" step="1" value="${it.qty}" data-input="s2-pi-qty" data-id="${it.id}" /></td>
+                  <td><input class="input input-sm num" style="width:84px;padding:3px 6px" type="number" min="0" step="1" value="${it.unitPriceWan}" data-input="s2-pi-unit" data-id="${it.id}" /></td>
+                  <td class="num" style="font-weight:600;font-size:12px">${(Number(it.qty||0)*Number(it.unitPriceWan||0)).toFixed(2)}</td>
+                </tr>
+              `).join('')}
+              <tr style="background:var(--surface-2);font-weight:700">
+                <td colspan="3" style="font-size:12px">确定性求和总价（大写：${esc(toRmbUpperWan(d.totalPriceWan))}）</td>
+                <td class="num" style="color:${d.totalPriceWan > d.maxLimitWan ? 'var(--red)' : 'var(--green)'}">${d.totalPriceWan.toFixed(2)} 万</td>
+              </tr>
+            </tbody>
+          </table>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px">
-            <div>
-              <label class="form-label">我方总报价（万元，限价 488）</label>
-              <input class="input input-sm num" style="width:100%" type="number" step="1" value="${d.totalPriceWan}" data-input="s2-total-price" />
-            </div>
             <div>
               <label class="form-label">假设评标基准价（万元）</label>
               <input class="input input-sm num" style="width:100%" type="number" step="1" value="${d.assumedBenchmarkWan}" data-input="s2-bench-price" />
             </div>
-          </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;padding-top:6px;border-top:1px solid var(--line)">
-            <span>偏差率：<strong class="num">${priceEval.devPct}%</strong> · 零整比：<strong class="num">1.14</strong></span>
-            <span>试算价格得分：<strong class="num" style="color:var(--blue);font-size:14px">${priceEval.score} / 45 分</strong></span>
+            <div style="display:flex;flex-direction:column;justify-content:flex-end;font-size:12px;padding-bottom:4px">
+              <span>偏差率：<strong class="num">${priceEval.devPct}%</strong> · 零整比：<strong class="num">${(d.partsRatio||1.14).toFixed(2)}</strong></span>
+              <span>试算价格得分：<strong class="num" style="color:var(--blue);font-size:14px">${priceEval.score} / 45 分</strong></span>
+            </div>
           </div>
         </div>` : ''}
 
@@ -2449,7 +2617,7 @@ function renderStage4(p, d, meta) {
           </div>
           <div class="toolbar-group">
             ${sel.history && sel.history.length ? `<button class="btn btn-sm" data-act="s4-rollback" data-id="${sel.id}">${ic('clock','svg-i-xs')} 回滚至 v${sel.history[sel.history.length-1].version}</button>` : ''}
-            ${sel.renderMode !== 'deterministic_table' ? `<button class="btn btn-sm" data-act="s4-gen-draft" data-id="${sel.id}">${ic('spark','svg-i-xs')} 重新生成 AI 草稿</button>` : `<button class="btn btn-sm" data-act="go-stage" data-stage="2">回阶段 2 修改源数据</button>`}
+            ${sel.renderMode !== 'deterministic_table' ? `<button class="btn btn-sm" data-act="s4-save-snapshot" data-id="${sel.id}">${ic('archive','svg-i-xs')} 保存版本快照</button><button class="btn btn-sm" data-act="s4-gen-draft" data-id="${sel.id}">${ic('spark','svg-i-xs')} 重新生成 AI 草稿</button>` : `<button class="btn btn-sm" data-act="go-stage" data-stage="2">回阶段 2 修改源数据</button>`}
             <button class="btn btn-sm ${sel.confirmed?'':'btn-primary'}" data-act="s4-confirm-ch" data-id="${sel.id}">${sel.confirmed?'已确认本章（可复核）':'确认本章'}</button>
           </div>
         </div>
@@ -2457,16 +2625,20 @@ function renderStage4(p, d, meta) {
         ${sel.id === 'ch-price' ? `
         <div class="card" style="padding:14px">
           <div class="alert-strip blue" style="margin-bottom:12px">
-            <span>${ic('shield','svg-i-sm')} <strong>数字与结构化表格防幻觉铁律：</strong>本表由后端代码直接从阶段 2 报价数据确定性渲染，与封面/投标函人民币大写单源联动。</span>
+            <span>${ic('shield','svg-i-sm')} <strong>数字与结构化表格防幻觉铁律：</strong>本表由后端代码直接从阶段 2 单一数据源分项报价确定性渲染，与封面/投标函人民币大写实时联动（严禁大模型手写数字）。</span>
           </div>
           <table class="data-table card">
             <thead><tr><th>分项名称</th><th>数量</th><th>单价（万元）</th><th>小计（万元）</th></tr></thead>
             <tbody>
-              <tr><td>双机固定机场（含1架无人机+2年RTK/保险/通信）</td><td class="num">5 套</td><td class="num">46.00</td><td class="num">230.00</td></tr>
-              <tr><td>信创服务器（应用/存储/无人机）</td><td class="num">3 套</td><td class="num">18.00</td><td class="num">54.00</td></tr>
-              <tr><td>移动机场（含运载车辆+2架无人机）</td><td class="num">1 套</td><td class="num">68.00</td><td class="num">68.00</td></tr>
-              <tr><td>信创防火墙、交换机、备用电池、管控软件与 230km 实施服务</td><td class="num">1 批</td><td class="num">—</td><td class="num">110.00</td></tr>
-              <tr style="font-weight:700;background:var(--surface-2)"><td colspan="3">投标总价（含 13% 增值税） · 人民币大写：${esc(toRmbUpperWan(d.totalPriceWan))}</td><td class="num" style="color:var(--green)">${d.totalPriceWan.toFixed(2)} 万</td></tr>
+              ${(d.pricingItems || []).map(it => `
+                <tr>
+                  <td>${esc(it.name)}</td>
+                  <td class="num">${it.qty} ${esc(it.unit || '套')}</td>
+                  <td class="num">${Number(it.unitPriceWan||0).toFixed(2)}</td>
+                  <td class="num">${(Number(it.qty||0)*Number(it.unitPriceWan||0)).toFixed(2)}</td>
+                </tr>
+              `).join('')}
+              <tr style="font-weight:700;background:var(--surface-2)"><td colspan="3">投标总价（含 13% 增值税） · 人民币大写：${esc(toRmbUpperWan(d.totalPriceWan))}</td><td class="num" style="color:${d.totalPriceWan > d.maxLimitWan ? 'var(--red)' : 'var(--green)'}">${d.totalPriceWan.toFixed(2)} 万</td></tr>
             </tbody>
           </table>
         </div>` : `
@@ -2799,24 +2971,151 @@ function openModal(html, wide) {
   </div>`;
 }
 function closeModal() {
+  APP.modalFiles = {};
   document.getElementById('modal-root').innerHTML = '';
 }
 
-function showNewProjectModal() {
-  openModal(`
-    <div class="modal-head"><h3>新建投标项目（第 0 步：上传招标文件启动 AI 拆解）</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
-    <div class="modal-body">
-      <div class="form-row"><label class="form-label">项目名称（请使用脱敏名称）</label><input id="np-title" class="input" style="width:100%" value="中部某新能源升压站智能巡检建设项目（模拟）" /></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-        <div class="form-row"><label class="form-label">项目编号</label><input id="np-code" class="input mono" style="width:100%" value="DEMO-ZB-2026-0512" /></div>
-        <div class="form-row"><label class="form-label">最高投标限价（万元）</label><input id="np-limit" class="input num" style="width:100%" type="number" value="488" /></div>
+function renderDropzoneHtml(slot, accept, hint, sampleName, sampleSize, maxMb) {
+  const f = APP.modalFiles[slot];
+  if (f) {
+    return `
+    <div class="dropzone has-file" data-drop-slot="${slot}" data-accept="${accept}" data-max-mb="${maxMb}">
+      <input type="file" id="file-${slot}" data-upload-slot="${slot}" data-accept="${accept}" data-max-mb="${maxMb}" accept="${accept}" style="display:none" />
+      <div class="dropzone-file-row">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0">
+          <span style="color:var(--green)">${ic('check','svg-i-sm')}</span>
+          <div style="min-width:0">
+            <div style="font-weight:600;font-size:12.5px" class="truncate">${esc(f.name)}</div>
+            <div class="muted num" style="font-size:11px">${esc(f.sizeText)} · 白名单与大小校验通过</div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-xs" data-act="clear-upload-file" data-slot="${slot}">清除重选</button>
       </div>
-      <div class="form-row"><label class="form-label">开标截止时间</label><input id="np-ddl" class="input num" style="width:100%" value="2026-06-18 09:30" /></div>
-      <div class="form-row"><label class="form-label">上传招标文件（仅支持 PDF / DOCX，≤ 50MB）</label><div class="card" style="padding:10px;background:var(--surface-2);font-size:12px">已模拟关联脱敏样本文件：tender_sample_02_uav_grid_desensitized.md（144 页 · 含多标包与第六章官方套打范本）</div></div>
+    </div>`;
+  }
+  return `
+  <div class="dropzone" data-act="trigger-file-pick" data-slot="${slot}" data-drop-slot="${slot}" data-accept="${accept}" data-max-mb="${maxMb}">
+    <input type="file" id="file-${slot}" data-upload-slot="${slot}" data-accept="${accept}" data-max-mb="${maxMb}" accept="${accept}" style="display:none" />
+    <div style="color:var(--ink-2);margin-bottom:4px">${ic('upload')}</div>
+    <div style="font-weight:600;font-size:12.5px;margin-bottom:3px">点击选择本地文件，或将文件拖拽至此处</div>
+    <div class="muted" style="font-size:11.5px;margin-bottom:9px">${esc(hint)}</div>
+    <button type="button" class="btn btn-xs" data-act="load-sample-file" data-slot="${slot}" data-name="${esc(sampleName)}" data-size="${esc(sampleSize)}">一键载入脱敏示例文件</button>
+  </div>`;
+}
+
+function updateDropzoneEl(slot) {
+  const host = document.getElementById('dz-host-' + slot);
+  if (!host) return;
+  host.innerHTML = renderDropzoneHtml(
+    slot,
+    host.dataset.accept,
+    host.dataset.hint,
+    host.dataset.sampleName,
+    host.dataset.sampleSize,
+    host.dataset.maxMb
+  );
+}
+
+function validateAndSetUploadFile(slot, file, acceptCsv, maxMb) {
+  if (!file) return;
+  const exts = String(acceptCsv || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+  const nameLower = String(file.name || '').toLowerCase();
+  const extOk = !exts.length || exts.some(ext => nameLower.endsWith(ext));
+  if (!extOk) {
+    toast('文件格式不受支持：仅允许 ' + exts.join(' / ') + '，请重新选择', 'err');
+    return;
+  }
+  const isImage = /\.(png|jpg|jpeg)$/.test(nameLower);
+  const limitMb = (slot === 'kb_upload' && isImage) ? 20 : Number(maxMb || 50);
+  const sizeMb = file.size / (1024 * 1024);
+  if (sizeMb > limitMb) {
+    toast('文件超出大小上限（当前 ' + sizeMb.toFixed(1) + 'MB，最大允许 ' + limitMb + 'MB）', 'err');
+    return;
+  }
+  const sizeText = sizeMb >= 1 ? sizeMb.toFixed(2) + ' MB' : Math.max(1, Math.round(file.size / 1024)) + ' KB';
+  APP.modalFiles[slot] = { name: file.name, sizeText };
+  updateDropzoneEl(slot);
+  if (slot === 'new_project') {
+    const titleEl = document.getElementById('np-title');
+    if (titleEl && !titleEl.value.trim()) titleEl.value = file.name.replace(/\.[^.]+$/, '');
+  }
+  if (slot === 'history_bid') {
+    const ihEl = document.getElementById('ih-title');
+    if (ihEl && !ihEl.value.trim()) ihEl.value = file.name.replace(/\.[^.]+$/, '');
+  }
+  if (slot === 'kb_upload') {
+    const kbuEl = document.getElementById('kbu-name');
+    if (kbuEl && !kbuEl.value.trim()) kbuEl.value = file.name.replace(/\.[^.]+$/, '');
+  }
+  toast('已载入文件：' + file.name, 'ok');
+}
+
+function showNewProjectModal() {
+  delete APP.modalFiles.new_project;
+  openModal(`
+    <div class="modal-head"><h3>新建投标项目（第 1 步：上传招标文件启动 AI 拆解）</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
+    <div class="modal-body">
+      <div class="form-row">
+        <label class="form-label">第 1 步：上传招标文件（必选，支持 PDF / DOCX，≤ 50MB）</label>
+        <div id="dz-host-new_project" data-accept=".pdf,.docx" data-hint="仅支持 PDF / DOCX，单文件 ≤ 50MB；上传后由第 0 步 AI 自动提取编号、限价、开标时间与多标包" data-sample-name="华东某新能源升压站智能巡检招标文件_脱敏.pdf" data-sample-size="8.42 MB · 144 页" data-max-mb="50">
+          ${renderDropzoneHtml('new_project', '.pdf,.docx', '仅支持 PDF / DOCX，单文件 ≤ 50MB；上传后由第 0 步 AI 自动提取编号、限价、开标时间与多标包', '华东某新能源升压站智能巡检招标文件_脱敏.pdf', '8.42 MB · 144 页', 50)}
+        </div>
+      </div>
+      <div class="form-row"><label class="form-label">项目名称（选中文件后自动预填，可修改）</label><input id="np-title" class="input" style="width:100%" value="" placeholder="上传文件后自动用文件名预填，或手动输入脱敏名称" /></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="form-row"><label class="form-label">项目编号（选填，留空由 AI 自动提取）</label><input id="np-code" class="input mono" style="width:100%" value="" placeholder="留空自动提取（如 DEMO-ZB-2026-0512）" /></div>
+        <div class="form-row"><label class="form-label">最高投标限价/万元（选填，留空由 AI 提取）</label><input id="np-limit" class="input num" style="width:100%" type="number" value="" placeholder="留空自动提取（按所选标包回填）" /></div>
+      </div>
+      <div class="form-row" style="margin-bottom:0"><label class="form-label">开标截止时间（选填，留空由 AI 自动提取）</label><input id="np-ddl" class="input num" style="width:100%" value="" placeholder="留空自动提取（如 2026-06-18 09:30）" /></div>
     </div>
     <div class="modal-foot">
       <button class="btn" data-act="close-modal">取消</button>
       <button class="btn btn-primary" data-act="submit-new-project">${ic('spark','svg-i-xs')} 创建并启动 AI 拆解标书</button>
+    </div>
+  `);
+}
+
+function showArchiveProjectModal(projId) {
+  const target = APP.projects.find(x => x.id === projId);
+  if (!target) return;
+  const isFinalized = target.data.stages[6] === 'confirmed' && target.data.exportedFiles.length > 0;
+  openModal(`
+    <div class="modal-head"><h3>归档项目确认 · ${esc(target.code)}</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
+    <div class="modal-body">
+      <div class="card" style="padding:10px 12px;margin-bottom:12px;background:var(--surface-2)">
+        <div style="font-weight:600">${esc(target.title)}</div>
+        <div class="muted" style="font-size:11.5px;margin-top:3px">当前进度：阶段 ${target.data.currentStage} · ${isFinalized ? '已完成阶段 6 定稿导出' : '尚未完成阶段 6 定稿导出（半成品）'}</div>
+      </div>
+      ${isFinalized ? `
+        <div class="alert-strip green" style="margin-bottom:12px">
+          <span>${ic('check','svg-i-sm')} 本项目已完成终审定稿，归档后将自动沉淀至「历史投标书库」（来源：系统归档）并拆解防串标方案积木块。</span>
+        </div>
+        <input type="hidden" name="arch-mode-hidden" id="arch-mode-final" value="offline_submitted" />
+      ` : `
+        <div class="alert-strip" style="margin-bottom:12px">
+          <span>${ic('alert','svg-i-sm')} 该项目尚未走完阶段 6 定稿导出。为防止半成品污染「历史投标书库」，请明确本次归档性质：</span>
+        </div>
+        <label class="radio-opt selected">
+          <input type="radio" name="arch-mode" value="abort" checked />
+          <div><strong>1. 中止 / 放弃本次投标（不写入历史投标书库）</strong><div class="muted" style="font-size:11.5px">仅移出「项目空间」进行中列表，保持历史投标书库纯净</div></div>
+        </label>
+        <label class="radio-opt">
+          <input type="radio" name="arch-mode" value="offline_submitted" />
+          <div><strong>2. 已在线下完成投标，归档沉淀至历史投标书库</strong><div class="muted" style="font-size:11.5px">按「系统归档」写入历史投标书库并执行防串标清洗拆解</div></div>
+        </label>
+      `}
+      <div id="arch-outcome-wrap" style="margin-top:10px;${isFinalized ? '' : 'display:none'}">
+        <label class="form-label">沉淀至历史投标书库时的初始投标状态</label>
+        <select id="arch-outcome" class="select" style="width:100%">
+          <option value="submitted" selected>已投标（待开标结果）</option>
+          <option value="won">已中标</option>
+          <option value="lost">未中标</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-act="close-modal">取消</button>
+      <button class="btn btn-primary" data-act="confirm-archive-project" data-id="${target.id}">确认执行</button>
     </div>
   `);
 }
@@ -2888,9 +3187,14 @@ function showSixTablesModal(activeIdx) {
       <tr><td class="muted">保证金与有效期</td><td>投标保证金 9.7 万元（基本户电汇）· 有效期 120 日 · 电子 CA 签章</td></tr>
     </tbody></table>`,
     `<table class="data-table card"><thead><tr><th>条款号</th><th>红线要求</th><th>页码锚点</th></tr></thead><tbody>
-      <tr><td><span class="badge badge-red">*1 信创</span></td><td>CPU/OS/数据库须在 itsec/nsstec 公告目录，附截图与规定格式承诺书</td><td class="mono">P82</td></tr>
-      <tr><td><span class="badge badge-red">*3 兼容</span></td><td>无偿对接原生产智能监控系统，附兼容测试证明与规定格式承诺书</td><td class="mono">P84</td></tr>
-      <tr><td><span class="badge badge-red">限价/缺漏</span></td><td>超 488 万或报价缺漏项 ≥ 总价 15% 直接否决投标</td><td class="mono">P3 / P21</td></tr>
+      ${d.isPackage2 ? `
+        <tr><td><span class="badge badge-red">标包 2 限价</span></td><td>超 ${d.maxLimitWan.toFixed(2)} 万直接否决投标</td><td class="mono">P3</td></tr>
+        <tr><td><span class="badge badge-red">原厂兼容</span></td><td>备品备件须 100% 兼容现有固定机巢接口与单北斗模组，附原厂兼容函</td><td class="mono">P102</td></tr>
+      ` : `
+        <tr><td><span class="badge badge-red">*1 信创</span></td><td>CPU/OS/数据库须在 itsec/nsstec 公告目录，附截图与规定格式承诺书</td><td class="mono">P82</td></tr>
+        <tr><td><span class="badge badge-red">*3 兼容</span></td><td>无偿对接原生产智能监控系统，附兼容测试证明与规定格式承诺书</td><td class="mono">P84</td></tr>
+        <tr><td><span class="badge badge-red">限价/缺漏</span></td><td>超 ${d.maxLimitWan.toFixed(2)} 万或报价缺漏项 ≥ 总价 15% 直接否决投标</td><td class="mono">P3 / P21</td></tr>
+      `}
     </tbody></table>`,
     `<table class="data-table card"><thead><tr><th>评分大类</th><th>分值</th><th>确定性算法红线</th></tr></thead><tbody>
       <tr><td>投标报价</td><td class="num">45 分</td><td>基准价基础 35 分，每高 1% 扣 0.5 分（底 25），每低 1% 加 0.5 分（顶 45）</td></tr>
@@ -2903,9 +3207,14 @@ function showSixTablesModal(activeIdx) {
       <tr><td class="muted">有效检测报告</td><td>单北斗定位第三方检测报告 + GB/T 17626 电磁兼容型式试验报告（开标日有效）</td></tr>
     </tbody></table>`,
     `<table class="data-table card"><thead><tr><th>供货项</th><th>数量</th><th>核心技术指标阈值</th></tr></thead><tbody>
-      <tr><td>双机固定机场（含无人机）</td><td class="num">5 套</td><td>重量 ≤125kg · 输入功率 ≤700W · IP55 · 作业抗风 ≥12m/s</td></tr>
-      <tr><td>信创服务器（应用/存储/无人机）</td><td class="num">3 套</td><td>信创 CPU + 信创 OS + 目录内数据库（*1 实质性要求）</td></tr>
-      <tr><td>移动机场 / 防火墙 / 管控软件</td><td class="num">1 套</td><td>可见光缺陷识别率 ≥90% · 11 大类开放接口 · 230km 点云建模</td></tr>
+      ${d.isPackage2 ? `
+        <tr><td>双机固定机场核心备品包</td><td class="num">5 套</td><td>原厂适配桨叶/电池/云台传感器 · 72 小时常规送达</td></tr>
+        <tr><td>便携式巡检配件与 RTK 备件</td><td class="num">4 套</td><td>单北斗 BDS-3 差分模组兼容 · 24 小时紧急响应</td></tr>
+      ` : `
+        <tr><td>双机固定机场（含无人机）</td><td class="num">5 套</td><td>重量 ≤125kg · 输入功率 ≤700W · IP55 · 作业抗风 ≥12m/s</td></tr>
+        <tr><td>信创服务器（应用/存储/无人机）</td><td class="num">3 套</td><td>信创 CPU + 信创 OS + 目录内数据库（*1 实质性要求）</td></tr>
+        <tr><td>移动机场 / 防火墙 / 管控软件</td><td class="num">1 套</td><td>可见光缺陷识别率 ≥90% · 11 大类开放接口 · 230km 点云建模</td></tr>
+      `}
     </tbody></table>`,
     `<div class="alert-strip blue" style="margin-bottom:10px"><span>${ic('shield','svg-i-sm')} 以下 6 份官方原生格式范本已落库 tender_official_templates，阶段 4/5 直接填空套打，严禁 AI 自造格式导致形式评审废标。</span></div>
     <table class="data-table card"><thead><tr><th>官方格式范本名称</th><th>出处</th><th>阶段 4/5 套打模式</th></tr></thead><tbody>
@@ -2930,17 +3239,22 @@ function showSixTablesModal(activeIdx) {
 }
 
 function showAddendumModal() {
+  delete APP.modalFiles.addendum;
   openModal(`
     <div class="modal-head"><h3>导入开标前《补遗 / 澄清答疑文件》（增量 Diff 拆解）</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
     <div class="modal-body">
       <div class="alert-strip" style="margin-bottom:12px">
         <span>${ic('alert','svg-i-sm')} 仅执行增量差异拆解，更新对应底表后状态机将自动把受影响的下游阶段标为「待复核」，无需推倒重做整本标书。</span>
       </div>
-      <div class="card" style="padding:12px;background:var(--surface-2);font-size:12.5px">
-        <div style="font-weight:600;margin-bottom:6px">已识别补遗第 1 号差异（doc_kind = addendum）：</div>
-        <div>• <strong>交货期变更</strong>：原 <code>2026-11-30</code> → 变更为 <strong>2026-12-15</strong></div>
-        <div>• <strong>试运行口径澄清</strong>：第四章与第五章差异统一明确为 <strong>3 个月稳定试运行</strong></div>
-        <div>• <strong>新增提醒</strong>：开标一览表须同时注明人民币大写金额</div>
+      <div class="form-row">
+        <label class="form-label">上传补遗 / 澄清通知文件（必选，支持 PDF / DOCX，≤ 50MB）</label>
+        <div id="dz-host-addendum" data-accept=".pdf,.docx" data-hint="仅支持 PDF / DOCX，单文件 ≤ 50MB；上传后自动计算增量 Diff" data-sample-name="补遗澄清通知第1号_脱敏.pdf" data-sample-size="420 KB · 3 页" data-max-mb="50">
+          ${renderDropzoneHtml('addendum', '.pdf,.docx', '仅支持 PDF / DOCX，单文件 ≤ 50MB；上传后自动计算增量 Diff', '补遗澄清通知第1号_脱敏.pdf', '420 KB · 3 页', 50)}
+        </div>
+      </div>
+      <div class="card" style="padding:10px 12px;background:var(--surface-2);font-size:12px">
+        <div style="font-weight:600;margin-bottom:4px">增量 Diff 预期影响预览（doc_kind = addendum）：</div>
+        <div class="muted">• 交货期顺延至 2026-12-15 · 试运行统一 3 个月 · 触发下游阶段自动标黄「待复核」</div>
       </div>
     </div>
     <div class="modal-foot">
@@ -2951,15 +3265,22 @@ function showAddendumModal() {
 }
 
 function showImportHistoryModal() {
+  delete APP.modalFiles.history_bid;
   openModal(`
     <div class="modal-head"><h3>上传历史投标书（AI 拆解方案积木块 + 防串标清洗）</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
     <div class="modal-body">
       <div class="alert-strip green" style="margin-bottom:12px">
         <span>${ic('shield','svg-i-sm')} 请上传已投过标的成品历史投标文件（Word/PDF，非招标文件）。AI 将按章拆解为可复用「方案积木块」，并<strong>自动清洗剥离旧甲方名称、旧项目编号、旧报价与旧日期</strong>后写入 pgvector，严防复用串标。</span>
       </div>
-      <div class="form-row"><label class="form-label">历史投标文件名称（脱敏）</label><input id="ih-title" class="input" style="width:100%" value="2025 华东某化工园区智能巡检投标文件（本地上传成品）" /></div>
+      <div class="form-row">
+        <label class="form-label">选择成品历史投标文件（必选，支持 PDF / DOCX，≤ 50MB）</label>
+        <div id="dz-host-history_bid" data-accept=".pdf,.docx" data-hint="仅支持 PDF / DOCX，单文件 ≤ 50MB；上传后自动防串标清洗并拆解方案积木块" data-sample-name="2025华东某化工园区智能巡检投标文件_成品.docx" data-sample-size="12.60 MB · 146 页" data-max-mb="50">
+          ${renderDropzoneHtml('history_bid', '.pdf,.docx', '仅支持 PDF / DOCX，单文件 ≤ 50MB；上传后自动防串标清洗并拆解方案积木块', '2025华东某化工园区智能巡检投标文件_成品.docx', '12.60 MB · 146 页', 50)}
+        </div>
+      </div>
+      <div class="form-row"><label class="form-label">历史投标文件名称（选文件后自动预填，可修改）</label><input id="ih-title" class="input" style="width:100%" value="" placeholder="上传文件后自动预填脱敏名称" /></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-        <div class="form-row"><label class="form-label">历史项目编号</label><input id="ih-code" class="input mono" style="width:100%" value="HIST-2025-0918" /></div>
+        <div class="form-row"><label class="form-label">历史项目编号（选填）</label><input id="ih-code" class="input mono" style="width:100%" value="HIST-2025-0918" /></div>
         <div class="form-row"><label class="form-label">投标结果</label>
           <select id="ih-outcome" class="select" style="width:100%">
             <option value="won" selected>已中标</option>
@@ -2977,21 +3298,33 @@ function showImportHistoryModal() {
 }
 
 function showKbUploadModal(kbId) {
+  delete APP.modalFiles.kb_upload;
   const existing = APP.kbItems.find(k => k.id === kbId);
+  const sampleName = existing && existing.id === 'CERT-004'
+    ? 'CERT_004_电磁兼容型式试验复检报告_2028有效.pdf'
+    : existing && existing.id === 'PERF-006'
+    ? 'PERF_006_合同供货范围内容页补扫件.pdf'
+    : '国产数据库信创测评公告目录截图与授权函.pdf';
   openModal(`
     <div class="modal-head"><h3>${existing ? '上传新版本 / 补传扫描页' : '上传企业资料至知识库'}</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
     <div class="modal-body">
       <div class="alert-strip blue" style="margin-bottom:12px">
         <span>${ic('shield','svg-i-sm')} 扫描件/图片将由阿里云本机 PaddleOCR/RapidOCR 解析，原图绝不外发公网。</span>
       </div>
-      <div class="form-row"><label class="form-label">资料名称</label><input id="kbu-name" class="input" style="width:100%" value="${existing ? esc(existing.name) : '国产数据库信创测评目录截图与授权函（模拟）'}" /></div>
+      <div class="form-row">
+        <label class="form-label">选择上传文件（必选，文档 PDF/DOCX ≤ 50MB，图片 PNG/JPG ≤ 20MB）</label>
+        <div id="dz-host-kb_upload" data-accept=".pdf,.docx,.png,.jpg,.jpeg" data-hint="支持 PDF / DOCX（≤ 50MB）与 PNG / JPG（≤ 20MB）；本机开源 OCR 原图不出服务器" data-sample-name="${esc(sampleName)}" data-sample-size="2.35 MB" data-max-mb="50">
+          ${renderDropzoneHtml('kb_upload', '.pdf,.docx,.png,.jpg,.jpeg', '支持 PDF / DOCX（≤ 50MB）与 PNG / JPG（≤ 20MB）；本机开源 OCR 原图不出服务器', sampleName, '2.35 MB', 50)}
+        </div>
+      </div>
+      <div class="form-row"><label class="form-label">资料名称</label><input id="kbu-name" class="input" style="width:100%" value="${existing ? esc(existing.name) : ''}" placeholder="选中文件后自动预填，可修改" /></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div class="form-row"><label class="form-label">分类</label>
           <select id="kbu-tab" class="select" style="width:100%">
             ${APP.kbTabs.map(t => `<option value="${esc(t)}" ${(existing?existing.tab:APP.kbTab)===t?'selected':''}>${esc(t)}</option>`).join('')}
           </select>
         </div>
-        <div class="form-row"><label class="form-label">最新有效期</label><input id="kbu-exp" class="input num" style="width:100%" value="2028-12-31" /></div>
+        <div class="form-row"><label class="form-label">最新有效期（YYYY-MM-DD）</label><input id="kbu-exp" class="input num" style="width:100%" value="2028-12-31" /></div>
       </div>
       ${existing && existing.status === 'missing_page' ? '<div class="badge badge-green">本次上传将同步补齐「合同供货范围内容页」并清除缺页预警</div>' : ''}
     </div>
@@ -3007,29 +3340,50 @@ function showS2DecisionModal(matchId) {
   const m = p.data.matches.find(x => x.id === matchId);
   if (!m) return;
   const curChoice = m.humanAction && m.humanAction !== 'pending' ? m.humanAction : 'deferred';
+  const allBlocks = [];
+  APP.historyBids.forEach(h => {
+    (h.blocks || []).forEach(b => {
+      allBlocks.push({ code: h.code, bidTitle: h.title, blockName: b.name, tag: b.tag });
+    });
+  });
+
   openModal(`
     <div class="modal-head"><h3>人工处理方式（4 选 1 裁决）</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
     <div class="modal-body">
       <div class="card" style="padding:10px 12px;margin-bottom:12px;background:var(--surface-2)">
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">${riskBadge(m.risk)} <span class="muted" style="font-size:11.5px">${esc(m.anchor)}</span></div>
         <div style="font-weight:600">${esc(m.title)}</div>
+        ${m.risk === 'red' ? '<div style="margin-top:6px;font-size:11.5px;color:var(--red)">红线提醒：红色废标项只有在知识库实际补传素材并经确定性规则重算变绿后才算闭环；选 2/3/4 仅用于推进起草，阶段 6 仍将阻断导出直至整改或豁免留痕。</div>' : ''}
       </div>
 
       <label class="radio-opt ${curChoice==='added_asset'?'selected':''}">
         <input type="radio" name="s2-act" value="added_asset" ${curChoice==='added_asset'?'checked':''} />
-        <div><strong>1. 去企业知识库补素材</strong><div class="muted" style="font-size:11.5px">上传最新证明或补扫缺页，系统即时按确定性规则重算</div></div>
+        <div><strong>1. 去企业知识库补素材</strong><div class="muted" style="font-size:11.5px">跳转知识库实际上传最新证明或补扫缺页，上传后按确定性规则重算变绿</div></div>
       </label>
       <label class="radio-opt ${curChoice==='referenced_history'?'selected':''}">
         <input type="radio" name="s2-act" value="referenced_history" ${curChoice==='referenced_history'?'checked':''} />
-        <div><strong>2. 查历史标书复用</strong><div class="muted" style="font-size:11.5px">在 pgvector 历史归档中引用相似方案或说明段落</div></div>
+        <div><strong>2. 查历史标书复用</strong><div class="muted" style="font-size:11.5px">从「历史投标书库」已清洗防串标积木块中勾选引用方案段落</div></div>
       </label>
+      <div id="s2-history-picker" class="card" style="padding:10px 12px;margin:0 0 8px;background:var(--surface-2);${curChoice==='referenced_history'?'':'display:none'}">
+        <div style="font-size:11.5px;font-weight:600;margin-bottom:6px">请选择要复用的历史投标书方案积木块（均已清洗旧甲方）：</div>
+        <div style="display:flex;flex-direction:column;gap:5px;max-height:132px;overflow-y:auto">
+          ${allBlocks.map((item, idx) => `
+            <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer">
+              <input type="checkbox" name="s2-hist-block" value="${esc(item.code + ' · ' + item.blockName)}" ${idx===0?'checked':''} />
+              <span class="mono muted" style="font-size:11px">${esc(item.code)}</span>
+              <span style="font-weight:500">${esc(item.blockName)}</span>
+              <span class="badge">${esc(item.tag)}</span>
+            </label>
+          `).join('')}
+        </div>
+      </div>
       <label class="radio-opt ${curChoice==='deferred'?'selected':''}">
         <input type="radio" name="s2-act" value="deferred" ${curChoice==='deferred'?'checked':''} />
         <div><strong>3. 暂不响应（必填 ≥ 8 字理由，自动流转至阶段 6 强制复核）</strong><div class="muted" style="font-size:11.5px">保留遗留问题清单，导出定稿前必须处理或二次确认豁免</div></div>
       </label>
       <label class="radio-opt ${curChoice==='manual_note'?'selected':''}">
         <input type="radio" name="s2-act" value="manual_note" ${curChoice==='manual_note'?'checked':''} />
-        <div><strong>4. 人工填写响应说明</strong><div class="muted" style="font-size:11.5px">由人工写明澄清依据或偏离处理方案，纳入确认单</div></div>
+        <div><strong>4. 人工填写响应说明</strong><div class="muted" style="font-size:11.5px">由人工写明澄清依据或偏离处理方案，纳入确认单（红项仍需阶段 6 闭环或豁免）</div></div>
       </label>
 
       <div class="form-row" style="margin-top:10px">
@@ -3095,6 +3449,31 @@ function showWaiverModal(issueId, title) {
 
 function showFinalExportModal() {
   const p = curProject();
+  const unconfirmedStages = [1, 2, 3, 4, 5].filter(s => p.data.stages[s] !== 'confirmed');
+  if (unconfirmedStages.length > 0) {
+    openModal(`
+      <div class="modal-head"><h3>导出已被状态机阻断：尚有 ${unconfirmedStages.length} 个前置阶段待复核或未确认</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
+      <div class="modal-body">
+        <div class="alert-strip red" style="margin-bottom:12px">
+          <span>${ic('lock','svg-i-sm')} 独立状态机强制要求：阶段 1–5 全部重新确认后方可执行定稿导出，严禁跳过「待复核」阶段直接出稿。</span>
+        </div>
+        ${unconfirmedStages.map(s => {
+          const meta = STAGE_META[s - 1];
+          return `
+          <div class="card" style="padding:10px 12px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:10px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <strong>阶段 ${s} · ${meta.name}</strong>
+              ${stageBadge(p.data.stages[s])}
+            </div>
+            <button class="btn btn-primary btn-xs" data-act="s6-jump" data-stage="${s}" data-target="">前往复核阶段 ${s} ${ic('arrowRight','svg-i-xs')}</button>
+          </div>`;
+        }).join('')}
+      </div>
+      <div class="modal-foot"><button class="btn btn-primary" data-act="close-modal">关闭</button></div>
+    `, true);
+    return;
+  }
+
   const issues = computeReviewIssues(p.data);
   const redOpen = issues.filter(i => i.severity === 'red' && i.state === 'open');
   const waivedList = issues.filter(i => i.state === 'waived');
@@ -3240,7 +3619,7 @@ function showGovernanceModal(tabKey) {
       <div class="card" style="padding:12px 14px">
         <div style="font-weight:600;margin-bottom:10px">开放参数化规则配置（修改后记入 audit_logs）</div>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px">
-          <div><label class="form-label">证书临期预警（1–365 天）</label><input id="rc-days" class="input input-sm num" style="width:100%" type="number" min="1" max="365" value="${APP.ruleConfig.certWarnDays}" /></div>
+          <div><label class="form-label">证书临期预警（1–730 天）</label><input id="rc-days" class="input input-sm num" style="width:100%" type="number" min="1" max="730" value="${APP.ruleConfig.certWarnDays}" /></div>
           <div><label class="form-label">星号识别符号集</label><input id="rc-stars" class="input input-sm mono" style="width:100%" value="${esc(APP.ruleConfig.starSymbols)}" /></div>
           <div><label class="form-label">限价临近提醒（%）</label><input id="rc-lim" class="input input-sm num" style="width:100%" type="number" min="50" max="100" value="${APP.ruleConfig.limitWarnPct}" /></div>
         </div>
@@ -3570,38 +3949,90 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  // Real File Upload Dropzone Actions
+  if (act === 'trigger-file-pick') {
+    if (e.target.closest('[data-act="load-sample-file"]') || e.target.closest('[data-act="clear-upload-file"]')) return;
+    const inp = document.getElementById('file-' + btn.dataset.slot);
+    if (inp) inp.click();
+    return;
+  }
+  if (act === 'load-sample-file') {
+    e.stopPropagation();
+    const slot = btn.dataset.slot;
+    const name = btn.dataset.name;
+    const size = btn.dataset.size || '2.10 MB';
+    APP.modalFiles[slot] = { name, sizeText: size };
+    updateDropzoneEl(slot);
+    if (slot === 'new_project') {
+      const titleEl = document.getElementById('np-title');
+      if (titleEl && !titleEl.value.trim()) titleEl.value = name.replace(/\.[^.]+$/, '');
+    }
+    if (slot === 'history_bid') {
+      const ihEl = document.getElementById('ih-title');
+      if (ihEl && !ihEl.value.trim()) ihEl.value = name.replace(/\.[^.]+$/, '');
+    }
+    if (slot === 'kb_upload') {
+      const kbuEl = document.getElementById('kbu-name');
+      if (kbuEl && !kbuEl.value.trim()) kbuEl.value = name.replace(/\.[^.]+$/, '');
+    }
+    toast('已载入脱敏示例文件：' + name, 'ok');
+    return;
+  }
+  if (act === 'clear-upload-file') {
+    e.stopPropagation();
+    const slot = btn.dataset.slot;
+    delete APP.modalFiles[slot];
+    updateDropzoneEl(slot);
+    return;
+  }
+
   // Projects space
   if (act === 'proj-filter') { APP.projFilter = btn.dataset.val; render(); return; }
   if (act === 'jump-kb-warn') { APP.view = 'kb'; APP.kbFilter = 'warn'; render(); return; }
   if (act === 'open-new-project') { showNewProjectModal(); return; }
   if (act === 'open-import-history') { showImportHistoryModal(); return; }
   if (act === 'submit-new-project') {
-    const title = (document.getElementById('np-title').value || '').trim();
-    const code = (document.getElementById('np-code').value || 'DEMO-ZB-NEW').trim();
-    const limit = parseFloat(document.getElementById('np-limit').value) || 488;
-    const ddl = (document.getElementById('np-ddl').value || '2026-06-18').trim();
-    if (!title) { toast('请填写项目名称', 'warn'); return; }
+    const f = APP.modalFiles.new_project;
+    if (!f) { toast('请先点击或拖拽上传招标文件（或点击「一键载入脱敏示例文件」）', 'err'); return; }
+    const title = (document.getElementById('np-title').value || '').trim() || f.name.replace(/\.[^.]+$/, '');
+    const code = (document.getElementById('np-code').value || '').trim() || ('DEMO-ZB-2026-' + String(Math.floor(500 + Math.random()*499)));
+    const rawLimit = parseFloat(document.getElementById('np-limit').value);
+    const limit = rawLimit > 0 ? rawLimit : 488;
+    const ddl = (document.getElementById('np-ddl').value || '').trim() || '2026-06-18 09:30';
     const id = 'p-' + Date.now();
     const nd = createProjectData('p2');
     nd.maxLimitWan = limit;
+    recomputePricing(nd);
     APP.projects.unshift({
       id, title, code, buyer: '某能源企业（脱敏模拟）', category: '新建项目 · AI 已拆解 6 张底表',
       deadline: ddl, countdown: 'AI 拆解就绪 · 待核对', updatedAt: '刚刚', archived: false, data: nd
     });
     APP.activeProjectId = id;
-    addAudit('新建项目并启动拆解', code, '持久化 async_jobs 拆解招标文件产出 6 张底表与官方范本');
+    APP.asyncJobs.unshift({
+      id: 'job-' + Date.now(), kind: 'tender_parse', label: '招标文件第 0 步拆解（' + f.name.slice(0,14) + '）',
+      project: code, progress: 100, step: '已完成页码锚点解析并产出 6 张底表与第六章范本', status: 'done', checkpoint: 'cp_06_templates'
+    });
+    addAudit('新建项目并启动拆解', code, '上传 ' + f.name + '，持久化 async_jobs 拆解产出 6 张底表与官方范本');
     showDecomposePipelineModal(id);
     return;
   }
   if (act === 'finish-decompose') {
     const pr = APP.projects.find(x => x.id === btn.dataset.id) || curProject();
     const chosen = document.querySelector('input[name="pkg-opt"]:checked');
-    if (chosen) pr.data.selectedPackageName = chosen.value;
+    if (chosen) {
+      pr.data.selectedPackageName = chosen.value;
+      if (chosen.value.includes('标包 2')) {
+        applyPackage2Filter(pr.data);
+        pr.category = '标包 2：备品备件包 · 限价 165 万';
+      } else {
+        recomputePricing(pr.data);
+      }
+    }
     APP.activeProjectId = pr.id;
     APP.view = 'workspace';
-    addAudit('确认标包并完成第0步拆解', pr.code, pr.data.selectedPackageName);
+    addAudit('确认标包并完成第0步拆解', pr.code, pr.data.selectedPackageName + '（限价 ' + pr.data.maxLimitWan + ' 万）');
     closeModal();
-    toast('已完成招标文件 AI 拆解与选包，进入阶段 1 逐条核对', 'ok');
+    toast('已完成招标文件 AI 拆解与选包（限价 ' + pr.data.maxLimitWan + ' 万），进入阶段 1 逐条核对', 'ok');
     render();
     return;
   }
@@ -3609,6 +4040,7 @@ document.addEventListener('click', (e) => {
   if (act === 'six-tab') { showSixTablesModal(btn.dataset.idx); return; }
   if (act === 'open-addendum') { showAddendumModal(); return; }
   if (act === 'apply-addendum') {
+    if (!APP.modalFiles.addendum) { toast('请先上传补遗 / 澄清通知文件（或载入脱敏示例）', 'err'); return; }
     if (!d.clauses.find(c => c.id === 'c-addendum-1')) {
       d.clauses.unshift({
         id: 'c-addendum-1', sec: 'sec-07', title: '【补遗第 1 号 Diff】交货期延至 2026-12-15，试运行口径统一明确为 3 个月',
@@ -3623,9 +4055,9 @@ document.addEventListener('click', (e) => {
     if (d.stages[1] === 'confirmed') d.stages[1] = 'in_progress';
     APP.asyncJobs.unshift({
       id: 'job-' + Date.now(), kind: 'addendum_diff', label: '补遗第 1 号增量 Diff 拆解',
-      project: p.code, progress: 100, step: '已产出 3 项差异并触发下游待复核', status: 'done', checkpoint: 'cp_addendum_01'
+      project: p.code, progress: 100, step: '已基于 ' + APP.modalFiles.addendum.name + ' 产出 3 项差异并触发下游待复核', status: 'done', checkpoint: 'cp_addendum_01'
     });
-    addAudit('导入补遗增量 Diff', p.code, '新增补遗第 1 号条款并联动下游阶段转待复核');
+    addAudit('导入补遗增量 Diff', p.code, '上传 ' + APP.modalFiles.addendum.name + '，新增补遗条款并联动下游阶段转待复核');
     closeModal();
     markDownstreamNeedsReview(p, 1);
     toast('已应用补遗第 1 号增量 Diff，并触发下游阶段自动标黄「待复核」', 'warn');
@@ -3633,11 +4065,12 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (act === 'submit-import-history') {
-    const title = (document.getElementById('ih-title').value || '').trim();
+    const f = APP.modalFiles.history_bid;
+    if (!f) { toast('请先选择成品历史投标文件（或载入脱敏示例）', 'err'); return; }
+    const title = (document.getElementById('ih-title').value || '').trim() || f.name.replace(/\.[^.]+$/, '');
     const code = (document.getElementById('ih-code').value || 'HIST-NEW').trim();
     const outcomeEl = document.getElementById('ih-outcome');
     const outcome = outcomeEl ? outcomeEl.value : 'won';
-    if (!title) { toast('请填写历史投标文件名称', 'warn'); return; }
     const hid = 'HB-' + Date.now();
     const today = new Date().toISOString().slice(0, 10);
     APP.historyBids.unshift({
@@ -3649,7 +4082,7 @@ document.addEventListener('click', (e) => {
       date: today,
       pages: 146,
       sanitized: true,
-      summary: '由本地成品历史投标文件上传拆解，已自动剥离旧甲方名称、旧项目编号、旧报价与旧日期并同步 pgvector。',
+      summary: '由本地成品历史投标文件（' + f.name + '）上传拆解，已自动剥离旧甲方名称、旧项目编号、旧报价与旧日期并同步 pgvector。',
       blocks: [
         { name: '总体架构与设备配置方案', tag: '总体架构', excerpt: '面向【本项目招标人】场景设计的双机巢+单北斗自主巡检总体架构，旧项目名称与编号已全部清洗为标准占位符。' },
         { name: '极端天气应急保障预案', tag: '应急保障', excerpt: '针对强风、雷雨与强电磁环境制定三级降级与自动返航保障预案，确保巡检零安全事故。' },
@@ -3660,7 +4093,7 @@ document.addEventListener('click', (e) => {
     APP.selectedHbId = hid;
     APP.expandedHbBlock = hid + ':0';
     APP.view = 'history';
-    addAudit('上传历史投标书并防串标拆解', code, '拆解 4 个方案积木块并清洗旧甲方/旧编号/旧报价，写入 pgvector');
+    addAudit('上传历史投标书并防串标拆解', code, '上传 ' + f.name + '，拆解 4 个方案积木块并清洗旧甲方，写入 pgvector');
     closeModal();
     toast('已拆解 4 个防串标方案积木块并入库「历史投标书库」', 'ok');
     render();
@@ -3668,9 +4101,20 @@ document.addEventListener('click', (e) => {
   }
   if (act === 'toggle-archive') {
     e.stopPropagation();
+    showArchiveProjectModal(btn.dataset.id);
+    return;
+  }
+  if (act === 'confirm-archive-project') {
     const target = APP.projects.find(x => x.id === btn.dataset.id);
-    if (target && !target.archived) {
-      target.archived = true;
+    if (!target || target.archived) { closeModal(); return; }
+    const hiddenEl = document.getElementById('arch-mode-final');
+    const radioEl = document.querySelector('input[name="arch-mode"]:checked');
+    const mode = hiddenEl ? hiddenEl.value : (radioEl ? radioEl.value : 'abort');
+    const outcomeEl = document.getElementById('arch-outcome');
+    const outcome = outcomeEl ? outcomeEl.value : 'submitted';
+    target.archived = true;
+
+    if (mode === 'offline_submitted') {
       const hid = 'HB-ARCH-' + Date.now();
       const today = new Date().toISOString().slice(0, 10);
       APP.historyBids.unshift({
@@ -3678,11 +4122,11 @@ document.addEventListener('click', (e) => {
         title: target.title + '（系统归档成品）',
         code: target.code,
         source: 'system_archive',
-        outcome: 'submitted',
+        outcome,
         date: today,
         pages: 152,
         sanitized: true,
-        summary: '由项目空间归档沉淀至历史投标书库，AI 已按章拆解可复用方案积木块并自动清洗甲方名称、项目编号与报价。',
+        summary: '经二次确认归档沉淀至历史投标书库，AI 已按章拆解可复用方案积木块并自动清洗甲方名称、项目编号与报价。',
         blocks: [
           { name: '已确认技术应答与单北斗方案', tag: '系统归档', excerpt: '提取自本工作台第 8 章定稿正文，旧项目编号与报价已脱敏清洗，可直接供后续同类电力巡检项目阶段 4 检索复用。' },
           { name: '实施进度与 4h/24h 售后承诺', tag: '交付保障', excerpt: '提取自第 10 章定稿正文，保留 3 个月稳定试运行与 2 人取证培训标准承诺框架。' }
@@ -3691,9 +4135,19 @@ document.addEventListener('click', (e) => {
       APP.selectedHbId = hid;
       APP.expandedHbBlock = hid + ':0';
       addAudit('项目归档沉淀至历史投标书库', target.code, target.title + '（来源：系统归档）');
-      toast('项目已归档并沉淀至左侧「历史投标书库」（可随时标记中标状态）', 'ok');
-      render();
+      toast('项目已归档并沉淀至「历史投标书库」', 'ok');
+    } else {
+      addAudit('中止投标并移出列表', target.code, target.title + '（未污染历史投标书库）');
+      toast('已中止该项目并移出进行中列表（未写入历史投标书库）', 'ok');
     }
+
+    if (APP.activeProjectId === target.id) {
+      const nextActive = APP.projects.find(x => !x.archived);
+      if (nextActive) APP.activeProjectId = nextActive.id;
+      else APP.view = 'projects';
+    }
+    closeModal();
+    render();
     return;
   }
   // History Bids Library actions
@@ -3766,22 +4220,25 @@ document.addEventListener('click', (e) => {
   if (act === 'sel-kb') { APP.selectedKbId = btn.dataset.id; render(); return; }
   if (act === 'open-kb-upload') { e.stopPropagation(); showKbUploadModal(btn.dataset.id || ''); return; }
   if (act === 'submit-kb-upload') {
+    const f = APP.modalFiles.kb_upload;
+    if (!f) { toast('请先选择上传文件（或点击「一键载入脱敏示例文件」）', 'err'); return; }
     const id = btn.dataset.id;
-    const name = (document.getElementById('kbu-name').value || '').trim();
+    const name = (document.getElementById('kbu-name').value || '').trim() || f.name.replace(/\.[^.]+$/, '');
     const tab = document.getElementById('kbu-tab').value;
     const exp = document.getElementById('kbu-exp').value || '2028-12-31';
     if (id) {
       const item = APP.kbItems.find(k => k.id === id);
       if (item) {
-        item.expire = exp; item.status = 'valid'; item.ocrStatus = 'verified';
+        item.expire = exp; item.ocrStatus = 'verified';
         item.pages.scope = true; item.ver = 'v2.0';
-        item.ocrNote = '本机 PaddleOCR 复核通过（原图未外发）';
+        item.ocrNote = '本机 PaddleOCR 复核通过（' + f.name + '，原图未外发）';
         item.summary = '已更新至最新有效版本，到期日与关键页均已校验通过。';
+        recomputeKbStatuses();
         // Sync with active project CERT-004 / PERF-006 if applicable
-        if (id === 'CERT-004') {
+        if (id === 'CERT-004' && item.status !== 'expired') {
           APP.projects.forEach(pr => {
             const m = pr.data.matches.find(x => x.id === 'm-cert4');
-            if (m) { m.risk = 'green'; m.status = 'resolved'; m.humanAction = 'added_asset'; m.humanReason = '已在知识库上传有效新版本（止 ' + exp + '），规则重算通过。'; m.title = 'CERT-004 电磁兼容型式试验报告有效（止 ' + exp + '）'; }
+            if (m) { m.risk = 'green'; m.status = 'resolved'; m.humanAction = 'added_asset'; m.humanReason = '已在知识库上传有效新版本（' + f.name + '，止 ' + exp + '），规则重算通过。'; m.title = 'CERT-004 电磁兼容型式试验报告有效（止 ' + exp + '）'; }
           });
         }
         if (id === 'PERF-006') {
@@ -3795,20 +4252,21 @@ document.addEventListener('click', (e) => {
           const pmItem = pmProj && pmProj.data.matches.find(x => x.id === APP.pendingAssetMatch.matchId);
           if (pmItem && pmItem.status === 'doubt') {
             pmItem.risk = 'green'; pmItem.status = 'resolved'; pmItem.humanAction = 'added_asset';
-            pmItem.humanReason = '已在企业知识库完成素材更新（' + id + '），确定性规则重算通过。';
+            pmItem.humanReason = '已在企业知识库完成素材更新（' + id + ' · ' + f.name + '），确定性规则重算通过。';
           }
           APP.pendingAssetMatch = null;
         }
-        addAudit('知识库更新版本', id, '更新资料并触发确定性重算');
+        addAudit('知识库更新版本', id, '上传 ' + f.name + ' 并触发确定性重算');
         toast('新版本已入库，并已完成有效期与关键页确定性重算', 'ok');
       }
     } else {
       const nid = 'KB-' + Math.floor(100 + Math.random()*899);
       APP.kbItems.unshift({
         id: nid, tab, name, code: nid, issuer: '内部上传', expire: exp, status: 'valid',
-        ocrStatus: 'verified', ocrNote: '本机 PaddleOCR 解析完成（原图未外发）',
+        ocrStatus: 'verified', ocrNote: '本机 PaddleOCR 解析完成（' + f.name + '，原图未外发）',
         pages: { stamp: true, date: true, scope: true }, ver: 'v1.0', summary: '新上传企业资料，已写入轻量关系本体与 pgvector 索引。'
       });
+      recomputeKbStatuses();
       APP.selectedKbId = nid;
       if (APP.pendingAssetMatch) {
         const pmProj = APP.projects.find(x => x.id === APP.pendingAssetMatch.projId);
@@ -3819,7 +4277,7 @@ document.addEventListener('click', (e) => {
         }
         APP.pendingAssetMatch = null;
       }
-      addAudit('知识库上传资料', nid, name);
+      addAudit('知识库上传资料', nid, name + '（' + f.name + '）');
       toast('资料已入库并完成本机 OCR 解析与规则重算', 'ok');
     }
     closeModal();
@@ -3857,6 +4315,10 @@ document.addEventListener('click', (e) => {
   }
   if (act === 'do-del-kb') {
     APP.kbItems = APP.kbItems.filter(k => k.id !== btn.dataset.id);
+    if (APP.selectedKbId === btn.dataset.id) {
+      const nextInTab = APP.kbItems.find(k => k.tab === APP.kbTab) || APP.kbItems[0];
+      APP.selectedKbId = nextInTab ? nextInTab.id : '';
+    }
     addAudit('删除知识库资料', btn.dataset.id, '二次确认后删除');
     closeModal(); toast('资料已删除并记入审计日志', 'ok'); render(); return;
   }
@@ -3869,6 +4331,7 @@ document.addEventListener('click', (e) => {
       return;
     }
     d.currentStage = target;
+    if (target === 6) d.returnToStage6 = false;
     render();
     return;
   }
@@ -3967,30 +4430,55 @@ document.addEventListener('click', (e) => {
       showKbUploadModal(targetKbId);
       return;
     }
+    if (chosen.value === 'referenced_history') {
+      const checkedBlocks = Array.from(document.querySelectorAll('input[name="s2-hist-block"]:checked')).map(el => el.value);
+      if (!checkedBlocks.length) {
+        toast('请至少勾选一个已清洗的历史投标书方案积木块', 'err');
+        return;
+      }
+      m.humanAction = 'referenced_history';
+      m.humanReason = '引用历史标书积木块：' + checkedBlocks.join('；') + (reason ? '（补充说明：' + reason + '）' : '');
+      m.status = m.risk === 'red' ? 'doubt' : 'adopted';
+      addAudit('阶段 2 人工裁决', m.id, '查历史标书复用：' + checkedBlocks.join('；'));
+      markDownstreamNeedsReview(p, 2);
+      closeModal();
+      toast(m.risk === 'red' ? '已记录历史标书积木块复用（红项须补件或阶段 6 豁免留痕）' : '已关联历史标书方案积木块', m.risk === 'red' ? 'warn' : 'ok');
+      render();
+      return;
+    }
     m.humanAction = chosen.value;
     m.humanReason = reason || '人工已确认处理方式';
-    m.status = chosen.value === 'deferred' ? 'deferred' : 'adopted';
+    m.status = chosen.value === 'deferred' ? 'deferred' : (m.risk === 'red' ? 'doubt' : 'adopted');
     addAudit('阶段 2 人工裁决', m.id, chosen.value + '：' + m.humanReason);
     markDownstreamNeedsReview(p, 2);
     closeModal();
-    toast(chosen.value === 'deferred' ? '已登记「暂不响应」，将自动流转至阶段 6 合规审查复核' : '人工裁决已保存', 'ok');
+    toast(chosen.value === 'deferred' ? '已登记「暂不响应」，将自动流转至阶段 6 合规审查复核' : (m.risk === 'red' ? '已记录人工说明（红色废标项仍须补件变绿或于阶段 6 履行豁免留痕）' : '人工裁决已保存'), m.risk === 'red' ? 'warn' : 'ok');
     render();
     return;
   }
   if (act === 'open-csv-import') {
+    delete APP.modalFiles.csv_import;
     openModal(`
       <div class="modal-head"><h3>导入分项报价与技术参数（CSV / Excel 模板）</h3><button class="icon-btn" data-act="close-modal">${ic('x','svg-i-sm')}</button></div>
       <div class="modal-body">
-        <p class="muted" style="margin-top:0;font-size:12.5px">导入后由后端确定性引擎自动核算分项小计求和、最高限价（488万）及单台机巢零整比（52.44/46.0=1.14）。</p>
-        <div class="card mono" style="padding:10px;background:var(--surface-2);font-size:12px">已载入模板：bid_pricing_uav_grid_v1.csv（7 个分项 · 合计 462.00 万元 · 零整比 1.14）</div>
+        <p class="muted" style="margin-top:0;font-size:12.5px">导入后由后端确定性引擎自动覆盖分项报价明细并实时重算总价、最高限价（${d.maxLimitWan.toFixed(2)} 万）及单台机巢零整比。</p>
+        <div class="form-row" style="margin-bottom:0">
+          <label class="form-label">上传报价与技术参数文件（必选，支持 CSV / XLSX / XLS，≤ 20MB）</label>
+          <div id="dz-host-csv_import" data-accept=".csv,.xlsx,.xls" data-hint="仅支持 CSV / XLSX / XLS，单文件 ≤ 20MB；导入后立即联动阶段 2/4/5/6 单一数据源" data-sample-name="bid_pricing_uav_grid_v1.csv" data-sample-size="18 KB · 4 个分项" data-max-mb="20">
+            ${renderDropzoneHtml('csv_import', '.csv,.xlsx,.xls', '仅支持 CSV / XLSX / XLS，单文件 ≤ 20MB；导入后立即联动阶段 2/4/5/6 单一数据源', 'bid_pricing_uav_grid_v1.csv', '18 KB · 4 个分项', 20)}
+          </div>
+        </div>
       </div>
       <div class="modal-foot"><button class="btn" data-act="close-modal">取消</button><button class="btn btn-primary" data-act="do-csv-import">执行确定性核算导入</button></div>
     `);
     return;
   }
   if (act === 'do-csv-import') {
-    addAudit('导入报价模板', p.code, '确定性核算总价 462.00 万 ≤ 限价 488.00 万，零整比 1.14');
-    closeModal(); toast('报价与参数表导入完成，确定性核算全部通过', 'ok'); render(); return;
+    if (!APP.modalFiles.csv_import) { toast('请先选择报价 CSV/Excel 文件（或载入脱敏示例）', 'err'); return; }
+    recomputePricing(d);
+    markDownstreamNeedsReview(p, 2);
+    addAudit('导入报价模板', p.code, '导入 ' + APP.modalFiles.csv_import.name + '，确定性核算总价 ' + d.totalPriceWan.toFixed(2) + ' 万，零整比 ' + d.partsRatio.toFixed(2));
+    closeModal(); toast('报价与参数表导入完成，总价 ' + d.totalPriceWan.toFixed(2) + ' 万，确定性核算同步至阶段 4/5/6', 'ok'); render(); return;
   }
 
   // Stage 3 actions
@@ -4043,9 +4531,37 @@ document.addEventListener('click', (e) => {
 
   // Stage 4 actions
   if (act === 's4-sel') { d.selectedChapterId = btn.dataset.id; render(); return; }
+  if (act === 's4-save-snapshot') {
+    const ch = d.chapters.find(c => c.id === btn.dataset.id);
+    if (ch) {
+      ch.history = ch.history || [];
+      ch.history.push({ version: ch.version, content: ch._savedContent != null ? ch._savedContent : ch.content });
+      ch.version++;
+      ch._savedContent = ch.content;
+      ch._dirty = false;
+      ch.confirmed = false;
+      addAudit('保存章节版本快照', '第' + ch.num + '章', '已保存快照并升至 v' + ch.version);
+      markDownstreamNeedsReview(p, 4);
+      toast('已保存第 ' + ch.num + ' 章版本快照（升至 v' + ch.version + '，可随时回滚）', 'ok');
+      render();
+    }
+    return;
+  }
   if (act === 's4-confirm-ch') {
     const ch = d.chapters.find(c => c.id === btn.dataset.id);
-    if (ch) { ch.confirmed = true; toast('第 ' + ch.num + ' 章已人工确认', 'ok'); render(); }
+    if (ch) {
+      if (ch._dirty) {
+        ch.history = ch.history || [];
+        ch.history.push({ version: ch.version, content: ch._savedContent != null ? ch._savedContent : ch.content });
+        ch.version++;
+        ch._savedContent = ch.content;
+        ch._dirty = false;
+        markDownstreamNeedsReview(p, 4);
+      }
+      ch.confirmed = true;
+      toast('第 ' + ch.num + ' 章已人工确认（v' + ch.version + '）', 'ok');
+      render();
+    }
     return;
   }
   if (act === 's4-gen-draft') {
@@ -4132,6 +4648,7 @@ document.addEventListener('click', (e) => {
   if (act === 's5-apply-ai') {
     d.layout.aiSuggestionHandled = true; d.layout.marginTop = 2.54; d.layout.lineHeight = 1.5;
     d.layout.checks.forEach(c => { c.ok = true; c.req = c.req.replace(/2\.20cm|1\.25/g, m => m==='2.20cm'?'2.54cm':'1.5'); });
+    markDownstreamNeedsReview(p, 5);
     toast('已采纳 AI 样式建议，正文文本 0 字变更', 'ok'); render(); return;
   }
   if (act === 's5-ignore-ai') { d.layout.aiSuggestionHandled = true; render(); return; }
@@ -4141,11 +4658,12 @@ document.addEventListener('click', (e) => {
       c.ok = true;
       if (c.id === 'lc-1') { d.layout.marginTop = 2.54; c.req = '上边距已修正为 2.54cm'; }
       if (c.id === 'lc-2') { d.layout.lineHeight = 1.5; c.req = '正文行距已修正为 1.5 倍'; }
+      markDownstreamNeedsReview(p, 5);
       toast('已修正「' + c.name + '」，正文 0 字变更', 'ok'); render();
     }
     return;
   }
-  if (act === 's5-toggle-seal') { d.layout.showSealBox = !d.layout.showSealBox; render(); return; }
+  if (act === 's5-toggle-seal') { d.layout.showSealBox = !d.layout.showSealBox; markDownstreamNeedsReview(p, 5); render(); return; }
   if (act === 'open-diff-modal') { showDiffModal(); return; }
   if (act === 's5-export-draft') {
     openModal(`
@@ -4164,13 +4682,21 @@ document.addEventListener('click', (e) => {
 
   // Stage 6 actions
   if (act === 's6-sel') { d.selectedReviewId = btn.dataset.id; render(); return; }
+  if (act === 'return-stage-6') {
+    d.returnToStage6 = false;
+    d.currentStage = 6;
+    render(); return;
+  }
   if (act === 's6-jump') {
     closeModal();
     const s = Number(btn.dataset.stage), tid = btn.dataset.target;
     d.currentStage = s;
-    if (s === 2) d.selectedMatchId = tid;
-    if (s === 4) d.selectedChapterId = tid;
-    toast('已一键回跳至阶段 ' + s + ' 对应位置，整改后可返回阶段 6 复核', 'ok');
+    d.returnToStage6 = true;
+    if (s === 2 && tid) d.selectedMatchId = tid;
+    if (s === 3) d.selectedOutlineId = d.outline[0] ? d.outline[0].id : null;
+    if (s === 4 && tid) d.selectedChapterId = tid;
+    if (s === 5) d.layout.previewTab = 'cover';
+    toast('已回跳至阶段 ' + s + '，改完并重新确认后可点顶部蓝条返回阶段 6 复核', 'ok');
     render(); return;
   }
   if (act === 'open-waiver-modal') { showWaiverModal(btn.dataset.id, btn.dataset.title); return; }
@@ -4189,8 +4715,15 @@ document.addEventListener('click', (e) => {
   }
   if (act === 'open-final-export') { showFinalExportModal(); return; }
   if (act === 'confirm-final-export') {
+    const expDocx = document.getElementById('exp-docx') && document.getElementById('exp-docx').checked;
+    const expPdf = document.getElementById('exp-pdf') && document.getElementById('exp-pdf').checked;
+    if (!expDocx && !expPdf) {
+      toast('请至少勾选一种导出格式（.docx 或 .pdf）后再确认导出', 'err');
+      return;
+    }
+    const fmtLabel = expDocx && expPdf ? '.docx+.pdf' : expDocx ? '.docx' : '.pdf';
     d.stages[6] = 'confirmed';
-    const fname = p.code + '-定稿标书包(.docx+.pdf).zip';
+    const fname = p.code + '-定稿标书包(' + fmtLabel + ').zip';
     d.exportedFiles = [fname, '未闭环风险自查提示页.pdf', '终审与豁免审计快照.json'];
     if (!APP.historyBids.some(h => h.code === p.code)) {
       const today = new Date().toISOString().slice(0, 10);
@@ -4212,7 +4745,7 @@ document.addEventListener('click', (e) => {
     }
     addAudit('终审通过并导出定稿', p.code, '固化定稿快照并导出 ' + fname + '，同步沉淀至历史投标书库');
     closeModal();
-    toast('定稿标书已导出并同步沉淀至「历史投标书库」！请由人工前往原电子招投标平台交标', 'ok');
+    toast('定稿标书（' + fmtLabel + '）已导出并同步沉淀至「历史投标书库」！请由人工前往原电子招投标平台交标', 'ok');
     render(); return;
   }
 
@@ -4316,15 +4849,18 @@ document.addEventListener('click', (e) => {
   // Rule config save
   if (act === 'save-rule-config') {
     const days = parseInt(document.getElementById('rc-days').value, 10);
-    if (!days || days < 1 || days > 365) { toast('预警天数须在 1–365 天之间', 'err'); return; }
+    if (!days || days < 1 || days > 730) { toast('预警天数须在 1–730 天之间', 'err'); return; }
     APP.ruleConfig.certWarnDays = days;
     APP.ruleConfig.starSymbols = (document.getElementById('rc-stars').value || '*, ★, ▲').trim();
     APP.ruleConfig.limitWarnPct = parseInt(document.getElementById('rc-lim').value, 10) || 95;
     const pagesEl = document.getElementById('rc-pages');
     if (pagesEl && pagesEl.value.trim()) APP.ruleConfig.requiredContractPages = pagesEl.value.trim();
+    recomputeKbStatuses();
+    APP.projects.forEach(pr => { if (!pr.archived) recomputePricing(pr.data); });
     const activeCnt = APP.projects.filter(x => !x.archived).length;
-    addAudit('修改校验规则并重算', 'rule_configs', '预警天数=' + days + '，星号集=' + APP.ruleConfig.starSymbols + '，已对 ' + activeCnt + ' 个进行中项目一键重算');
-    toast('规则配置已保存，并已对 ' + activeCnt + ' 个进行中项目完成确定性一键重算', 'ok');
+    const expiringNow = APP.kbItems.filter(k => k.status === 'expiring').length;
+    addAudit('修改校验规则并重算', 'rule_configs', '预警天数=' + days + '，星号集=' + APP.ruleConfig.starSymbols + '，重算后知识库临期预警 ' + expiringNow + ' 项');
+    toast('规则配置已保存并完成确定性一键重算（临期预警 ' + expiringNow + ' 项，覆盖 ' + activeCnt + ' 个进行中项目）', 'ok');
     showGovernanceModal('rules');
     render();
     return;
@@ -4399,60 +4935,116 @@ document.addEventListener('input', (e) => {
   if (key === 'proj-search') { APP.projSearch = el.value; render(); return; }
   if (key === 'kb-search') { APP.kbSearch = el.value; render(); return; }
   if (key === 'hb-search') { APP.hbSearch = el.value; render(); return; }
-  if (key === 's2-total-price') {
-    d.totalPriceWan = parseFloat(el.value) || 0;
-    const pm = d.matches.find(m => m.id === 'm-price');
-    if (pm) {
-      if (d.totalPriceWan > d.maxLimitWan) {
-        pm.risk = 'red'; pm.title = '总报价 ' + d.totalPriceWan.toFixed(2) + ' 万超过最高限价 ' + d.maxLimitWan.toFixed(2) + ' 万（废标阻断！）';
-      } else {
-        pm.risk = 'green'; pm.title = '总报价 ' + d.totalPriceWan.toFixed(2) + ' 万 ≤ 最高限价 ' + d.maxLimitWan.toFixed(2) + ' 万；零整比 = 1.14';
-      }
+  if (key === 's2-pi-qty') {
+    const it = (d.pricingItems || []).find(x => x.id === el.dataset.id);
+    if (it) {
+      it.qty = Math.max(0, parseFloat(el.value) || 0);
+      recomputePricing(d);
+      markDownstreamNeedsReview(p, 2);
+      render();
     }
-    render(); return;
+    return;
+  }
+  if (key === 's2-pi-unit') {
+    const it = (d.pricingItems || []).find(x => x.id === el.dataset.id);
+    if (it) {
+      it.unitPriceWan = Math.max(0, parseFloat(el.value) || 0);
+      recomputePricing(d);
+      markDownstreamNeedsReview(p, 2);
+      render();
+    }
+    return;
   }
   if (key === 's2-bench-price') { d.assumedBenchmarkWan = parseFloat(el.value) || 1; render(); return; }
   if (key === 's3-title') {
     const o = d.outline.find(x => x.id === el.dataset.id);
-    if (o) { o.title = el.value; render(); }
+    if (o) { o.title = el.value; markDownstreamNeedsReview(p, 3); render(); }
     return;
   }
   if (key === 's4-content') {
     const ch = d.chapters.find(c => c.id === el.dataset.id);
-    if (ch) { ch.content = el.value; ch.confirmed = false; }
+    if (ch) { ch.content = el.value; ch.confirmed = false; ch._dirty = true; }
     return;
   }
   if (key === 's5-margin-top') {
     d.layout.marginTop = parseFloat(el.value) || 2.54;
     const c = d.layout.checks.find(x => x.id === 'lc-1');
     if (c) { c.ok = Math.abs(d.layout.marginTop - 2.54) < 0.01; c.req = '上边距须为 2.54cm（当前 ' + d.layout.marginTop.toFixed(2) + 'cm）'; }
+    markDownstreamNeedsReview(p, 5);
     render(); return;
   }
   if (key === 's5-font') {
     d.layout.fontLabel = el.value;
     d.layout.fontFamily = el.value === '黑体' ? 'SimHei, "PingFang SC", sans-serif' : el.value === '仿宋' ? 'FangSong, "STFangsong", serif' : 'SimSun, "Songti SC", serif';
+    markDownstreamNeedsReview(p, 5);
     render(); return;
   }
   if (key === 's5-lh') {
     d.layout.lineHeight = parseFloat(el.value) || 1.5;
     const c = d.layout.checks.find(x => x.id === 'lc-2');
     if (c) { c.ok = Math.abs(d.layout.lineHeight - 1.5) < 0.01; c.req = '招标要求 1.5 倍行距（当前 ' + d.layout.lineHeight + ' 倍）'; }
+    markDownstreamNeedsReview(p, 5);
     render(); return;
   }
 });
 
 document.addEventListener('change', (e) => {
+  if (e.target && e.target.dataset && e.target.dataset.uploadSlot) {
+    const slot = e.target.dataset.uploadSlot;
+    const file = e.target.files && e.target.files[0];
+    if (file) validateAndSetUploadFile(slot, file, e.target.dataset.accept, e.target.dataset.maxMb);
+    return;
+  }
+  if (e.target && e.target.dataset && e.target.dataset.input === 's4-content') {
+    const p = curProject();
+    const ch = p.data.chapters.find(c => c.id === e.target.dataset.id);
+    if (ch && ch._dirty) {
+      setTimeout(() => {
+        if (ch._dirty) {
+          markDownstreamNeedsReview(p, 4);
+          render();
+        }
+      }, 180);
+    }
+    return;
+  }
   if (e.target && e.target.dataset && e.target.dataset.input === 'switch-project') {
     APP.activeProjectId = e.target.value;
     APP.view = 'workspace';
     render();
     return;
   }
-  if (e.target.name === 's2-act' || e.target.name === 'pkg-opt') {
+  if (e.target.name === 's2-act' || e.target.name === 'pkg-opt' || e.target.name === 'arch-mode') {
     document.querySelectorAll('.radio-opt').forEach(opt => {
       const r = opt.querySelector('input[type="radio"]');
       if (r && r.name === e.target.name) opt.classList.toggle('selected', r.checked);
     });
+    if (e.target.name === 's2-act') {
+      const picker = document.getElementById('s2-history-picker');
+      if (picker) picker.style.display = e.target.value === 'referenced_history' ? 'block' : 'none';
+    }
+    if (e.target.name === 'arch-mode') {
+      const ow = document.getElementById('arch-outcome-wrap');
+      if (ow) ow.style.display = e.target.value === 'offline_submitted' ? 'block' : 'none';
+    }
+  }
+});
+
+document.addEventListener('dragover', (e) => {
+  const dz = e.target.closest && e.target.closest('[data-drop-slot]');
+  if (dz) { e.preventDefault(); dz.classList.add('dragover'); }
+});
+document.addEventListener('dragleave', (e) => {
+  const dz = e.target.closest && e.target.closest('[data-drop-slot]');
+  if (dz) dz.classList.remove('dragover');
+});
+document.addEventListener('drop', (e) => {
+  const dz = e.target.closest && e.target.closest('[data-drop-slot]');
+  if (dz) {
+    e.preventDefault();
+    dz.classList.remove('dragover');
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) validateAndSetUploadFile(dz.dataset.dropSlot, file, dz.dataset.accept, dz.dataset.maxMb);
   }
 });
 
@@ -4470,6 +5062,8 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+recomputeKbStatuses();
+APP.projects.forEach(pr => recomputePricing(pr.data));
 render();
 })();
 </script>
