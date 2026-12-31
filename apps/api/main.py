@@ -12,6 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 
+from apps.api.clients.deepseek_extract import isolated, private_names
 from apps.api.domain.anchors import MemberSession
 from apps.api.domain.authoring import Author
 from apps.api.domain.layouts import Renderer
@@ -24,6 +25,7 @@ from apps.api.domain.tenders import Extractor, Splitter
 from apps.api.routers import health, preview
 from apps.api.routers.schemas import error_response
 from apps.api.services.preview import Failure, PreviewError, PreviewService
+from apps.api.services.screening import Screening
 
 _LOG = logging.getLogger(__name__)
 _LOCAL_ORIGIN = "http://127.0.0.1:8000"
@@ -260,4 +262,5 @@ def _workbench(origin: str) -> FastAPI:
         redirect_slashes=False,
     )
     application.state.origin = origin
+    application.state.screening = Screening(isolated, private_names)
     return application

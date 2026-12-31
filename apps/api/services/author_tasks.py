@@ -14,6 +14,7 @@ from apps.api.domain.online import Online
 from apps.api.domain.operations import owner
 from apps.api.domain.planning import category, combine, mapping
 from apps.api.domain.records import Database, Receipt, Transaction
+from apps.api.domain.tenders import Tender
 from apps.api.domain.versions import check_version
 from apps.api.domain.workflow import Actor
 from apps.api.domain.writing import brief, inspect_draft, suggestion
@@ -38,6 +39,7 @@ from apps.api.services.library_lease import LeaseLost, LeaseWatch
 from apps.api.services.match_state import bindings, evidence
 from apps.api.services.outbound import Run, Scope, failure_message
 from apps.api.services.retrieval import embed
+from apps.api.services.screening import Screening, protected
 from apps.api.services.skill_calls import Writing
 
 _LOG = logging.getLogger(__name__)
@@ -57,6 +59,7 @@ class Tools:
     author: Author | None
     embedder: Embedder | None
     online: Online | None = None
+    screening: Screening | None = None
 
 
 @dataclass(frozen=True)
@@ -190,6 +193,13 @@ def _route(db: Database, actor: Actor, tools: Tools, claim: Claim) -> tuple[Tool
     return tools, run
 
 
+def _protect(tools: Tools, author: Author, ctx: Context) -> tuple[Author, Tender]:
+    if not isinstance(author, Writing):
+        return author, ctx.source.tender
+    tender, names = protected(tools.screening, ctx.source.project, ctx.source.tender)
+    return replace(author, run=replace(author.run, private_names=names)), tender
+
+
 def _run(db: Database, actor: Actor, tools: Tools, claim: Claim, watch: LeaseWatch) -> Book:
     author = tools.author
     if author is None:
@@ -198,10 +208,11 @@ def _run(db: Database, actor: Actor, tools: Tools, claim: Claim, watch: LeaseWat
     if book.task == PLAN:
         with scoped(db, actor) as tx:
             ctx = _check(tx, claim)
-            scope = mapping(book, ctx.source.tender, ctx.matched, ctx.assets)
+        author, tender = _protect(tools, author, ctx)
+        scope = mapping(book, tender, ctx.matched, ctx.assets)
         watch.check()
         if isinstance(author, Writing):
-            author = replace(author, points=skill_points.plan(book, ctx.source.tender, scope))
+            author = replace(author, points=skill_points.plan(book, tender, scope))
         items = author.plan(scope.roots, scope.scores)
         updated = combine(book, scope, items)
         validate(updated.nodes, updated.nodes, ctx.fixed, ctx.scores, ctx.assets, True)
@@ -219,13 +230,16 @@ def _run(db: Database, actor: Actor, tools: Tools, claim: Claim, watch: LeaseWat
             selected = {ref.id for ref in node.assets}
             materials = tuple(m for m in ctx.matched.materials if m.id in selected)
             entries = bindings(ctx.source, materials, lock=False)
-            points = skill_points.chapter(node, ctx.source.tender, ctx.matched, entries)
-            author = replace(author, points=points)
+    author, tender = _protect(tools, author, ctx)
+    if isinstance(author, Writing):
+        points = skill_points.chapter(node, tender, ctx.matched, entries)
+        info = replace(info, scores=tuple(p.ref for p in points if p.kind == "requirement"))
+        author = replace(author, points=points)
     watch.check()
     value, issues = inspect_draft(
         author.draft(info),
         info,
-        ctx.source.tender,
+        tender,
         node=node if isinstance(author, Writing) else None,
     )
     watch.check()

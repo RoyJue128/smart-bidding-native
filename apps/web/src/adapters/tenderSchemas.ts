@@ -16,6 +16,7 @@ const BOX = z
   .strictObject({ x0: z.number(), y0: z.number(), x1: z.number(), y1: z.number() })
   .refine(isPageBox)
 const KEY = z.enum(Object.keys(TABLES) as (keyof typeof TABLES)[])
+const LOCAL_NOTICE = '仅本机处理，请对照原文单条复核。'
 const CLAUSE = z
   .strictObject({
     id: TOKEN,
@@ -37,12 +38,22 @@ const CLAUSE = z
     critical: z.boolean(),
     star: z.boolean(),
     source: z.enum(['rule', 'ai']),
+    isolated: z.boolean().exactOptional(),
     text: z.string(),
     original: z.string(),
     confirmed: z.boolean(),
     template: z.string(),
     fields: z.array(z.string()),
   })
+  .refine(
+    (row) =>
+      !row.isolated ||
+      (row.source === 'rule' &&
+        row.confidence === null &&
+        row.risk !== 'green' &&
+        row.text === LOCAL_NOTICE &&
+        row.original === LOCAL_NOTICE),
+  )
   .refine((row) => row.uncertain || !!(row.page && row.bbox))
   .refine((row) => row.table !== 'templates' || row.source === 'rule') satisfies z.ZodType<Clause>
 

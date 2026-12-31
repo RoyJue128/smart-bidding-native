@@ -4,7 +4,7 @@
 
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -110,6 +110,61 @@ def entries(stack: Stack, group: Group) -> list[Entry]:
         ]
 
 
+_CONDITION = ("故障响应时间不超过2小时",)
+_GOALS = ("培训服务方案", "设备巡检方案")
+_QUESTIONS = ("上调后如何核对", "下调后如何核对", "核对哪些条款")
+
+
+def _private(value: object, permit: tuple[str, ...] = ()) -> None:
+    rendered = json.dumps(value, ensure_ascii=False)
+    assert not any(fragment in rendered for fragment in _FORBID if fragment not in permit)
+
+
+def _sentence(row: object, keys: set[str], permit: tuple[str, ...], limit: int = 512) -> None:
+    assert isinstance(row, dict) and set(row) == keys | {"sentence"}
+    text = row["sentence"]
+    assert isinstance(text, str) and 0 < len(text.strip()) <= len(text) <= limit
+    _private(text, permit)
+    _private({k: v for k, v in row.items() if k != "sentence"})
+
+
+def verify_fields(skill: str, data: Mapping[str, object]) -> None:
+    """只在对应业务句中放行这次任务的要求、目标和问题，其他位置仍用整份禁止清单。"""
+    assert set(data) - {"points"} == _SHAPES[skill]
+    rest = dict(data)
+    if skill == "tender-clause-extract":
+        facts = rest.pop("facts")
+        assert isinstance(facts, list) and 0 < len(facts) <= 128
+        for row in facts:
+            _sentence(row, {"ref", "cue", "topics"}, _CONDITION)
+    if skill == ASK:
+        _sentence(rest.pop("question"), {"topics", "intent"}, _QUESTIONS, 1000)
+    if "points" in rest:
+        points = rest.pop("points")
+        assert (
+            isinstance(points, list)
+            and points
+            and skill
+            in {
+                ASK,
+                "outline-planner",
+                "section-draft-writer",
+                "gap-remediation-advisor",
+                "deviation-table-draft",
+            }
+        )
+        for point in points:
+            assert isinstance(point, dict)
+            keys = {"kind", "ref", "terms"} | ({"condition"} & point.keys())
+            kind = point["kind"]
+            assert kind in {"title", "evidence", "requirement", "parameter"}
+            if kind == "title":
+                assert skill in {"section-draft-writer", "outline-planner"}
+            allow = {"title": _GOALS, "requirement": _CONDITION}.get(kind, ())
+            _sentence(point, keys, allow)
+    _private(rest)
+
+
 def inspect(stack: Stack, group: Group, stub: Stub) -> Callable[[bytes], bool]:
     """替身只检查摘要结构，不保存请求体。校验失败一律拒绝并让场景失败。"""
 
@@ -118,24 +173,13 @@ def inspect(stack: Stack, group: Group, stub: Stub) -> Callable[[bytes], bool]:
         envelope = json.loads(packet["messages"][1]["content"])
         skill = envelope["skill"]
         data = envelope["data"]
-        sanitized = json.dumps(data, ensure_ascii=False)
+        verify_fields(skill, data)
         rows = entries(stack, group)
         current = rows[-1]
         assert len(rows) == 2 * stub.attempts - 1
         assert current.status == "started" and current.redacted
         assert (current.skill, current.model) == (skill, packet["model"])
-        assert set(data) - {"points"} == _SHAPES[skill]
         points = data.get("points", [])
-        if "points" in data:
-            assert points and skill in {
-                ASK,
-                "outline-planner",
-                "section-draft-writer",
-                "gap-remediation-advisor",
-                "deviation-table-draft",
-            }
-            assert all(set(p) - {"condition"} == {"kind", "ref", "terms"} for p in points)
-        assert not any(fragment in sanitized for fragment in _FORBID)
         if skill == ASK:
             assert data["stage"] == current.stage
             assert data["question"]["topics"] and data["question"]["intent"]

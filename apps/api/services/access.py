@@ -4,6 +4,7 @@ from dataclasses import replace
 
 from apps.api.domain.errors import BusinessError as BusinessError
 from apps.api.domain.errors import Code as Code
+from apps.api.domain.online import INPUT_HINT
 from apps.api.domain.operations import FileObjects, PrivateStorage
 from apps.api.domain.records import Database as Database
 from apps.api.domain.records import Job as Job
@@ -23,16 +24,27 @@ def list_projects(db: Database, actor: Actor, keyword: str, status: str) -> list
         return tx.projects(keyword, status)
 
 
+def _display(job: Job) -> Job:
+    if (
+        job.kind in {"tender_package", "tender_addendum"}
+        and job.status == "failed"
+        and job.progress == 10
+        and job.step == INPUT_HINT
+    ):
+        return replace(job, step="部分条款未能安全处理，请重试原任务并核对待复核条款。")
+    return job
+
+
 def list_jobs(db: Database, actor: Actor) -> list[Job]:
     """输入有效成员，返回本组织任务，停用抛 SESSION。"""
     with scoped(db, actor) as tx:
-        return tx.jobs()
+        return [_display(job) for job in tx.jobs()]
 
 
 def get_job(db: Database, actor: Actor, identifier: int) -> Job:
     """按任务号读取进度，越权抛 DENIED。"""
     with scoped(db, actor) as tx:
-        return tx.job(identifier)
+        return _display(tx.job(identifier))
 
 
 def records(db: Database, actor: Actor, outbound: bool, days: int) -> list[Record]:

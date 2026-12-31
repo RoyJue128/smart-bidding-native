@@ -4,7 +4,7 @@ from base64 import b64encode
 from dataclasses import dataclass
 from hashlib import sha256
 
-from apps.api.domain.clauses import TABLES
+from apps.api.domain.clauses import LOCAL_NOTICE, TABLES
 from apps.api.domain.errors import BusinessError, Code
 from apps.api.domain.records import Database
 from apps.api.domain.tenders import Clause, Document, Package, Tender
@@ -45,6 +45,7 @@ class Row:
     confirmed: bool
     template: str
     fields: tuple[str, ...]
+    isolated: bool = False
 
 
 @dataclass(frozen=True)
@@ -87,8 +88,8 @@ def _row(state: Tender, item: Clause) -> Row:
         item.id,
         item.id,
         item.document,
-        line.chapter,
-        line.number,
+        "" if item.isolated else line.chapter,
+        "" if item.isolated else line.number,
         line.page,
         box,
         line.uncertain,
@@ -100,11 +101,12 @@ def _row(state: Tender, item: Clause) -> Row:
         item.critical,
         item.star,
         item.source,
-        item.text,
-        line.text,
+        LOCAL_NOTICE if item.isolated else item.text,
+        LOCAL_NOTICE if item.isolated else line.text,
         item.confirmed,
-        line.template,
-        line.fields,
+        "" if item.isolated else line.template,
+        () if item.isolated else line.fields,
+        item.isolated,
     )
 
 

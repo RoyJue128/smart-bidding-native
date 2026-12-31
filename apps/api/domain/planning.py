@@ -7,6 +7,7 @@ from hashlib import sha256
 from apps.api.domain.authoring import Book, Node, Proposal, Root, Score, Section
 from apps.api.domain.coverage import MAX_NODES
 from apps.api.domain.errors import BusinessError, Code
+from apps.api.domain.grounding import unsupported, without_numbering
 from apps.api.domain.matches import Evidence, Matching
 from apps.api.domain.tenders import Tender
 
@@ -17,7 +18,10 @@ _CATEGORIES = (
     ("technical", "技术|设备|性能|参数|材质|算法|接口|软件|功率|抗风|兼容"),
     ("business", "商务|支付|交付|偏差|偏离"),
 )
-_TITLE = re.compile("[一-鿿]{1,60}")
+_TITLE = re.compile(
+    r"(?:[一-鿿 （）、：()·—/-]|CA|PDF|DOCX|OCR|ISO|IEC|GB|API|IT|AI|XML|USB|URL|Diff)+",
+    re.IGNORECASE | re.ASCII,
+)
 
 
 @dataclass(frozen=True)
@@ -39,7 +43,8 @@ def category(text: str) -> str:
 
 def mapping(book: Book, tender: Tender, matched: Matching, assets: tuple[Evidence, ...]) -> Mapping:
     """按当前未覆盖项和同锚点材料构造本轮映射。无有效匹配材料时给空集合。"""
-    top = tuple(n for n in book.nodes if not n.parent)
+    isolated = {row.id for row in tender.clauses if row.isolated}
+    top = tuple(n for n in book.nodes if not n.parent and n.anchor not in isolated)
     roots = tuple(Root(f"r{i}", category(n.title)) for i, n in enumerate(top, 1))
     parents = {root.ref: n.id for root, n in zip(roots, top, strict=True)}
     mapped = {s for node in book.nodes for s in node.scores}
@@ -48,7 +53,12 @@ def mapping(book: Book, tender: Tender, matched: Matching, assets: tuple[Evidenc
     scores: list[Score] = []
     anchors: dict[str, str] = {}
     for clause in tender.clauses:
-        if clause.table != "scoring" or clause.id in mapped or clause.id in anchors.values():
+        if (
+            clause.isolated
+            or clause.table != "scoring"
+            or clause.id in mapped
+            or clause.id in anchors.values()
+        ):
             continue
         key = f"s{len(scores) + 1}"
         anchors[key] = clause.id
@@ -66,7 +76,13 @@ def _valid(item: Proposal, known: dict[str, str]) -> None:
         raise BusinessError(Code.BAD)
     if item.ref in known or type(item.parent) is not str or item.parent not in known:
         raise BusinessError(Code.BAD)
-    if type(item.title) is not str or not _TITLE.fullmatch(item.title):
+    if (
+        type(item.title) is not str
+        or not 1 <= len(item.title) <= 60
+        or not re.search("[一-鿿]", item.title)
+        or not _TITLE.fullmatch(without_numbering(item.title))
+        or unsupported(without_numbering(item.title))
+    ):
         raise BusinessError(Code.BAD)
     for values in (item.scores, item.assets):
         if (

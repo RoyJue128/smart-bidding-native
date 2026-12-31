@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from apps.api.clients.authoring import OfflineAuthor
 from apps.api.clients.deepseek_guard import prose
+from apps.api.clients.deepseek_names import Names
 from apps.api.clients.deepseek_points import POINT_PROMPT, Context, context
 from apps.api.clients.deepseek_wire import Calls, decode
 from apps.api.domain.authoring import Brief, Issue, Proposal, Root, Score
@@ -23,7 +24,7 @@ _DRAFT_LIMIT = 4000
 _ALIAS = re.compile(r"[rasph][1-9][0-9]{0,5}")
 _PLAN_PROMPT = (
     '根据一级目录类别及评分项设计二三级大纲。仅返回 {"nodes":[{"ref":"n1","parent":"r1",'
-    '"title":"技术响应","scores":["s1"],"assets":["a1"]}]}。标题为纯汉字，最多六十字。'
+    '"title":"技术响应","scores":["s1"],"assets":["a1"]}]}。标题用中文，最多六十字。'
     "节点按顺序从n1连续编号，父项只能是同类一级目录或该目录已生成的二级节点。"
     "无同类根可选general，否则不映射。评分项最多使用一次，原样沿用对应材料列表，"
     "仅同列表可合并，分组节点两列表均为空。没有可映射评分项返回空列表。"
@@ -94,7 +95,7 @@ def _outline(
     groups: set[str] = set()
     result = []
     for index, node in enumerate(nodes, 1):
-        if node.ref != f"n{index}" or not re.fullmatch("[一-鿿]{1,60}", node.title):
+        if node.ref != f"n{index}" or not 1 <= len(node.title) <= 60:
             raise BusinessError(Code.BAD)
         prose(node.title, 60)
         if node.parent in parents:
@@ -139,6 +140,7 @@ def _draft(raw: bytes, brief: Brief, scope: Context) -> str:
 class AuthorSkills:
     _calls: Calls
     _points: tuple[Point, ...] = field(default=(), repr=False)
+    _names: Names = field(default=Names(), repr=False)
 
     def plan(self, roots: tuple[Root, ...], scores: tuple[Score, ...]) -> tuple[Proposal, ...]:
         """以匿名章节和评分映射生成候选大纲，输入、绑定或网关异常抛业务错误。"""
@@ -153,6 +155,7 @@ class AuthorSkills:
                 "title": tuple(r.ref for r in roots),
                 "requirement": tuple(s.ref for s in scores),
             },
+            names=self._names,
         )
         facts = scope.extend(
             {
@@ -177,6 +180,7 @@ class AuthorSkills:
                 "evidence": brief.assets,
                 "parameter": ("t1", "t2", "t3") if brief.category == "technical" else (),
             },
+            names=self._names,
             quote=True,
         )
         scope.parameters(brief.facts)

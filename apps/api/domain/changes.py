@@ -48,6 +48,8 @@ def _heading(item: Clause) -> bool:
 
 
 def _compare(original: tuple[Clause, ...], item: Clause) -> Delta | None:
+    if item.isolated:
+        return Delta("uncertain", None, item)
     if _heading(item):
         return None
     line = item.line
@@ -63,7 +65,7 @@ def _compare(original: tuple[Clause, ...], item: Clause) -> Delta | None:
         for old in original
         if old.line.number.strip() == line.target.strip() and old.line.package == line.package
     ]
-    if len(targets) != 1 or targets[0].line.uncertain:
+    if len(targets) != 1 or targets[0].line.uncertain or targets[0].isolated:
         return pending
     old = targets[0]
     if line.action == "replace" and old.line.text.strip() == line.text.strip():

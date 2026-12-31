@@ -10,6 +10,7 @@ from apps.api.domain.operations import owner
 from apps.api.domain.records import Job, Project, Receipt, Transaction
 from apps.api.domain.tenders import Extractor, Splitter, Tender, Tenders
 from apps.api.domain.workflow import States, after_change
+from apps.api.services.screening import Screening
 
 TASKS = {"tender_scan": "scanning", "tender_package": "decomposing", "tender_addendum": "updating"}
 
@@ -21,6 +22,7 @@ class Inputs:
     splitter: Splitter | None
     extractor: Extractor | None
     online: Online | None = None
+    screening: Screening | None = None
 
 
 def port(unit: Transaction) -> Tenders:

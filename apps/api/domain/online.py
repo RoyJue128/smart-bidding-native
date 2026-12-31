@@ -13,6 +13,7 @@ type Model = Literal["deepseek-flash", "deepseek-v4-pro"]
 DEFAULT_MODEL: Model = "deepseek-flash"
 MODELS: tuple[Model, ...] = (DEFAULT_MODEL, "deepseek-v4-pro")
 ASK = "assistant-message"
+INPUT_HINT = "无法安全脱敏或提取业务要点，请去除敏感信息和指令后重试。"
 type Outcome = Literal["succeeded", "failed", "rejected", "timeout"]
 
 

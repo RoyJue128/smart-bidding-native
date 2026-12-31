@@ -12,6 +12,7 @@ from apps.api.domain.tenders import Candidate, Clause, Line
 TABLES = ("metadata", "redlines", "scoring", "qualification", "supply", "templates")
 SECTIONS = tuple(f"sec-{number:02}" for number in range(1, 13))
 MINIMUM = 85
+LOCAL_NOTICE = "仅本机处理，请对照原文单条复核。"
 HARD = re.compile(r"废标|否决|无效(投标|标书)|投标无效|不予受理|实质性|不得偏离|取消投标资格")
 STAR = re.compile(r"(?<![0-9*])\*(?!\*)|(?<!\*)\*(?![\d*])")
 _SINGLE = (
@@ -145,7 +146,8 @@ def build(
 def individual(item: Clause) -> bool:
     """输入条款，返回是否要求逐条确认。分数不合法时抛 BAD。"""
     return (
-        item.critical
+        item.isolated
+        or item.critical
         or item.star
         or item.risk == "red"
         or item.line.uncertain
@@ -172,8 +174,14 @@ def _revise(item: Clause, mode: str, edits: dict[str, str]) -> Clause:
         return replace(item, confirmed=False)
     if item.line.uncertain or item.line.page is None or item.line.bbox is None:
         raise BusinessError(Code.TENDER)
+    if item.isolated:
+        if edits:
+            raise BusinessError(Code.BAD)
+        return replace(item, confirmed=True)
     value = edits.get(item.id, item.text).strip()
-    if not value or "\x00" in value or (item.id in edits and len(value) > 4000):
+    if item.id in edits and (len(value) > 4000 or LOCAL_NOTICE in "".join(value.split())):
+        raise BusinessError(Code.BAD)
+    if not value or "\x00" in value:
         raise BusinessError(Code.BAD)
     return replace(item, confirmed=True, text=value)
 
@@ -189,6 +197,8 @@ def review(
         raise BusinessError(Code.BAD)
     if edits and (mode != "single" or set(edits) != wanted):
         raise BusinessError(Code.BAD)
+    if mode == "batch" and any(item.id in wanted and item.isolated for item in items):
+        return items, ()
     changed = []
     result = []
     for item in items:

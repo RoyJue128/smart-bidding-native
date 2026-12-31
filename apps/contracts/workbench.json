@@ -15796,6 +15796,11 @@
             },
             "type": "array",
             "title": "Fields"
+          },
+          "isolated": {
+            "type": "boolean",
+            "title": "Isolated",
+            "default": false
           }
         },
         "type": "object",

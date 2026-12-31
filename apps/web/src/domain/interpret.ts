@@ -26,6 +26,8 @@ export interface Candidate {
   critical: boolean
   risk: 'red' | 'amber' | 'green'
   confidence: string | null
+  // 旧回执缺省按未隔离处理，不能用空置信度推断。
+  readonly isolated?: boolean
 }
 const AUTO_MINIMUM = 85
 
@@ -55,7 +57,10 @@ export function batchPlan(rows: Candidate[]) {
   for (const row of rows) {
     if (row.confirmed) continue
     const low = lowConfidence(row.confidence)
-    const list = row.critical || row.star || row.uncertain || row.risk === 'red' || low ? manual : eligible
+    const list =
+      row.isolated || row.critical || row.star || row.uncertain || row.risk === 'red' || low
+        ? manual
+        : eligible
     list.push(row.id)
   }
   return { eligible, manual }

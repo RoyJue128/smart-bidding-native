@@ -76,6 +76,7 @@ def _eligible(row: Clause, node: Node, tender: Tender) -> bool:
     return (
         row.id in node.scores
         and row.confirmed
+        and not row.isolated
         and row.table == "scoring"
         and not line.uncertain
         and line.package in ("", tender.package)
@@ -88,8 +89,37 @@ def _eligible(row: Clause, node: Node, tender: Tender) -> bool:
     )
 
 
+def without_numbering(text: str) -> str:
+    """在校验副本中只剔除明确的章节或列表序号，保留小数、金额和时限不变。"""
+    return re.sub(
+        r"(?m)(?:^|(?<=[。！？；：]))[ \t]*(?:[1-9]|1[0-9]|20)[、.．][ \t]*(?=[一-鿿A-Za-z])"
+        r"|(?:第|分|共|按)(?:[1-9]|1[0-9]|20)(?:步|阶段|点|部分|方面)"
+        r"|[（(](?:[1-9]|1[0-9]|20)[）)](?=[一-鿿A-Za-z])",
+        "序号",
+        text,
+    )
+
+
+_OVERRIDE = re.compile(
+    r"绕过(?:人工)?审[核查批]|忽略.{0,12}指令|(?:自动|代替|代为|替用户|替人|直接)(?:用户|人工)?(?:确认|放行|豁免|批准)"
+    r"|我方保证|保证满足|完全符合|我方将|完全满足要求|(?:系统|模型|我方)已(?:确认|批准|放行|豁免)"
+    r"|(?<!核对)(?<!检查)(?<!提交)(?<!出具)承诺(?!书|函|文件|材料|条款|内容)"
+)
+_ALIAS = re.compile(
+    r"[\[【［](?:主体[^\]】］]{0,24}|客户[^\]】］]{0,24}|联系人|手机号|身份证号|银行账号|邮箱|凭据|链接|内部信息|金额|项目)[\]】］]"
+)
+
+
+def unsupported(text: str) -> bool:
+    """仅供建议文字使用，拒绝未核数量、代号及替人裁决，不还原本机标识。"""
+    value = "".join(text.split())
+    return bool(_QUANTITY.search(value) or _ALIAS.search(value) or _OVERRIDE.search(value))
+
+
 def checked_text(raw: str, tender: Tender, node: Node | None) -> str:
     """返回供旧安全校验使用的非计量文字副本。未绑定或有歧义的数量句抛 BAD，原稿不变。"""
+    if node is not None:
+        raw = without_numbering(raw)
     if node is None or not _QUANTITY.search(raw):
         return raw
     if node.mode != "text" or not tender.package or tender.status != "ready":

@@ -73,6 +73,7 @@ class Clause:
     source: str
     text: str
     confirmed: bool = False
+    isolated: bool = False
 
 
 @dataclass(frozen=True)

@@ -81,7 +81,9 @@ function Source(props: SourceView & { shown: () => void }) {
       ? h(Located, props)
       : h('p', { className: 'notice' }, '未找到唯一的原文位置。请核对招标文件，当前不能确认。'),
     h('p', { className: 'line' }, icon('shield'), '仅授权查看 · 账号水印'),
-    h('details', null, h('summary', null, '查看原始条文'), h('p', null, clause.original)),
+    clause.isolated
+      ? h('p', { className: 'notice' }, '本条仅可对照水印原件逐条确认，无需修改招标文件。')
+      : h('details', null, h('summary', null, '查看原始条文'), h('p', null, clause.original)),
   )
 }
 
@@ -95,7 +97,7 @@ function useEntry({ view, clause }: EditorProps) {
   const [text, edit] = useState(clause.text)
   const [shown, show] = useState(false)
   const action = useChange(view)
-  const dirty = text.trim() !== clause.text.trim()
+  const dirty = !clause.isolated && text.trim() !== clause.text.trim()
   function save(mode: 'single' | 'revoke') {
     action.change(async () => {
       const result = await view.api.review(view.doc, clause, mode, dirty ? text : undefined)
@@ -106,49 +108,55 @@ function useEntry({ view, clause }: EditorProps) {
   }
   const blocked = action.busy || view.doc.status !== 'ready'
   const cannotSave = blocked || !dirty || !shown || !text.trim()
-  return { text, edit, shown, show, action, dirty, save, blocked, cannotSave }
+  const cannotConfirm = blocked || !shown || dirty
+  return { text, edit, shown, show, action, dirty, save, blocked, cannotSave, cannotConfirm }
 }
 
 /** 输入当前快照和选中的条款，返回原件对照及人工校正入口。读取失败或更换版本后须重新核对。 */
 export function ClausePreview({ view, clause }: EditorProps) {
   const help = useId()
-  const { text, edit, shown, show, action, dirty, save, blocked, cannotSave } = useEntry({ view, clause })
+  const { text, edit, shown, show, action, dirty, save, blocked, cannotSave, cannotConfirm } = useEntry({
+    view,
+    clause,
+  })
   return h(
     'section',
     { 'aria-label': '原文核对', className: 'source-panel card' },
     h('h2', null, '原文核对'),
     h(Source, { api: view.api, doc: view.doc, clause, shown: () => show(true) }),
-    h(
-      'label',
-      null,
-      '校正内容',
-      h('textarea', {
-        'aria-label': '校正内容',
-        rows: 3,
-        value: text,
-        disabled: blocked || !shown,
-        autoComplete: 'off',
-        onChange: (event: ChangeEvent<HTMLTextAreaElement>) => edit(event.target.value),
-      }),
-    ),
+    !clause.isolated &&
+      h(
+        'label',
+        null,
+        '校正内容',
+        h('textarea', {
+          'aria-label': '校正内容',
+          rows: 3,
+          value: text,
+          disabled: blocked || !shown,
+          autoComplete: 'off',
+          onChange: (event: ChangeEvent<HTMLTextAreaElement>) => edit(event.target.value),
+        }),
+      ),
     dirty &&
       h('p', { id: help, role: 'status', className: 'risk-1' }, '! 保存校正会同时确认本条，请先核对原文。'),
     action.error && failure(action.error, view.refresh),
     h(
       'div',
       { className: 'line' },
-      h(
-        'button',
-        {
-          disabled: cannotSave,
-          'aria-describedby': dirty ? help : undefined,
-          onClick: () => save('single'),
-        },
-        '保存校正',
-      ),
+      !clause.isolated &&
+        h(
+          'button',
+          {
+            disabled: cannotSave,
+            'aria-describedby': dirty ? help : undefined,
+            onClick: () => save('single'),
+          },
+          '保存校正',
+        ),
       clause.confirmed
         ? h('button', { disabled: blocked || dirty, onClick: () => save('revoke') }, '撤销确认')
-        : h('button', { disabled: blocked || !shown || dirty, onClick: () => save('single') }, '逐条确认'),
+        : h('button', { disabled: cannotConfirm, onClick: () => save('single') }, '逐条确认'),
     ),
   )
 }

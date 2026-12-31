@@ -1,11 +1,12 @@
 # 每个任务或问答独占一份授权快照。每次物理请求独立提交前账与终账。
 # 闸口失败不能按模型限流或超时降级；发送后只按已发事实结账，采用时另查权限。
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from uuid import UUID, uuid4
 
 from apps.api.domain.errors import BusinessError, Code
 from apps.api.domain.online import ASK, Outcome, Point, Skills
+from apps.api.domain.online import INPUT_HINT as INPUT_HINT
 from apps.api.domain.online import Online as Online
 from apps.api.domain.operations import Outbound, owner
 from apps.api.domain.records import Database, Settings, Transaction
@@ -43,7 +44,6 @@ class AccountingError(BusinessError):
 
 
 SETTING_HINT = "AI 设置已更新，请刷新后按新设置重试。"
-INPUT_HINT = "无法安全脱敏或提取业务要点，请去除敏感信息和指令后重试。"
 
 
 def failure_message(error: Exception) -> str:
@@ -114,6 +114,21 @@ class Ledger:
         self.status: Outcome | None = None
         self.blocked = False
 
+    @property
+    def private_names(self) -> tuple[str, ...]:
+        """仅向本机脱敏钩子提供禁发词，不参与台账或出站数据组装。"""
+        return self.run.private_names
+
+    @property
+    def public_titles(self) -> tuple[str, ...]:
+        """未获得独立的公开授权。文档不能自行授予权限。"""
+        return ()
+
+    @property
+    def public_companies(self) -> tuple[str, ...]:
+        """没有经独立认证的非客户企业授权。"""
+        return ()
+
     def _segment(self, batch: int) -> str:
         s = self.run.scope
         return f"v{s.revision}:s{s.stage}:j{s.job}:l{s.lease}:d{s.document}:p{self.part}:b{batch}"
@@ -183,6 +198,7 @@ class Run:
     online: Online | None
     mode: Settings | None
     model: str = ""
+    private_names: tuple[str, ...] = field(default=(), repr=False)
 
     @classmethod
     def start(cls, scope: Scope, online: Online | None) -> "Run":
