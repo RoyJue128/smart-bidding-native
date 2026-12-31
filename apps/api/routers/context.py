@@ -13,6 +13,7 @@ from apps.api.services.layout_tasks import Tools as LayoutTools
 from apps.api.services.match_tasks import Tools as MatchTools
 from apps.api.services.outbound import Online
 from apps.api.services.review_files import Tools as ReviewTools
+from apps.api.services.screening import Screening
 from apps.api.services.sessions import Session, Sessions
 from apps.api.services.tender_state import Inputs
 
@@ -52,6 +53,7 @@ class Context:
             request.app.state.storage, request.app.state.documents, request.app.state.embedder
         )
         state = request.app.state
+        self.screening: Screening = state.screening
         self.online: Online | None = state.online
         self.default_model: str = state.default_model
         self.rendering = LayoutTools(state.storage, state.renderer)
@@ -63,10 +65,17 @@ class Context:
             state.finalizer,
             self.online,
         )
-        self.writing = AuthorTools(state.author, state.embedder, self.online)
-        self.matching = MatchTools(state.embedder, state.advisor, state.sheets, self.online)
+        self.writing = AuthorTools(state.author, state.embedder, self.online, self.screening)
+        self.matching = MatchTools(
+            state.embedder, state.advisor, state.sheets, self.online, self.screening
+        )
         self.tenders = Inputs(
-            state.storage, state.documents, state.splitter, state.extractor, self.online
+            state.storage,
+            state.documents,
+            state.splitter,
+            state.extractor,
+            self.online,
+            self.screening,
         )
         self.actor: Actor = self.session.actor
         self.sessions: Sessions = request.app.state.sessions

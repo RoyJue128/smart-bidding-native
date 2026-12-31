@@ -11,7 +11,7 @@ from apps.api.domain.errors import BusinessError, Code
 from apps.api.domain.operations import owner
 from apps.api.domain.records import Database, Project, Transaction
 from apps.api.domain.tender_input import choose, validated
-from apps.api.domain.tenders import Document, Line, Split, Tender
+from apps.api.domain.tenders import Clause, Document, Line, Split, Tender
 from apps.api.domain.workflow import Actor, Stage, States
 from apps.api.services.access import bound_file, read_object
 from apps.api.services.addenda import finalize
@@ -20,6 +20,7 @@ from apps.api.services.catalog import library
 from apps.api.services.jobs import publishable
 from apps.api.services.library_lease import LeaseLost, LeaseWatch
 from apps.api.services.outbound import Run, Scope, failure_message
+from apps.api.services.screening import protected
 from apps.api.services.skill_calls import Chapters
 from apps.api.services.skills import classify
 from apps.api.services.tender_state import TASKS, Inputs, job_input, port, save_result
@@ -106,9 +107,36 @@ def _route(db: Database, actor: Actor, inputs: Inputs, claim: Claim) -> tuple[In
         doc.id,
     )
     run = Run.start(scope, inputs.online)
+    if run.online and inputs.screening is None:
+        raise BusinessError(Code.OFFLINE)
     if run.online and inputs.extractor:
         inputs = replace(inputs, extractor=Chapters(run, inputs.extractor))
     return inputs, run
+
+
+def _clauses(claim: Claim, inputs: Inputs, split: Split) -> tuple[Clause, ...]:
+    state = claim.state
+    # 整份授权原件先按原序识别跨章范围。分类、名称上下文与硬扫只使用本包和公共段。
+    excluded = inputs.screening.blocked(split.lines) if inputs.screening else frozenset()
+    lines = _scope(state, split)
+    scanned = scan(state.documents[-1].id, lines, claim.stars)
+    safe = tuple(line for line in lines if line.ref not in excluded)
+    extractor = inputs.extractor
+    if isinstance(extractor, Chapters):
+        _, names = protected(inputs.screening, claim.project, state, lines)
+        extractor = replace(extractor, run=replace(extractor.run, private_names=names))
+    candidates = classify(extractor, safe)
+    proposed = extractor.suggested if isinstance(extractor, Chapters) else set()
+    result = []
+    for row in merge(scanned, candidates):
+        if row.line.ref in excluded:
+            row = replace(
+                row, isolated=True, confidence=None, risk="red" if row.critical else "amber"
+            )
+        elif row.line.ref in proposed and not row.critical:
+            row = replace(row, source="ai")
+        result.append(row)
+    return tuple(result)
 
 
 def _process(claim: Claim, inputs: Inputs, split: Split) -> tuple[Tender, States]:
@@ -131,15 +159,7 @@ def _process(claim: Claim, inputs: Inputs, split: Split) -> tuple[Tender, States
         return checkpoint, states
     if not state.package or inputs.extractor is None:
         raise BusinessError(Code.OFFLINE)
-    lines = _scope(state, split)
-    scanned = scan(doc.id, lines, claim.stars)
-    clauses = merge(scanned, classify(inputs.extractor, lines))
-    if isinstance(inputs.extractor, Chapters):
-        suggested = inputs.extractor.suggested
-        clauses = tuple(
-            replace(c, source="ai") if c.line.ref in suggested and not c.critical else c
-            for c in clauses
-        )
+    clauses = _clauses(claim, inputs, split)
     if state.status == "decomposing":
         if not clauses or len(state.documents) != 1 or doc.kind != "primary_tender":
             raise BusinessError(Code.TENDER)
@@ -182,7 +202,12 @@ def _publish(
         if library(unit).rules(True).star_symbols != claim.stars:
             raise BusinessError(Code.STALE)
         save_result(tx, claim.project, claim.state, state, states)
-        tx.transition(job, "succeeded", _STEPS[state.status], 100)
+        step = _STEPS[state.status]
+        if any(row.isolated and not row.confirmed for row in state.clauses) or any(
+            d.after and d.after.isolated for d in state.changes
+        ):
+            step += "，含仅本机处理的条款，请逐条人工复核。"
+        tx.transition(job, "succeeded", step, 100)
         tx.log(uuid4(), "本机拆解", f"任务/{job.id}", "成功")
 
 

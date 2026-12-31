@@ -1,15 +1,14 @@
 # 在本机已授权的当前标包内选取最少的业务线索，并重建临时引用。
 # 不取项目身份、报价行、历史正文或处置理由；短线索仍属内部数据，客户端须独立重建出站白名单。
 import re
-from dataclasses import replace
 
 from apps.api.domain.authoring import Book, Node
+from apps.api.domain.clauses import LOCAL_NOTICE
 from apps.api.domain.errors import BusinessError, Code
 from apps.api.domain.library import Entry
 from apps.api.domain.matches import Evidence, Finding, Matching, Material, Parameter
 from apps.api.domain.online import Point
 from apps.api.domain.planning import Mapping, category
-from apps.api.domain.redaction import local_line
 from apps.api.domain.scoring import check_material, supports
 from apps.api.domain.tenders import Clause, Tender
 
@@ -21,7 +20,7 @@ _TOPICS = re.compile(
     r"|付款|商务|供货|清单|范本|格式|排版|目录|签章|盖章|附件|服务|运维|响应时间|安全|实施"
 )
 _PRIORITY = ("redlines", "qualification", "scoring", "supply", "templates", "redlines")
-_PRICE = re.compile(r"报价|限价|单价|总价|金额|预算|人民币|[万亿]?元|￥|¥")
+_MAX_POINT = 4000
 _TECH = {"POWER": "powerW", "WIND": "windMs", "SHELL": "shell"}
 _PURPOSE = {
     "certificate": "电磁兼容证书",
@@ -35,15 +34,20 @@ _PURPOSE = {
 
 
 def _short(text: str) -> str:
-    # 不截断长句的条件或否定词。超限或含金额时只保留主题，不能以此推断具体数值。
-    if len(text) > 120 or _PRICE.search(text):
-        return "、".join(dict.fromkeys(_TOPICS.findall(text)))[:120] or "依据待核"
+    # Point 到本机适配器为止。先完整识别再由客户端按句脱敏，禁止在服务层切断限定条件。
+    if len(text) > _MAX_POINT or LOCAL_NOTICE in text:
+        return "依据待核"
     return text.strip() or "依据待核"
 
 
-def _requirement(ref: str, row: Clause) -> Point:
-    value = local_line(replace(row.line, text=row.text)).text
-    return Point(ref, "requirement", _short(value))
+def _eligible(row: Clause) -> bool:
+    return not row.isolated and len(row.text) <= _MAX_POINT and LOCAL_NOTICE not in row.text
+
+
+def _requirement(ref: str, row: Clause) -> tuple[Point, ...]:
+    if not _eligible(row):
+        return ()
+    return (Point(ref, "requirement", _short(row.text)),)
 
 
 def _confirmed(tender: Tender, identifier: str) -> Clause:
@@ -61,6 +65,8 @@ def related(rows: list[Clause], question: str, stage: int) -> tuple[Clause, ...]
     topics = set(_TOPICS.findall(question))
     ranked = []
     for row in rows:
+        if not _eligible(row):
+            continue
         matches = len(topics.intersection(_TOPICS.findall(row.text)))
         if topics and not matches:
             continue
@@ -72,7 +78,7 @@ def related(rows: list[Clause], question: str, stage: int) -> tuple[Clause, ...]
 
 def questions(rows: tuple[Clause, ...]) -> tuple[Point, ...]:
     """按已核对的预览来源顺序生成问答线索，不向模型交付真实锚点。"""
-    return tuple(_requirement(f"s{i}", row) for i, row in enumerate(rows, 1))
+    return tuple(p for i, row in enumerate(rows, 1) for p in _requirement(f"s{i}", row))
 
 
 def _parameter(ref: str, param: Parameter) -> Point:
@@ -86,9 +92,12 @@ def gap(tender: Tender, state: Matching, item: Finding) -> tuple[Point, ...]:
     """仅传本条缺口的触发依据和同项技术参数，无真实依据时不虚构。旧版或错包拒绝。"""
     if item.risk == "green":
         return ()
-    result = []
+    result: list[Point] = []
     if item.anchor_id:
-        result.append(_requirement("s1", _confirmed(tender, item.anchor_id)))
+        source = _confirmed(tender, item.anchor_id)
+        if not _eligible(source):
+            return ()
+        result.extend(_requirement("s1", source))
     for param in state.offer.parameters:
         if param.key == _TECH.get(item.rule):
             result.append(_parameter("t1", param))
@@ -97,11 +106,15 @@ def gap(tender: Tender, state: Matching, item: Finding) -> tuple[Point, ...]:
 
 def plan(book: Book, tender: Tender, binding: Mapping) -> tuple[Point, ...]:
     """按本次根节点和未覆盖评分映射返回标题与要求。旧条款或未确认引用拒绝。"""
-    names = {node.id: node.title for node in book.nodes}
-    result = [Point(ref, "title", _short(names[key])) for ref, key in binding.parents.items()]
-    result.extend(
-        _requirement(ref, _confirmed(tender, key)) for ref, key in binding.anchors.items()
-    )
+    excluded = {row.id for row in tender.clauses if row.isolated}
+    names = {node.id: node.title for node in book.nodes if node.anchor not in excluded}
+    result = [
+        Point(ref, "title", _short(names[key]))
+        for ref, key in binding.parents.items()
+        if key in names
+    ]
+    for ref, key in binding.anchors.items():
+        result.extend(_requirement(ref, _confirmed(tender, key)))
     return tuple(result)
 
 
@@ -133,9 +146,11 @@ def chapter(
         "confirmed",
     ):
         raise BusinessError(Code.STALE)
-    result = [Point("r1", "title", _short(node.title))]
+    result: list[Point] = []
+    if not any(row.isolated and node.anchor == row.id for row in tender.clauses):
+        result.append(Point("r1", "title", _short(node.title)))
     for i, key in enumerate(node.scores, 1):
-        result.append(_requirement(f"s{i}", _confirmed(tender, key)))
+        result.extend(_requirement(f"s{i}", _confirmed(tender, key)))
     for i, ref in enumerate(node.assets, 1):
         matches = [m for m in state.materials if (m.id, m.revision) == (ref.id, ref.revision)]
         if ref.kind != "asset" or len(matches) != 1 or not entries or ref.id not in entries:

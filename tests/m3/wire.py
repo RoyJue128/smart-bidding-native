@@ -53,13 +53,15 @@ class Clause(Public):
     confirmed: bool
     template: str
     fields: list[str]
+    isolated: bool = False
 
     @property
     def manual(self) -> bool:
         value = Decimal(self.confidence) if self.confidence is not None else None
         assert value is None or Decimal(0) <= value <= Decimal(100)
         return (
-            self.uncertain
+            self.isolated
+            or self.uncertain
             or self.critical
             or self.star
             or self.risk == "red"

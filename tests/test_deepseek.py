@@ -69,9 +69,13 @@ def _anonymous(body: bytes) -> bool:
         return False
     if entry["skill"] == ASK and "核对" not in entry["data"]["question"]["topics"]:
         return False
+    if entry["skill"] == ASK and "需要核对哪些条款" not in entry["data"]["question"]["sentence"]:
+        return False
     if entry["skill"] == "tender-clause-extract":
         first = entry["data"]["facts"][0]
-        if set(first) != {"ref", "cue", "topics"} or len(first["ref"]) != 32:
+        if set(first) != {"ref", "cue", "topics", "sentence"} or len(first["ref"]) != 32:
+            return False
+        if "投标有效期为九十日" not in first["sentence"] or "专用工具" in first["sentence"]:
             return False
     forbidden = (
         "合成甲方",
@@ -79,12 +83,12 @@ def _anonymous(body: bytes) -> bool:
         "example.com",
         "00000000000",
         "第三章",
-        "九十日",
+        "合成甲方样本专用工具。投标有效期为九十日。",
         "假账号",
         "local-only-test-credential",
         "匿名公司",
         "内部编号",
-        "需要核对哪些条款",
+        "内部编号。需要核对哪些条款",
     )
     return not any(word in body.decode() for word in forbidden)
 

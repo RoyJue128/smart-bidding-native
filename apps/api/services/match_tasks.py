@@ -12,7 +12,7 @@ from apps.api.domain.library import Embedder
 from apps.api.domain.matches import Advisor, Evidence, Finding, Matching, Sheets
 from apps.api.domain.online import Online
 from apps.api.domain.operations import owner
-from apps.api.domain.records import Database, Transaction
+from apps.api.domain.records import Database, Project, Transaction
 from apps.api.domain.tenders import Tender
 from apps.api.domain.workflow import Actor
 from apps.api.services.audit import scoped
@@ -23,6 +23,7 @@ from apps.api.services.match_state import MATCH_JOB, Context, port, save
 from apps.api.services.matching import calculate, task_input
 from apps.api.services.outbound import Run, Scope, failure_message
 from apps.api.services.retrieval import embed
+from apps.api.services.screening import Screening, protected
 from apps.api.services.skill_calls import Advice
 
 _LOG = logging.getLogger(__name__)
@@ -49,6 +50,7 @@ class Tools:
     advisor: Advisor | None
     sheets: Sheets | None
     online: Online | None = None
+    screening: Screening | None = None
 
 
 @dataclass(frozen=True)
@@ -79,7 +81,7 @@ def _monitor(db: Database, actor: Actor, claim: Claim) -> LeaseWatch:
     return LeaseWatch(renew)
 
 
-def _context(db: Database, actor: Actor, claim: Claim) -> tuple[Matching, Tender]:
+def _context(db: Database, actor: Actor, claim: Claim) -> tuple[Matching, Tender, Project]:
     with scoped(db, actor) as tx:
         job = tx.job(claim.job, True)
         if not publishable(job, claim.lease) or owner(tx, job.id) != actor:
@@ -88,7 +90,7 @@ def _context(db: Database, actor: Actor, claim: Claim) -> tuple[Matching, Tender
         if state != claim.state:
             raise LeaseLost()
         result = calculate(ctx, state.offer, state.materials)
-        return replace(result, revision=state.revision, job=state.job), ctx.tender
+        return replace(result, revision=state.revision, job=state.job), ctx.tender, ctx.project
 
 
 def valid_candidate(ctx: Context, ref: Evidence) -> bool:
@@ -162,16 +164,22 @@ def _route(db: Database, actor: Actor, claim: Claim, tools: Tools) -> Run:
 def _enrich(
     db: Database, actor: Actor, tools: Tools, claim: Claim, watch: LeaseWatch, run: Run
 ) -> Matching:
-    state, tender = _context(db, actor, claim)
+    state, tender, project = _context(db, actor, claim)
+    if run.online:
+        tender, names = protected(tools.screening, project, tender)
+        run = replace(run, private_names=names)
     choices = {}
     for rule in dict.fromkeys(item.rule for item in state.findings):
         watch.check()
         choices[rule] = _search(db, actor, tools, claim, rule)
     result = []
+    blocked = {row.id for row in tender.clauses if row.isolated}
     for part, item in enumerate(state.findings, 1):
         watch.check()
         points = skill_points.gap(tender, state, item) if run.online else ()
-        advisor = Advice(run, tools.advisor, part, points) if tools.advisor else None
+        advisor: Advisor | None = tools.advisor
+        if tools.advisor and item.anchor_id not in blocked:
+            advisor = Advice(run, tools.advisor, part, points)
         result.append(replace(item, candidates=choices[item.rule], advice=_advise(item, advisor)))
     return replace(state, findings=tuple(result))
 

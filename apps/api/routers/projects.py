@@ -88,4 +88,4 @@ class Message(Write):
 def message(identifier: Identifier, form: Message, ctx: Ctx) -> chat.Answer:
     """提交当前项目阶段的问题，返回只读建议或离线说明。请求号已用、版本或权限失效时拒绝。"""
     question = chat.Question(identifier, form.revision, form.stage, form.requestId, form.message)
-    return chat.ask(ctx.db, ctx.sessions, ctx.session, question, ctx.online)
+    return chat.ask(ctx.db, ctx.sessions, ctx.session, question, ctx.online, ctx.screening)

@@ -39,6 +39,13 @@ function checkSource(doc: Tender, clause: Clause) {
     throw new PublicError('此处尚无可靠定位，请刷新并核对原文来源。')
 }
 
+function correction(row: Clause, mode: 'single' | 'revoke', edit?: string) {
+  if (edit === undefined) return {}
+  if (row.isolated) throw new PublicError('仅本机处理的条款不能校正，请对照原文单条复核。')
+  if (!edit.trim() || mode !== 'single') throw new PublicError('校正内容不能为空，请重新填写。')
+  return { edits: { [row.id]: edit.trim() } }
+}
+
 function reviews(port: TenderPort) {
   const confirm = submission(port.confirm)
   const advance = submission(port.advance)
@@ -52,9 +59,7 @@ function reviews(port: TenderPort) {
       requireReady(doc)
       if (!clauses(doc).includes(row)) throw new PublicError('条款版本已变化，请刷新后核对。')
       if (mode === 'single') checkSource(doc, row)
-      if (edit !== undefined && (!edit.trim() || mode !== 'single'))
-        throw new PublicError('校正内容不能为空，请重新填写。')
-      const edits = edit === undefined ? {} : { edits: { [row.id]: edit.trim() } }
+      const edits = correction(row, mode, edit)
       return confirm({ ...identity(doc), mode, items: [row.id], ...edits })
     },
     async batch(doc: Tender) {

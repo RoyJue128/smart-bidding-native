@@ -14,7 +14,7 @@ export function packageName(doc: Tender) {
 }
 
 function row(item: Clause, preview: () => void) {
-  const template = item.table === 'templates'
+  const template = item.table === 'templates' && !item.isolated
   return h(
     'tr',
     { key: item.id },

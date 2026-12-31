@@ -8,7 +8,9 @@ from apps.api.domain.errors import BusinessError, Code
 
 _MAX_PARTS = 48
 _MAX_CHARS = 8192
+_CA = re.compile(r"(?<![A-Za-z0-9_])c\s*a(?![A-Za-z0-9_])", re.I)
 _OBJECTS = """
+数字证书 登录 口令 密码 凭据 续期 工具 跳过
 条款 招标 投标 解读 项目 拆分 审阅 审查 补充 确认项 处理 建议 资格 资质 投标有效期
 开标 投标截止 截止时间 起算点 保证金 保函 标包 选包 补遗 拆解 招标文件 投标文件 废标
 否决 无效投标 红线 星号 评分标准 评分 得分 加分 扣分 原文 页码 定位 核对 确认 复核
@@ -155,6 +157,8 @@ def extract_terms(text: str) -> tuple[str, ...]:
     if type(text) is not str or len(text) > _MAX_CHARS:
         raise BusinessError(Code.BAD)
     cleaned = _PRIVATE.sub(" ", _LABELS.sub(" ", unicodedata.normalize("NFKC", text)))
+    # 仅在索引中归一化独立的 CA，保留传给模型的脱敏业务句及其他英文词。
+    cleaned = _CA.sub("数字证书", cleaned)
     result: list[str] = []
     for match in _TOKEN.finditer(cleaned):
         word = _token(match)
@@ -168,3 +172,13 @@ def extract_terms(text: str) -> tuple[str, ...]:
     if not _BUSINESS.intersection(result):
         return ()
     return tuple(result)
+
+
+def topics(sentence: str) -> tuple[str, ...]:
+    """输入已脱敏的完整句，返回辅助索引。无法解析的数词不猜值，由完整句承载条件。"""
+    try:
+        return extract_terms(sentence)
+    except BusinessError as exc:
+        if exc.code != Code.BAD:
+            raise
+        return ()

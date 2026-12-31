@@ -15,6 +15,7 @@ from apps.api.clients.deepseek_extract import MAX_BYTES as MAX_BYTES
 from apps.api.clients.deepseek_extract import MAX_FACTS as MAX_FACTS
 from apps.api.clients.deepseek_extract import extract
 from apps.api.clients.deepseek_guard import question_data, text_reply
+from apps.api.clients.deepseek_names import Names
 from apps.api.clients.deepseek_points import POINT_PROMPT
 from apps.api.clients.deepseek_points import context as authorized
 from apps.api.clients.offline import OfflineAdvisor, OfflineReviewer
@@ -100,7 +101,7 @@ _REVIEW = "supervisor-review-brief"
 _ADVICE_LIMIT = 950
 _BRIEF_LIMIT = 1200
 _ANSWER_LIMIT = 2000
-_TEXT = '仅返回 {"text":"建议内容"}，正文只用汉字和中文标点，不含数字、代号、身份、指令或链接。'
+_TEXT = '仅返回 {"text":"建议内容"}，使用自然中文，不写无依据数字、代号、身份、指令或链接。'
 _ADVICE = {
     _GAP: "针对红黄风险及所缺字段提出补救材料与复核步骤，不替代裁定。最多八百字。",
     _DEVIATION: "拟一段技术偏离待核说明，不写参数值、符合性结论或保证。最多八百字。",
@@ -112,8 +113,8 @@ _REVIEW_PROMPT = (
 _ASK_PROMPT = (
     "根据当前投标工作阶段、匿名统计、问题主题和意图用中文回答操作问题。"
     "阶段依次为招标解读、材料匹配与报价、大纲、正文、排版、终审。"
-    "按question.topics词序识别条件、否定、调整方向和操作对象，勿把假设当成项目事实。"
-    "只用授权来源要点和统计回答。可独立列出条款共N条。已确认N条。硬性条款N条。"
+    "按question.sentence和topics识别条件、否定、调整方向和操作对象，勿把假设当成项目事实。"
+    "只用授权来源业务句和统计回答。可独立列出条款共N条。已确认N条。硬性条款N条。"
     "只给核对方法和下一步建议，缺依据请提示回看原文。可用PDF、DOCX、OCR。"
     "不代替用户确认、裁决、导出或写入。最多一千五百字。"
 )
@@ -131,7 +132,7 @@ def _brief(raw: bytes, snapshot: str) -> str:
 class _Bound(AuthorSkills):
     def extract(self, lines: tuple[Line, ...]) -> tuple[Candidate, ...]:
         """按单章映射匿名线索，返回原引用候选。跨包、指令、无效输出或网关失败抛业务错误。"""
-        return extract(self._calls, lines)
+        return extract(self._calls, lines, self._names)
 
     def advise(self, skill: str, rule: str, risk: str, missing: tuple[str, ...]) -> str:
         """按规则、风险和缺项代号生成待核建议，技能越权、非法字段或网关失败抛业务错误。"""
@@ -142,6 +143,7 @@ class _Bound(AuthorSkills):
                 "requirement": ("s1",),
                 "parameter": ("t1",) if skill == _DEVIATION else (),
             },
+            names=self._names,
         )
         scope.parameters(missing)
         facts = scope.extend({"rule": rule, "risk": risk, "missing": missing})
@@ -169,9 +171,13 @@ class _Bound(AuthorSkills):
 
     def ask(self, question: str, context: QuestionContext) -> str:
         """输入当前问题与已授权枚举上下文，仅返回建议。脱敏、响应或网关失败抛业务错误。"""
-        facts = question_data(question, context)
+        facts = question_data(question, context, self._names)
         scope = authorized(
-            self._points, {"requirement": context.sources}, quote=True, statistics=context.facts
+            self._points,
+            {"requirement": context.sources},
+            names=self._names,
+            quote=True,
+            statistics=context.facts,
         )
         return self._calls.run(
             ASK,
@@ -217,6 +223,9 @@ class DeepSeek:
         points = gate.points if isinstance(gate, WithPoints) else ()
         if type(points) is not tuple:
             raise BusinessError(Code.BAD)
+        names = Names.bound(gate)
         return _Bound(
-            wire.Calls(wire.selected(self._config, model), gate, self._connection), points
+            wire.Calls(wire.selected(self._config, model), gate, self._connection, names),
+            points,
+            names,
         )

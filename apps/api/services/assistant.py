@@ -1,7 +1,7 @@
 # 工作台问答只读当前授权快照。客户端不能传项目事实、来源或指定模型。
 # 先提交幂等占位，再无锁等待建议；问题、答案及会话令牌均不落库。
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from hashlib import sha256
 from typing import Literal
 from uuid import UUID
@@ -17,6 +17,7 @@ from apps.api.services import projects
 from apps.api.services.access import bound_file
 from apps.api.services.audit import scoped
 from apps.api.services.outbound import ModelError, Run, Scope
+from apps.api.services.screening import Screening, protected
 from apps.api.services.sessions import Session, Sessions
 from apps.api.services.settings import effective
 from apps.api.services.tender_state import port
@@ -115,7 +116,12 @@ def _context(
 
 
 def _reserve(
-    db: Database, sessions: Sessions, session: Session, q: Question, online: Online | None
+    db: Database,
+    sessions: Sessions,
+    session: Session,
+    q: Question,
+    online: Online | None,
+    screening: Screening | None,
 ) -> tuple[Run, QuestionContext, tuple[Source, ...], tuple[Point, ...]]:
     fingerprint = sha256(
         f"{ASK}:{q.project}:{q.revision}:{q.stage}:{q.message}".encode()
@@ -131,14 +137,16 @@ def _reserve(
             raise BusinessError(Code.DUPLICATE)
         mode = tx.settings(lock=True)
         initial = _read(tx, q)
-        context, refs, points = _context(*initial, q)
         sessions.check(session)
         tx.receipt(q.request, fingerprint, {"id": q.project, "revision": q.revision})
         enabled = None if mode.offline else online
         scope = Scope(db, session.actor, q.project, q.revision, q.stage, verify)
         run = Run(scope, enabled, mode, effective(mode, enabled.model) if enabled else "")
         tx.log(q.request, "项目问答", f"项目/{q.project}", "已受理" if enabled else "离线")
-    return run, context, refs, points
+    project, state = initial
+    state, names = protected(screening if enabled else None, project, state)
+    context, refs, points = _context(project, state, q)
+    return replace(run, private_names=names), context, refs, points
 
 
 def _answer(
@@ -161,13 +169,18 @@ def _answer(
 
 
 def ask(
-    db: Database, sessions: Sessions, session: Session, q: Question, online: Online | None
+    db: Database,
+    sessions: Sessions,
+    session: Session,
+    q: Question,
+    online: Online | None,
+    screening: Screening | None = None,
 ) -> Answer:
     """按会话和已开放阶段返回纯文本建议。拒绝重放、失效权限和未完整记账的结果。"""
     try:
         if not 1 <= len(q.message.strip()) <= 1000 or "\x00" in q.message:
             raise BusinessError(Code.BAD)
-        run, context, refs, points = _reserve(db, sessions, session, q, online)
+        run, context, refs, points = _reserve(db, sessions, session, q, online, screening)
         response = _answer(run, q, context, refs, points)
         if run.online is not None:
             with scoped(db, session.actor) as tx:

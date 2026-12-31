@@ -65,7 +65,11 @@ function tags(row: Clause) {
     h(
       'span',
       { className: lowConfidence(row.confidence) ? 'chip risk-1' : 'chip' },
-      row.confidence === null ? '! 缺置信度' : '置信度 ' + row.confidence + '%',
+      row.isolated
+        ? '仅本机处理'
+        : row.confidence === null
+          ? '! 缺置信度'
+          : '置信度 ' + row.confidence + '%',
     ),
     row.uncertain && h('span', { className: 'chip risk-1' }, '! 定位存疑'),
   )
@@ -164,7 +168,7 @@ function Overview({ view, rows }: { view: View; rows: Clause[] }) {
         { className: 'risk-1 manual' },
         '! ' +
           manual.length +
-          ' 条须逐项核对。批量确认将跳过红项、关键项、星号条款、定位存疑和置信度低于 85% 或缺失的条款。',
+          ' 条须逐项核对。批量确认将跳过仅本机处理的条款、红项、关键项、星号条款、定位存疑和置信度低于 85% 或缺失的条款。',
       ),
     h(Impact, view),
   )

@@ -118,11 +118,16 @@ def remaining(ctx: Context) -> tuple[Material, ...]:
     return tuple(result)
 
 
+def _fields(fields: list[tuple[str, object]]) -> dict[str, object]:
+    # 旧版没有隔离标记，默认值不参与摘要，避免升级令已确认的普通条款无故失效。
+    return {key: value for key, value in fields if key != "isolated" or value is not False}
+
+
 def basis(ctx: Context, offer: Offer, materials: tuple[Material, ...]) -> str:
     """为当前包、条款、文件、截止日、配置与输入生成稳定摘要，不含本次写入推进的版本号。"""
     tender = replace(ctx.tender, revision=0, job=None)
     parts = [
-        asdict(tender),
+        asdict(tender, dict_factory=_fields),
         str(ctx.end),
         asdict(ctx.rules),
         asdict(offer),
