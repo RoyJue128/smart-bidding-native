@@ -2,12 +2,14 @@
 // 不允许传入外部 URL、凭证或组织标识，服务端消息和异常原文不外传。
 import { z } from 'zod'
 
+import { sensitive } from '../domain/assistant.ts'
 import {
   INPUT_ERROR,
   type Login,
   type Project,
   PublicError,
   READ_FAILED,
+  RequestError,
   STAGE_CONFLICT,
   type WorkbenchPort,
 } from '../domain/viewState.ts'
@@ -72,6 +74,11 @@ const ENTRY = z.strictObject({
   action: z.string(),
   target: z.string(),
   result: z.string(),
+  model: z
+    .string()
+    .regex(/^[A-Za-z0-9._-]{1,96}$/)
+    .refine((model) => !sensitive(model))
+    .nullish(),
 })
 const RANGE = z.strictObject({ kind: z.enum(['audit', 'outbound']), days: z.int().min(1).max(365) })
 const INVALID = '返回的数据不完整，请刷新后重试。'
@@ -142,7 +149,7 @@ export function exchange(send: typeof fetch, expired: () => void) {
       const response = await send(path, requestOptions(options))
       if (response.status === UNAUTHORIZED && path !== LOGIN) {
         expired()
-        throw new PublicError(EXPIRED)
+        throw new RequestError('UNAUTHENTICATED', EXPIRED)
       }
       if (response.status !== (options?.status ?? OK)) return await rejectResponse(response)
       return await parse(response)
@@ -177,7 +184,8 @@ async function rejectResponse(response: Response): Promise<never> {
     const { row, field } = failure.detail
     throw new PublicError('第 ' + row + ' 行「' + COLUMNS[field] + '」未通过校验，请核对后重新提交。')
   }
-  throw new PublicError(expected === response.status ? copy : INVALID)
+  if (expected !== response.status) throw new PublicError(INVALID)
+  throw new RequestError(failure.code, copy)
 }
 
 /** 输入传输实现，返回公开登录调用。无效表单、限流或认证失败抛脱敏异常。 */

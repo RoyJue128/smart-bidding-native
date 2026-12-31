@@ -1,18 +1,21 @@
 // 统一侧栏、会话提示和工作台页面容器。由真实 DSH 根槽渲染。
 // 不处理账号凭据，不用地址参数构造身份，刷新时重新核对权限与版本。
-import { createElement as h, useEffect, useState } from 'react'
+import { createElement as h, useEffect, useLayoutEffect, useState } from 'react'
 
+import type { AssistantApi } from '../application/assistant.ts'
 import type { Review } from '../application/review.ts'
 import { isOffline, type Session, type Snapshot } from '../application/session.ts'
 import { type ShelfProps, useShelf } from './catalog.ts'
 import { failure, type Icon, icon, useAction, useRead } from './controls.ts'
 import type { StageSnapshot as StageOne } from './flow.ts'
 import { History } from './history.ts'
+import { announce, observeIdentity } from './identity.ts'
 import { Library } from './library.ts'
 import { Projects } from './projects.ts'
 import { Settings } from './settings.ts'
 import { CreateProject } from './tenderForm.ts'
 import { applyTheme, readTheme, type Theme, THEMES, welcome } from './theme.ts'
+import { trackViewport } from './viewport.ts'
 import { StageNav, Workspace } from './workspace.ts'
 
 const NARROW = '(max-width: 1280px)'
@@ -64,6 +67,7 @@ function Footer({ session, data, collapsed }: Rail) {
   const leave = () =>
     void action.run(async () => {
       await session.logout(data.member)
+      announce()
       location.replace('/login')
     })
   return h(
@@ -73,7 +77,7 @@ function Footer({ session, data, collapsed }: Rail) {
     link('系统设置', 'settings', '/settings', data.route.page === 'settings'),
     h(
       'div',
-      { className: 'between member' },
+      { className: 'between member', title: data.member.alias },
       h(
         'div',
         { className: 'text' },
@@ -189,30 +193,39 @@ function Sidebar(props: Rail) {
   )
 }
 
-function Board({ session, data: initial, review }: Props & { review: Review }) {
+function Welcome() {
+  const [greet, setGreet] = useState(() => welcome())
+  useEffect(() => {
+    const timer = setTimeout(() => setGreet(false), TOAST_MS)
+    return () => clearTimeout(timer)
+  }, [])
+  return greet ? h('div', { className: 'toast', role: 'status' }, '欢迎回来') : null
+}
+type Services = { review: Review; assistant: AssistantApi }
+function Board({ session, data: initial, review, assistant }: Props & Services) {
   const { catalog, tender: api } = review.layout.writing.matching
+  useLayoutEffect(trackViewport, [])
+  useLayoutEffect(observeIdentity, [])
   const [stageOne, publish] = useState<StageOne>()
   const data = stageOne ? { ...initial, project: stageOne.project } : initial
   const shelf = useShelf(catalog, session, data.route.page)
   const [collapsed, fold] = useState(() => matchMedia(NARROW).matches)
   const [creating, show] = useState(false)
   const [mode, update] = useState(data.mode)
-  const [greet, setGreet] = useState(() => welcome())
-  useEffect(() => {
-    const timer = setTimeout(() => setGreet(false), TOAST_MS)
-    return () => clearTimeout(timer)
-  }, [])
   const open = () => show(true)
   const props = { stageOne, shelf, session, data, collapsed, toggle: () => fold(!collapsed), open }
+  const engine = assistant.engine
+  const member = data.member.id
   const sections = {
     library: h(Library, { shelf }),
     history: h(History, { shelf }),
-    settings: h(Settings, { shelf, session, mode, update }),
+    settings: h(Settings, { shelf, session, mode, update, engine, member }),
     projects: h(Projects, { review, session, recent: data.recent, open }),
   }
   const banner =
     isOffline(mode) &&
     h('div', { className: 'banner line' }, icon('shield'), '离线演示旁路 · 当前不发起外部模型请求。')
+  const chat = { api: assistant, member, offline: isOffline(mode) }
   return h(
     'div',
     { className: collapsed ? 'board collapsed' : 'board' },
@@ -222,9 +235,17 @@ function Board({ session, data: initial, review }: Props & { review: Review }) {
       { className: 'content' },
       !data.project && pageTitle(data.route.page),
       !data.project && banner,
-      greet && h('div', { className: 'toast', role: 'status' }, '欢迎回来'),
+      h(Welcome),
       data.project
-        ? h(Workspace, { review, publish, session, project: data.project, stage: current(data), banner })
+        ? h(Workspace, {
+            review,
+            publish,
+            session,
+            project: data.project,
+            stage: current(data),
+            banner,
+            chat,
+          })
         : sections[data.route.page === 'workspace' ? 'projects' : data.route.page],
     ),
     creating && h(CreateProject, { api, session, close: () => show(false) }),
@@ -232,7 +253,7 @@ function Board({ session, data: initial, review }: Props & { review: Review }) {
 }
 
 /** 输入当前路由会话，返回根槽组件，失效或加载异常时不渲染业务快照。 */
-export function createShell(session: Session, review: Review) {
+export function createShell(session: Session, review: Review, assistant: AssistantApi) {
   applyTheme(readTheme())
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) location.reload()
@@ -254,7 +275,7 @@ export function createShell(session: Session, review: Review) {
       '/history-bids': '正在读取历史投标书与清洗状态…',
     }
     const pending = hints[location.pathname] ?? '正在加载项目进度与风险概览…'
-    return view.render(pending, (data) => h(Board, { session, data, review }))
+    return view.render(pending, (data) => h(Board, { session, data, review, assistant }))
   }
 }
 
@@ -267,5 +288,11 @@ function pageTitle(page: Snapshot['route']['page']) {
     workspace: ['folder', '项目空间'],
   }
   const [name, label] = labels[page]
-  return h('header', { className: 'context line' }, icon(name), label)
+  return h(
+    'header',
+    { className: 'context line' },
+    icon(name),
+    label,
+    h('small', null, '进入项目阶段后，可向 DeepSeek 助手提问。'),
+  )
 }

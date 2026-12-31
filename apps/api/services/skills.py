@@ -1,5 +1,5 @@
-# 只向已装配的本机提取器提交同一文档、当前选包范围内的单章片段。
-# 不调用远端，不接受模型更改原文、锚点、范本或确认结论。
+# 只向已本轮装配的提取器提交同一文档、当前选包范围内的单章片段。
+# 远端只接收客户端白名单事实，不接受模型更改原文、锚点、范本或确认结论。
 from apps.api.domain.clauses import SECTIONS, TABLES
 from apps.api.domain.contracts import percentage
 from apps.api.domain.errors import BusinessError, Code

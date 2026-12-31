@@ -170,7 +170,11 @@ export function ReviewDialog(props: ReviewProps) {
             ? '请填写关键页所在的页码，原件缺页时留空。'
             : '黄色字段的置信度低于 85% 或缺少读数，请对照左侧原件校正。',
         ),
-        h('fieldset', { disabled: action.busy }, entries),
+        h(
+          'div',
+          { className: 'ocr-fields', role: 'region', 'aria-label': '识别字段' },
+          h('fieldset', { disabled: action.busy }, entries),
+        ),
         action.error && failure(action.error),
         h(
           'footer',

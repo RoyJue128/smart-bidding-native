@@ -9,6 +9,7 @@ from apps.api.domain.consistency import scan
 from apps.api.domain.errors import BusinessError, Code
 from apps.api.domain.layouts import Attachment, Renderer
 from apps.api.domain.library import Storage
+from apps.api.domain.online import Online
 from apps.api.domain.review import Finalizer, Issue, Publication, Report, Reviewer
 from apps.api.domain.verify_text import verify
 from apps.api.domain.waivers import counts, notices
@@ -28,6 +29,7 @@ class Tools:
     author: Author | None
     reviewer: Reviewer | None
     finalizer: Finalizer | None
+    online: Online | None = None
 
 
 @dataclass(frozen=True)
@@ -73,7 +75,7 @@ def _hints(issues: tuple[Issue, ...], author: Author | None) -> tuple[Issue, ...
 
 
 def assess(ctx: Context, state: Report, tools: Tools) -> Report:
-    """将规则判定与离线建议分开。只传同序类别代号和匿名统计，适配不完整抛 OFFLINE。"""
+    """将规则判定与技能建议分开。只传同序类别代号和匿名统计，适配不完整抛 OFFLINE。"""
     if not tools.reviewer:
         raise BusinessError(Code.OFFLINE)
     issues = _hints(scan(ctx.data), tools.author)

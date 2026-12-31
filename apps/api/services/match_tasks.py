@@ -1,16 +1,19 @@
-# 后台任务先按授权版本算风险，再用组织内混合检索找候选，最后只向本机适配器传枚举。
+# 后台任务先按授权版本算风险，再用组织内混合检索找候选，最后只向建议适配器传枚举。
 # 长步骤无事务，按原发起人独立续租。失租、归档和输入过期一律不得发布。
 import logging
 from dataclasses import dataclass, replace
 from uuid import uuid4
 
+from apps.api.domain import skill_points
 from apps.api.domain.certificates import warnings
 from apps.api.domain.clean_blocks import eligible
 from apps.api.domain.errors import BusinessError, Code
 from apps.api.domain.library import Embedder
 from apps.api.domain.matches import Advisor, Evidence, Finding, Matching, Sheets
+from apps.api.domain.online import Online
 from apps.api.domain.operations import owner
-from apps.api.domain.records import Database
+from apps.api.domain.records import Database, Transaction
+from apps.api.domain.tenders import Tender
 from apps.api.domain.workflow import Actor
 from apps.api.services.audit import scoped
 from apps.api.services.catalog import library, version
@@ -18,7 +21,9 @@ from apps.api.services.jobs import publishable
 from apps.api.services.library_lease import LeaseLost, LeaseWatch
 from apps.api.services.match_state import MATCH_JOB, Context, port, save
 from apps.api.services.matching import calculate, task_input
+from apps.api.services.outbound import Run, Scope, failure_message
 from apps.api.services.retrieval import embed
+from apps.api.services.skill_calls import Advice
 
 _LOG = logging.getLogger(__name__)
 _TERMS = {
@@ -43,6 +48,7 @@ class Tools:
     embedder: Embedder | None
     advisor: Advisor | None
     sheets: Sheets | None
+    online: Online | None = None
 
 
 @dataclass(frozen=True)
@@ -73,7 +79,7 @@ def _monitor(db: Database, actor: Actor, claim: Claim) -> LeaseWatch:
     return LeaseWatch(renew)
 
 
-def _context(db: Database, actor: Actor, claim: Claim) -> Matching:
+def _context(db: Database, actor: Actor, claim: Claim) -> tuple[Matching, Tender]:
     with scoped(db, actor) as tx:
         job = tx.job(claim.job, True)
         if not publishable(job, claim.lease) or owner(tx, job.id) != actor:
@@ -82,7 +88,7 @@ def _context(db: Database, actor: Actor, claim: Claim) -> Matching:
         if state != claim.state:
             raise LeaseLost()
         result = calculate(ctx, state.offer, state.materials)
-        return replace(result, revision=state.revision, job=state.job)
+        return replace(result, revision=state.revision, job=state.job), ctx.tender
 
 
 def valid_candidate(ctx: Context, ref: Evidence) -> bool:
@@ -143,23 +149,44 @@ def _advise(item: Finding, advisor: Advisor | None) -> str:
     return text
 
 
-def _enrich(db: Database, actor: Actor, tools: Tools, claim: Claim, watch: LeaseWatch) -> Matching:
-    state = _context(db, actor, claim)
+def _route(db: Database, actor: Actor, claim: Claim, tools: Tools) -> Run:
+    def verify(tx: Transaction) -> None:
+        if task_input(tx, tx.job(claim.job, True))[1] != claim.state:
+            raise BusinessError(Code.STALE)
+
+    state = claim.state
+    scope = Scope(db, actor, state.project, state.revision, 2, verify, claim.job, claim.lease)
+    return Run.start(scope, tools.online)
+
+
+def _enrich(
+    db: Database, actor: Actor, tools: Tools, claim: Claim, watch: LeaseWatch, run: Run
+) -> Matching:
+    state, tender = _context(db, actor, claim)
     choices = {}
     for rule in dict.fromkeys(item.rule for item in state.findings):
         watch.check()
         choices[rule] = _search(db, actor, tools, claim, rule)
     result = []
-    for item in state.findings:
+    for part, item in enumerate(state.findings, 1):
         watch.check()
-        result.append(
-            replace(item, candidates=choices[item.rule], advice=_advise(item, tools.advisor))
-        )
+        points = skill_points.gap(tender, state, item) if run.online else ()
+        advisor = Advice(run, tools.advisor, part, points) if tools.advisor else None
+        result.append(replace(item, candidates=choices[item.rule], advice=_advise(item, advisor)))
     return replace(state, findings=tuple(result))
 
 
-def _publish(db: Database, actor: Actor, claim: Claim, result: Matching | None) -> None:
+def _publish(
+    db: Database,
+    actor: Actor,
+    claim: Claim,
+    result: Matching | None,
+    run: Run | None = None,
+    failure: str = "",
+) -> None:
     with scoped(db, actor) as tx:
+        if run:
+            run.check_mode(tx)
         job = tx.job(claim.job, True)
         if not publishable(job, claim.lease) or owner(tx, job.id) != actor:
             return
@@ -167,7 +194,9 @@ def _publish(db: Database, actor: Actor, claim: Claim, result: Matching | None) 
         if state != claim.state:
             return
         if result is None:
-            tx.transition(job, "failed", "请核对材料和本机检索环境后重试。", job.progress)
+            tx.transition(
+                job, "failed", failure or "请核对材料和本机检索环境后重试。", job.progress
+            )
             tx.log(uuid4(), "材料匹配", f"任务/{job.id}", "失败")
             return
         if any(not valid_candidate(ctx, ref) for f in result.findings for ref in f.candidates):
@@ -190,12 +219,13 @@ def dispatch(db: Database, viewer: Actor, tools: Tools, identifier: int) -> None
             return
         try:
             with _monitor(db, actor, claim) as watch:
-                result = _enrich(db, actor, tools, claim, watch)
-            _publish(db, actor, claim, result)
+                run = _route(db, actor, claim, tools)
+                result = _enrich(db, actor, tools, claim, watch, run)
+            _publish(db, actor, claim, result, run)
         except LeaseLost:
             raise
-        except Exception:
-            _publish(db, actor, claim, None)
+        except Exception as error:
+            _publish(db, actor, claim, None, failure=failure_message(error))
             raise
     except Exception:
         _LOG.warning('{"event":"match_not_published"}')

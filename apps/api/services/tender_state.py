@@ -5,6 +5,7 @@ from uuid import UUID
 
 from apps.api.domain.errors import BusinessError, Code
 from apps.api.domain.library import Documents, Storage
+from apps.api.domain.online import Online
 from apps.api.domain.operations import owner
 from apps.api.domain.records import Job, Project, Receipt, Transaction
 from apps.api.domain.tenders import Extractor, Splitter, Tender, Tenders
@@ -19,6 +20,7 @@ class Inputs:
     documents: Documents | None
     splitter: Splitter | None
     extractor: Extractor | None
+    online: Online | None = None
 
 
 def port(unit: Transaction) -> Tenders:

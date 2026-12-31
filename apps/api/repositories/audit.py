@@ -5,17 +5,19 @@ from uuid import UUID
 from pydantic import TypeAdapter
 
 from apps.api.domain.errors import BusinessError, Code
+from apps.api.domain.online import MODELS
 from apps.api.domain.records import Record, Settings
-from apps.api.repositories.core import Scoped
+from apps.api.repositories.outbound import OutboundStore
 
 ROW = TypeAdapter(Record)
-MODE = TypeAdapter(tuple[int, bool])
+MODE = TypeAdapter(tuple[int, bool, str | None])
 _BUSINESS = """
-    select a.id,a.created_at,p.display_name_alias,a.action,a.target_type||' '||a.target_id,a.result
+    select a.id,a.created_at,p.display_name_alias,a.action,
+        a.target_type||' '||a.target_id,a.result,null::text
     from public.audit_logs a """
 _OUTBOUND = """
     select a.id,a.created_at,p.display_name_alias,a.skill_name,
-        coalesce(a.project_id::text,'-')||' / '||a.segment_ref,a.status
+        coalesce(a.project_id::text,'-')||' / '||a.segment_ref,a.status,a.model_name
     from public.llm_outbound_logs a """
 _FILTER = """
     join public.user_profiles p on (a.org_id,a.actor_id)=(p.org_id,p.id)
@@ -23,11 +25,7 @@ _FILTER = """
     order by a.created_at desc,a.id desc """
 
 
-class Audit(Scoped):
-    def outbound(self, request: UUID, project: int, skill: str, segment: str, status: str) -> None:
-        """预留请求、项目、技能、片段与状态参数。M1 没有出站通道，所有写入抛 DENIED。"""
-        raise BusinessError(Code.DENIED)
-
+class Audit(OutboundStore):
     def log(self, request: UUID, action: str, target: str, outcome: str) -> None:
         """按请求、固定动作及对象代号追加审计，无返回，审计失败回滚业务。"""
         kind, _, identifier = target.partition("/")
@@ -50,15 +48,34 @@ class Audit(Scoped):
         if lock:
             self.conn.execute("select pg_advisory_xact_lock(%s)", (self.actor.org,))
         row = self.conn.execute(
-            """select version,offline_enabled from public.engine_settings
+            """select version,offline_enabled,selected_model from public.engine_settings
                where org_id=%s order by version desc limit 1""",
             (self.actor.org,),
         ).fetchone()
-        return Settings(*MODE.validate_python(row, strict=True)) if row else Settings(0, True)
+        if not row:
+            return Settings(0, True)
+        revision, offline, selected = MODE.validate_python(row, strict=True)
+        return Settings(revision, offline, selected_model=selected)
+
+    def _append(self, current: Settings, revision: int, offline: bool, model: str | None) -> None:
+        if type(revision) is not int or revision != current.revision + 1:
+            raise BusinessError(Code.STALE)
+        self.conn.execute(
+            """insert into public.engine_settings(org_id,version,offline_enabled,selected_model)
+               values (%s,%s,%s,%s)""",
+            (self.actor.org, revision, offline, model),
+        )
 
     def save_mode(self, value: bool, revision: int) -> None:
-        """按版本追加离线开关，无返回。版本重复时中止事务。"""
-        self.conn.execute(
-            "insert into public.engine_settings(org_id,version,offline_enabled) values (%s,%s,%s)",
-            (self.actor.org, revision, value),
-        )
+        """按下一版本追加组织离线开关，沿用原选择。无返回，输入错误或版本冲突拒绝。"""
+        if type(value) is not bool:
+            raise BusinessError(Code.BAD)
+        current = self.settings(lock=True)
+        self._append(current, revision, value, current.selected_model)
+
+    def save_model(self, value: str, revision: int) -> None:
+        """输入白名单型号与下一版，保持离线偏好。无返回，非法型号或过期设置拒绝。"""
+        if type(value) is not str or value not in MODELS:
+            raise BusinessError(Code.BAD)
+        current = self.settings(lock=True)
+        self._append(current, revision, current.offline, value)

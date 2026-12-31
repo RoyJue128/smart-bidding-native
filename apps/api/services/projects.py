@@ -36,7 +36,7 @@ def open_project(db: Database, actor: Actor, identifier: int, stage: int | None 
         with scoped(db, actor) as tx:
             result = tx.project(identifier)
             if stage is not None:
-                _require(tx, result, stage)
+                require(tx, result, stage)
             return result
     except BusinessError as error:
         if error.code not in {Code.DENIED, Code.STAGE}:
@@ -62,7 +62,7 @@ def assistant(
         project = tx.project(identifier, True)
         if project.revision != revision:
             raise BusinessError(Code.STALE)
-        _require(tx, project, stage)
+        require(tx, project, stage)
         raise UnavailableAction()
 
     return change(
@@ -70,7 +70,8 @@ def assistant(
     )
 
 
-def _require(tx: Transaction, project: Project, stage: int) -> None:
+def require(tx: Transaction, project: Project, stage: int) -> None:
+    """三种入口共用当前项目快照，前置确认或证据不足则拒绝。"""
     authorize(project.states, stage)
     if stage == 6 and project.states[-1] == Stage.CONFIRMED:
         published(tx, project)

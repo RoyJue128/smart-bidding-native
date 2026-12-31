@@ -42,6 +42,7 @@ class Record:
     action: str
     target: str
     result: str
+    model: str | None = None
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,7 @@ class Settings:
     revision: int
     offline: bool
     connected: bool = False
+    selected_model: str | None = None
 
 
 type Receipt = dict[str, int]

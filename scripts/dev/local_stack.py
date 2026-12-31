@@ -1,4 +1,4 @@
-# 仅为本机联调建立临时 PostgreSQL、Auth 和 Storage。各角色凭据独立且每轮生成。
+# 为本机联调和持久入口共用 PostgreSQL、Auth 和 Storage 启动顺序。默认仍是临时栈。
 # 不连接宿主数据库，不挂载本地目录，不允许远程 Docker 或在线拉取镜像。
 import os
 import secrets
@@ -112,6 +112,9 @@ class Stack:
             raise RuntimeError("请先启动临时数据库。")
         return psycopg.connect(self._admin_url, connect_timeout=5)
 
+    def _options(self, alias: str) -> tuple[str, ...]:
+        return ()
+
     def _run(self, image: str, alias: str, port: int, params: dict[str, str]) -> str:
         flags = [arg for key in params for arg in ("--env", key)]
         instance = _docker(
@@ -128,6 +131,7 @@ class Stack:
             f"127.0.0.1::{port}",
             "--log-driver",
             "none",
+            *self._options(alias),
             *flags,
             image,
             params=params,
@@ -139,14 +143,19 @@ class Stack:
             raise RuntimeError("容器未绑定至单个回环地址，请检查 Docker 网络。")
         return bound
 
+    def _root_password(self) -> str:
+        return secrets.token_urlsafe(32)
+
     def _database(self) -> dict[str, str]:
-        root = secrets.token_urlsafe(32)
+        root = self._root_password()
         port = self._run(PG, "database", 5432, {"POSTGRES_PASSWORD": root})
         local = f"127.0.0.1:{port}/postgres"
         self._admin_url = f"postgresql://postgres:{root}@{local}"
         roles = {role: secrets.token_urlsafe(32) for role in (API_LOGIN, AUTH_ROLE, STORE_ROLE)}
         with _database_ready(self._admin_url) as conn:
-            conn.execute(BOOTSTRAP)
+            # 上游迁移在此事务之后才启动，重入时只轮换当次服务密码。
+            if not conn.execute("select 1 from pg_roles where rolname=%s", (API_LOGIN,)).fetchone():
+                conn.execute(BOOTSTRAP)
             for role, password in roles.items():
                 conn.execute(
                     sql.SQL("alter role {} password {}").format(

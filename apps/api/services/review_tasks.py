@@ -16,7 +16,9 @@ from apps.api.services import review_files, review_state
 from apps.api.services.audit import scoped
 from apps.api.services.jobs import publishable
 from apps.api.services.library_lease import LeaseLost, LeaseWatch
+from apps.api.services.outbound import Run, Scope, failure_message
 from apps.api.services.review_files import Tools as Tools
+from apps.api.services.skill_calls import Summary, Writing
 
 _LOG = logging.getLogger(__name__)
 
@@ -75,14 +77,41 @@ def _monitor(db: Database, claim: Claim) -> LeaseWatch:
     return LeaseWatch(renew)
 
 
-def persist(db: Database, claim: Claim, result: Report | None) -> None:
+def _route(db: Database, claim: Claim, tools: Tools) -> tuple[Tools, Run | None]:
+    report = claim.report
+    if tools.online is None or report.status != "processing":
+        return tools, None
+    scope = Scope(
+        db,
+        claim.actor,
+        report.project,
+        report.revision,
+        6,
+        lambda tx: _check(tx, claim),
+        claim.identifier,
+        claim.lease,
+    )
+    run = Run.start(scope, tools.online)
+    if run.online and tools.reviewer:
+        author = Writing(run, tools.author) if tools.author else None
+        tools = replace(tools, author=author, reviewer=Summary(run, tools.reviewer))
+    return tools, run
+
+
+def persist(
+    db: Database, claim: Claim, result: Report | None, run: Run | None = None, failure: str = ""
+) -> None:
     """锁后复核输入和本次租约，先保存结果再结束任务。旧领取、串版或异常整笔拒绝。"""
     with scoped(db, claim.actor) as tx:
+        if run:
+            run.check_mode(tx)
         ctx = _check(tx, claim)
         job = _locked(tx, claim)
         target = f"任务/{job.id}"
         if result is None:
-            tx.transition(job, "failed", "请核对本机文档、排版证明和任务输入后重试。", job.progress)
+            tx.transition(
+                job, "failed", failure or "请核对本机文档、排版证明和任务输入后重试。", job.progress
+            )
             tx.log(uuid4(), "终审任务", target, "失败")
             return
         states = ctx.frozen.states
@@ -91,7 +120,7 @@ def persist(db: Database, claim: Claim, result: Report | None) -> None:
                 claim.report, status="ready", issues=result.issues, brief=result.brief
             )
             review_state.validated(replace(ctx, old=result))
-            action = "完成本机终审扫描"
+            action = "完成终审扫描"
         else:
             expected = release(claim.report, result.files)
             states = advance(states, 6, human=True, ready=True, published=True)
@@ -144,15 +173,19 @@ def _run(db: Database, claim: Claim, tools: Tools) -> None:
     keys: list[str] = []
     saving = False
     try:
+        tools, run = _route(db, claim, tools)
         result = _execute(db, claim, tools, keys)
         saving = True
-        persist(db, claim, result)
+        persist(db, claim, result, run)
     except Exception as error:
         rolled_back = isinstance(error, BusinessError) and error.code != Code.OFFLINE
         if keys and (not saving or rolled_back or _unbound(db, claim, keys)):
             _discard(tools.storage, claim.actor, keys)
         if not isinstance(error, LeaseLost):
-            persist(db, claim, None)
+            if message := failure_message(error):
+                persist(db, claim, None, failure=message)
+            else:
+                persist(db, claim, None)
         raise
 
 

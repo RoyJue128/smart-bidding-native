@@ -9,16 +9,18 @@ from apps.api.domain.changes import diff
 from apps.api.domain.clauses import merge, scan
 from apps.api.domain.errors import BusinessError, Code
 from apps.api.domain.operations import owner
-from apps.api.domain.records import Database, Project
+from apps.api.domain.records import Database, Project, Transaction
 from apps.api.domain.tender_input import choose, validated
 from apps.api.domain.tenders import Document, Line, Split, Tender
 from apps.api.domain.workflow import Actor, Stage, States
-from apps.api.services.access import read_object
+from apps.api.services.access import bound_file, read_object
 from apps.api.services.addenda import finalize
 from apps.api.services.audit import scoped
 from apps.api.services.catalog import library
 from apps.api.services.jobs import publishable
 from apps.api.services.library_lease import LeaseLost, LeaseWatch
+from apps.api.services.outbound import Run, Scope, failure_message
+from apps.api.services.skill_calls import Chapters
 from apps.api.services.skills import classify
 from apps.api.services.tender_state import TASKS, Inputs, job_input, port, save_result
 
@@ -80,6 +82,35 @@ def _scope(state: Tender, split: Split) -> tuple[Line, ...]:
     return tuple(line for line in split.lines if line.package in ("", state.package))
 
 
+def _route(db: Database, actor: Actor, inputs: Inputs, claim: Claim) -> tuple[Inputs, Run | None]:
+    if claim.state.status == "scanning" or inputs.online is None:
+        return inputs, None
+    doc = claim.state.documents[-1]
+
+    def verify(tx: Transaction) -> None:
+        if job_input(port(tx), tx.job(claim.identifier, True)) != (claim.project, claim.state):
+            raise BusinessError(Code.STALE)
+        if library(tx).rules(True).star_symbols != claim.stars:
+            raise BusinessError(Code.STALE)
+        bound_file(tx, doc.file_id, doc.file_revision)
+
+    scope = Scope(
+        db,
+        actor,
+        claim.project.id,
+        claim.project.revision,
+        1,
+        verify,
+        claim.identifier,
+        claim.lease,
+        doc.id,
+    )
+    run = Run.start(scope, inputs.online)
+    if run.online and inputs.extractor:
+        inputs = replace(inputs, extractor=Chapters(run, inputs.extractor))
+    return inputs, run
+
+
 def _process(claim: Claim, inputs: Inputs, split: Split) -> tuple[Tender, States]:
     state = claim.state
     doc = state.documents[-1]
@@ -103,6 +134,12 @@ def _process(claim: Claim, inputs: Inputs, split: Split) -> tuple[Tender, States
     lines = _scope(state, split)
     scanned = scan(doc.id, lines, claim.stars)
     clauses = merge(scanned, classify(inputs.extractor, lines))
+    if isinstance(inputs.extractor, Chapters):
+        suggested = inputs.extractor.suggested
+        clauses = tuple(
+            replace(c, source="ai") if c.line.ref in suggested and not c.critical else c
+            for c in clauses
+        )
     if state.status == "decomposing":
         if not clauses or len(state.documents) != 1 or doc.kind != "primary_tender":
             raise BusinessError(Code.TENDER)
@@ -116,9 +153,16 @@ def _process(claim: Claim, inputs: Inputs, split: Split) -> tuple[Tender, States
 
 
 def _publish(
-    db: Database, actor: Actor, claim: Claim, result: tuple[Tender, States] | None
+    db: Database,
+    actor: Actor,
+    claim: Claim,
+    result: tuple[Tender, States] | None,
+    run: Run | None = None,
+    failure: str = "",
 ) -> None:
     with scoped(db, actor) as unit:
+        if run:
+            run.check_mode(unit)
         tx = port(unit)
         job = tx.job(claim.identifier, True)
         if not publishable(job, claim.lease) or job_input(tx, job) != (claim.project, claim.state):
@@ -127,7 +171,10 @@ def _publish(
             raise BusinessError(Code.DENIED)
         if result is None:
             tx.transition(
-                job, "failed", "本机拆解未完成，请核对文件及解析环境后重试。", job.progress
+                job,
+                "failed",
+                failure or "本机拆解未完成，请核对文件及解析环境后重试。",
+                job.progress,
             )
             tx.log(uuid4(), "本机拆解", f"任务/{job.id}", "失败")
             return
@@ -145,14 +192,15 @@ def _execute(db: Database, actor: Actor, inputs: Inputs, identifier: int) -> Non
         return
     try:
         with _monitor(db, actor, claim) as watch:
+            inputs, run = _route(db, actor, inputs, claim)
             split = _split(db, actor, inputs, claim.state.documents[-1])
             watch.check()
             result = _process(claim, inputs, split)
-        _publish(db, actor, claim, result)
+        _publish(db, actor, claim, result, run)
     except LeaseLost:
         raise
-    except Exception:
-        _publish(db, actor, claim, None)
+    except Exception as error:
+        _publish(db, actor, claim, None, failure=failure_message(error))
         raise
 
 
