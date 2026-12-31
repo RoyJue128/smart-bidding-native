@@ -2,7 +2,7 @@
 // 仅显示所选锚点的结果，未定位、旧版或解码失败时不得沿用上次高亮或确认状态。
 import { type ChangeEvent, createElement as h, useId, useState } from 'react'
 
-import { citation, type Clause, type WatermarkedPage } from '../application/interpret.ts'
+import { citation, type Clause, fallbackClause, type WatermarkedPage } from '../application/interpret.ts'
 import { Modal } from './catalog.ts'
 import { failure, icon, loading, useRead } from './controls.ts'
 import { type SourceView, useChange, type View } from './flow.ts'
@@ -76,6 +76,7 @@ function Source(props: SourceView & { shown: () => void }) {
     { className: 'source-pane' },
     h('div', { className: 'line' }, icon('document'), h('strong', null, citation(clause))),
     h('small', null, '文档 ' + clause.document + ' · 项目版本 ' + doc.revision + ' · ' + clause.anchorId),
+    fallbackClause(clause) && h('p', { className: 'risk-1' }, '! 本机兜底，请对照带水印的原文逐条核对。'),
     clause.uncertain && h('p', { className: 'risk-1' }, '! 定位存疑，需人工核对来源。'),
     clause.page && clause.bbox
       ? h(Located, props)

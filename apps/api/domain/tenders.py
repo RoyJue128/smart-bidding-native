@@ -74,6 +74,7 @@ class Clause:
     text: str
     confirmed: bool = False
     isolated: bool = False
+    fallback: bool = False
 
 
 @dataclass(frozen=True)

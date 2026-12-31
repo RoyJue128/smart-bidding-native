@@ -94,6 +94,7 @@ class Report:
     job: int | None = None
     snapshot: int | None = None
     files: tuple[Publication, ...] = ()
+    fallback: bool = False
 
 
 @dataclass(frozen=True)

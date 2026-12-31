@@ -143,9 +143,20 @@ function savePrompt(prompt: 'save' | 'discard', close: () => void, save: () => v
     ),
   )
 }
+function historySources({ view, row }: Editor) {
+  if (!row.history.length) return null
+  return h(
+    'div',
+    null,
+    h('strong', null, '已清洗历史来源'),
+    row.history.map((item) => proof(view, item)),
+  )
+}
+
 function Suggestions({ view, row }: Editor) {
   const [selected, choose] = useState(1)
   const [asking, ask] = useState(false)
+  const label = row.fallback ? '候选草稿区' : 'AI 建议草稿区'
   const lines = paragraphs(row.draft)
   const processing = view.book.status === 'processing'
   const disabled = processing || !!view.edit
@@ -160,11 +171,11 @@ function Suggestions({ view, row }: Editor) {
   }
   return h(
     'section',
-    { 'aria-label': 'AI 建议草稿区', className: 'candidate' },
+    { 'aria-label': label, className: 'candidate' },
     h(
       'div',
       { className: 'between' },
-      h('strong', null, 'AI 建议草稿区'),
+      h('strong', null, label),
       h('button', { onClick: generate, disabled }, '生成草稿'),
     ),
     h(
@@ -182,13 +193,7 @@ function Suggestions({ view, row }: Editor) {
         '替换正文',
       ),
     view.edit && h('small', null, '请先保存或放弃人工修改，再操作草稿。'),
-    row.history.length > 0 &&
-      h(
-        'div',
-        null,
-        h('strong', null, '已清洗历史来源'),
-        row.history.map((item) => proof(view, item)),
-      ),
+    historySources({ view, row }),
     asking && replacePrompt(selected, lines, ask, adopt),
   )
 }

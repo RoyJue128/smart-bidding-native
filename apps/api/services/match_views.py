@@ -58,6 +58,7 @@ class FindingView:
     evidence: tuple[Evidence, ...]
     candidates: tuple[Evidence, ...]
     advice: str
+    fallback: bool = False
 
 
 @dataclass(frozen=True)
@@ -119,6 +120,7 @@ def _finding(ctx: Context, item: Finding) -> FindingView:
         item.evidence,
         candidates,
         item.advice,
+        item.fallback,
     )
 
 

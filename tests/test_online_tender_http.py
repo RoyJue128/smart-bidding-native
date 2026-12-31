@@ -116,12 +116,12 @@ def test_large_line_and_cross_batch_injection_leave_no_partial_sentence() -> Non
             data = json.loads(json.loads(raw)["messages"][1]["content"])["data"]
             facts = data["facts"]
             sizes.append(len(facts))
-            return 0 < len(facts) <= 128 and all(f.get("sentence") == source for f in facts)
+            return 0 < len(facts) <= 40 and all(f.get("sentence") == source for f in facts)
 
         stub.inspect = inspect
         _retry(c)
         _done(c)
-        assert sum(sizes) == 130 and max(sizes) < 128
+        assert sum(sizes) == 130 and max(sizes) <= 40
         assert [c.line.ref for c in api.tx.tender.return_value.clauses if c.isolated] == [
             "131",
             "132",

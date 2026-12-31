@@ -72,6 +72,7 @@ class Section:
     confirmed: bool = False
     history: tuple[Evidence, ...] = ()
     hints: tuple[str, ...] = ()
+    fallback: bool = False
 
 
 @dataclass(frozen=True)
@@ -92,6 +93,7 @@ class Book:
     task: str = ""
     target: str = ""
     job: int | None = None
+    fallback: bool = False
 
 
 @runtime_checkable

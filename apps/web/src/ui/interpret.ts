@@ -7,6 +7,7 @@ import {
   citation,
   type Clause,
   clauses,
+  fallbackClause,
   lowConfidence,
   SECTIONS,
 } from '../application/interpret.ts'
@@ -14,6 +15,7 @@ import { stageLabel, stageState } from '../application/projects.ts'
 import { AddendumDialog, Impact } from './addenda.ts'
 import { ClausePreview } from './clausePreview.ts'
 import { empty, failure, icon } from './controls.ts'
+import { fallbackNotice } from './fallback.ts'
 import { useChange, type View } from './flow.ts'
 import { packageName, Tables } from './tables.ts'
 
@@ -32,6 +34,7 @@ function Navigation({ view, rows, section }: { view: View; rows: Clause[]; secti
       const number = String(index + 1).padStart(2, '0')
       const key = 'sec-' + number
       const items = rows.filter((row) => row.section === key)
+      const local = items.some(fallbackClause)
       const pending = items.filter((row) => !row.confirmed).length
       const label = number + ' ' + name
       return h(
@@ -39,10 +42,11 @@ function Navigation({ view, rows, section }: { view: View; rows: Clause[]; secti
         {
           key,
           'aria-label': label,
+          'aria-description': local ? '含本机兜底条款' : undefined,
           'aria-pressed': section === key,
           onClick: () => view.select({ section: key }),
         },
-        label,
+        h('span', null, label, local && h('small', { className: 'risk-1' }, ' · 本机兜底')),
         h(
           'small',
           { className: pending ? 'risk-1' : '', title: pending ? '待确认' : '条款数' },
@@ -51,6 +55,12 @@ function Navigation({ view, rows, section }: { view: View; rows: Clause[]; secti
       )
     }),
   )
+}
+
+function confidence(row: Clause) {
+  if (row.isolated) return '仅本机处理'
+  if (fallbackClause(row)) return '! 本机兜底'
+  return row.confidence === null ? '! 缺置信度' : '置信度 ' + row.confidence + '%'
 }
 
 function tags(row: Clause) {
@@ -62,15 +72,7 @@ function tags(row: Clause) {
     row.critical && h('span', { className: 'chip risk-0' }, '关键项'),
     row.star && h('span', { className: 'chip' }, '★ 星号条款'),
     h('span', { className: 'chip' }, row.source === 'ai' ? 'AI 建议' : '规则判断'),
-    h(
-      'span',
-      { className: lowConfidence(row.confidence) ? 'chip risk-1' : 'chip' },
-      row.isolated
-        ? '仅本机处理'
-        : row.confidence === null
-          ? '! 缺置信度'
-          : '置信度 ' + row.confidence + '%',
-    ),
+    h('span', { className: lowConfidence(row.confidence) ? 'chip risk-1' : 'chip' }, confidence(row)),
     row.uncertain && h('span', { className: 'chip risk-1' }, '! 定位存疑'),
   )
 }
@@ -147,6 +149,15 @@ function Controls({ view }: { view: View }) {
   )
 }
 
+function tenderNotice(view: View, rows: Clause[]) {
+  const { doc } = view
+  if (doc.status === 'review_delta' && doc.changes.some(({ after }) => after && fallbackClause(after)))
+    return fallbackNotice('补遗含本机兜底条款。请先在补遗影响范围核对变更前后原文，明确适用范围。')
+  if (rows.some(fallbackClause))
+    return fallbackNotice('请在标有“本机兜底”的板块中对照原文逐条核对，批量确认会跳过这些条款。')
+  return null
+}
+
 function Overview({ view, rows }: { view: View; rows: Clause[] }) {
   const state = view.doc.states[0]
   const { manual, eligible } = batchPlan(rows)
@@ -161,6 +172,7 @@ function Overview({ view, rows }: { view: View; rows: Clause[] }) {
       h('span', { className: 'chip' }, packageName(view.doc)),
       h('small', null, rows.length + ' 条条款 · 待确认 ' + (manual.length + eligible.length) + ' 条'),
     ),
+    tenderNotice(view, rows),
     h(Controls, { view }),
     manual.length > 0 &&
       h(

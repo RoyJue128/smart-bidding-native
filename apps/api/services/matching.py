@@ -144,7 +144,7 @@ def _recompute(ctx: Context) -> tuple[Matching, States]:
     updated = calculate(ctx, offer, remaining(ctx))
     changed = False
     if old and old.status in {"ready", "confirmed"}:
-        prior = tuple(replace(f, candidates=(), advice="") for f in old.findings)
+        prior = tuple(replace(f, candidates=(), advice="", fallback=False) for f in old.findings)
         changed = (
             prior != updated.findings
             or updated.materials != old.materials

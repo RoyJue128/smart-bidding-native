@@ -5,6 +5,7 @@ import { createElement as h } from 'react'
 import { stageLabel, stageState } from '../application/projects.ts'
 import { failure, icon } from './controls.ts'
 import { Running } from './decompose.ts'
+import { fallbackNotice } from './fallback.ts'
 import { OutlinePanel } from './outline.ts'
 import { Sections } from './sections.ts'
 import { packageName } from './tables.ts'
@@ -23,6 +24,23 @@ function activeTask(view: View) {
     load: () => view.api.job(id, data.id, outline ? 'outline_plan' : 'chapter_draft'),
   })
 }
+function writingNotice(view: View) {
+  if ('outline' in view) {
+    const { status, fallback } = view.outline
+    return (
+      fallback &&
+      (status === 'ready' || status === 'confirmed') &&
+      fallbackNotice('本轮大纲规划含本机兜底建议，请核对目录及评分项映射。')
+    )
+  }
+  const { status, sections } = view.book
+  if (status === 'empty' || status === 'stale') return null
+  return (
+    sections.some((item) => item.fallback) &&
+    fallbackNotice('请在章节树中选择标有“本机兜底”的章节，核对草稿和扫描提示。')
+  )
+}
+
 function screen(view: View) {
   const stage = 'outline' in view ? 3 : 4
   const state = view.project.states[stage - 1]
@@ -44,6 +62,7 @@ function screen(view: View) {
       ),
     ),
     activeTask(view),
+    writingNotice(view),
     h(
       'fieldset',
       { disabled: view.busy },

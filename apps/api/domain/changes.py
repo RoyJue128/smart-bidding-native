@@ -50,11 +50,12 @@ def _heading(item: Clause) -> bool:
 def _compare(original: tuple[Clause, ...], item: Clause) -> Delta | None:
     if item.isolated:
         return Delta("uncertain", None, item)
-    if _heading(item):
+    # 回退只影响候选来源，纯结构标题不占用人工核对项。硬扫命中仍按条款处理。
+    if not (item.critical or item.star) and _heading(item):
         return None
     line = item.line
     pending = Delta("uncertain", None, item)
-    if line.uncertain or line.action not in ACTIONS:
+    if item.fallback or line.uncertain or line.action not in ACTIONS:
         return pending
     if line.action == "add":
         return Delta("add", None, item) if line.number.strip() else pending

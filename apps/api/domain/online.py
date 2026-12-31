@@ -5,6 +5,7 @@ from typing import Literal, Protocol, runtime_checkable
 from uuid import UUID
 
 from apps.api.domain.authoring import Author
+from apps.api.domain.errors import Code
 from apps.api.domain.matches import Advisor
 from apps.api.domain.review import Reviewer
 from apps.api.domain.tenders import Extractor
@@ -38,6 +39,13 @@ class WithPoints(Protocol):
     @property
     def points(self) -> tuple[Point, ...]:
         """只读本次技能的本地线索。没有对应依据时为空，不扩展读取范围。"""
+        ...
+
+
+@runtime_checkable
+class BatchFallback(Protocol):
+    def fallback(self, request: UUID, batch: int, refs: tuple[str, ...], code: Code) -> None:
+        """仅抽取终账成功后登记本批原引用。越权、失租、回执不匹配或重复登记抛业务异常。"""
         ...
 
 

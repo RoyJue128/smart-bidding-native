@@ -48,11 +48,26 @@ def _version(before: Section | None, after: Section) -> None:
         raise BusinessError(Code.STALE)
 
 
+def _carry_marks(state: Book, prior: Book | None) -> None:
+    # 同版发布由任务白名单校验。换版只有重新规划或节点改动才会清空原建议。
+    if prior and state.revision == prior.revision:
+        return
+    reset = state.task == OUTLINE
+    if state.fallback != bool(prior and prior.fallback and not reset):
+        raise BusinessError(Code.STALE)
+    nodes = {n.id: n for n in prior.nodes} if prior else {}
+    marked = {s.id for s in prior.sections if s.fallback} if prior else set()
+    retained = {n.id for n in state.nodes if not reset and nodes.get(n.id) == n}
+    if {s.id for s in state.sections if s.fallback} != marked & retained:
+        raise BusinessError(Code.STALE)
+
+
 def validate_book(state: Book, prior: Book | None) -> None:
     """按新旧章节集合核对版本和拓扑。合法时无返回，缺章、冲突或版本跳跃拒绝。"""
     if not re.fullmatch("[a-f0-9]{64}", state.basis):
         raise BusinessError(Code.BAD)
     _tree(state.nodes)
+    _carry_marks(state, prior)
     old = {s.id: s for s in prior.sections} if prior else {}
     sections = {s.id: s for s in state.sections}
     if len(sections) != len(state.sections) or set(sections) != {n.id for n in state.nodes}:
@@ -104,11 +119,17 @@ def _plan(before: Book, after: Book) -> None:
 
 
 def _draft(before: Book, after: Book) -> None:
-    if before.nodes != after.nodes or len(before.sections) != len(after.sections):
+    if before.fallback != after.fallback or before.nodes != after.nodes:
+        raise BusinessError(Code.STALE)
+    if len(before.sections) != len(after.sections) or not any(
+        n.id == before.target and n.mode == "text" for n in before.nodes
+    ):
         raise BusinessError(Code.STALE)
     for old, new in zip(before.sections, after.sections, strict=True):
         if old.id == before.target:
-            old = replace(old, draft=new.draft, history=new.history, hints=new.hints)
+            old = replace(
+                old, draft=new.draft, history=new.history, hints=new.hints, fallback=new.fallback
+            )
         if old != new:
             raise BusinessError(Code.STALE)
 
@@ -118,7 +139,8 @@ def validate_publish(before: Book | None, after: Book) -> None:
     if not before or not before.job or after.job != before.job or after.target or after.task:
         raise BusinessError(Code.STALE)
     if (
-        before.basis != after.basis
+        before.project != after.project
+        or before.basis != after.basis
         or before.revision != after.revision
         or before.package != after.package
     ):

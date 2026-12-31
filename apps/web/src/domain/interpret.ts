@@ -28,6 +28,7 @@ export interface Candidate {
   confidence: string | null
   // 旧回执缺省按未隔离处理，不能用空置信度推断。
   readonly isolated?: boolean
+  readonly fallback?: boolean
 }
 const AUTO_MINIMUM = 85
 
@@ -50,6 +51,11 @@ export function lowConfidence(value: string | null) {
   return Number(value.split('.')[0]) < AUTO_MINIMUM
 }
 
+/** 输入服务端条款，返回是否按兜底行展示；隔离限制优先，旧回执默认否。无异常。 */
+export function fallbackClause(row: Candidate) {
+  return row.fallback === true && !row.isolated
+}
+
 /** 输入已校验条款，返回可批量项与须逐项复核的未确认项。非法置信度抛公开错误。 */
 export function batchPlan(rows: Candidate[]) {
   const eligible: string[] = []
@@ -58,7 +64,7 @@ export function batchPlan(rows: Candidate[]) {
     if (row.confirmed) continue
     const low = lowConfidence(row.confidence)
     const list =
-      row.isolated || row.critical || row.star || row.uncertain || row.risk === 'red' || low
+      row.fallback || row.isolated || row.critical || row.star || row.uncertain || row.risk === 'red' || low
         ? manual
         : eligible
     list.push(row.id)

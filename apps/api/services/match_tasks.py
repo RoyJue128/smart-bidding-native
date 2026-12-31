@@ -21,9 +21,9 @@ from apps.api.services.jobs import publishable
 from apps.api.services.library_lease import LeaseLost, LeaseWatch
 from apps.api.services.match_state import MATCH_JOB, Context, port, save
 from apps.api.services.matching import calculate, task_input
-from apps.api.services.outbound import Run, Scope, failure_message
+from apps.api.services.outbound import Run, Scope, completed, failure_message
 from apps.api.services.retrieval import embed
-from apps.api.services.screening import Screening, protected
+from apps.api.services.screening import Screening, bind
 from apps.api.services.skill_calls import Advice
 
 _LOG = logging.getLogger(__name__)
@@ -158,16 +158,17 @@ def _route(db: Database, actor: Actor, claim: Claim, tools: Tools) -> Run:
 
     state = claim.state
     scope = Scope(db, actor, state.project, state.revision, 2, verify, claim.job, claim.lease)
-    return Run.start(scope, tools.online)
+    run = Run.start(scope, tools.online)
+    if run.online is not None and tools.screening is None:
+        raise BusinessError(Code.OFFLINE)
+    return run
 
 
 def _enrich(
     db: Database, actor: Actor, tools: Tools, claim: Claim, watch: LeaseWatch, run: Run
 ) -> Matching:
     state, tender, project = _context(db, actor, claim)
-    if run.online:
-        tender, names = protected(tools.screening, project, tender)
-        run = replace(run, private_names=names)
+    run, tender = bind(run, tools.screening, project, tender)
     choices = {}
     for rule in dict.fromkeys(item.rule for item in state.findings):
         watch.check()
@@ -180,7 +181,11 @@ def _enrich(
         advisor: Advisor | None = tools.advisor
         if tools.advisor and item.anchor_id not in blocked:
             advisor = Advice(run, tools.advisor, part, points)
-        result.append(replace(item, candidates=choices[item.rule], advice=_advise(item, advisor)))
+        advice = _advise(item, advisor)
+        fallback = run.recovery.used(part)
+        result.append(
+            replace(item, candidates=choices[item.rule], advice=advice, fallback=fallback)
+        )
     return replace(state, findings=tuple(result))
 
 
@@ -210,7 +215,7 @@ def _publish(
         if any(not valid_candidate(ctx, ref) for f in result.findings for ref in f.candidates):
             raise BusinessError(Code.STALE)
         save(ctx, result, ctx.project.states)
-        tx.transition(job, "succeeded", "材料匹配已完成，请复核。", 100)
+        tx.transition(job, "succeeded", completed("材料匹配已完成，请复核。", run), 100)
         tx.log(uuid4(), "材料匹配", f"任务/{job.id}", "成功")
 
 

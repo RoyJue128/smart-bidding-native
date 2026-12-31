@@ -13393,6 +13393,11 @@
           "advice": {
             "type": "string",
             "title": "Advice"
+          },
+          "fallback": {
+            "type": "boolean",
+            "title": "Fallback",
+            "default": false
           }
         },
         "type": "object",
@@ -14692,6 +14697,11 @@
           },
           "coverage": {
             "$ref": "#/components/schemas/Coverage"
+          },
+          "fallback": {
+            "type": "boolean",
+            "title": "Fallback",
+            "default": false
           }
         },
         "type": "object",
@@ -15664,6 +15674,11 @@
             },
             "type": "array",
             "title": "Files"
+          },
+          "fallback": {
+            "type": "boolean",
+            "title": "Fallback",
+            "default": false
           }
         },
         "type": "object",
@@ -15800,6 +15815,11 @@
           "isolated": {
             "type": "boolean",
             "title": "Isolated",
+            "default": false
+          },
+          "fallback": {
+            "type": "boolean",
+            "title": "Fallback",
             "default": false
           }
         },
@@ -16119,6 +16139,11 @@
             "type": "array",
             "title": "Fields",
             "default": []
+          },
+          "fallback": {
+            "type": "boolean",
+            "title": "Fallback",
+            "default": false
           }
         },
         "type": "object",

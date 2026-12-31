@@ -19,8 +19,8 @@ from apps.api.services.audit import scoped
 from apps.api.services.catalog import library
 from apps.api.services.jobs import publishable
 from apps.api.services.library_lease import LeaseLost, LeaseWatch
-from apps.api.services.outbound import Run, Scope, failure_message
-from apps.api.services.screening import protected
+from apps.api.services.outbound import Run, Scope, completed, failure_message
+from apps.api.services.screening import bind
 from apps.api.services.skill_calls import Chapters
 from apps.api.services.skills import classify
 from apps.api.services.tender_state import TASKS, Inputs, job_input, port, save_result
@@ -107,7 +107,7 @@ def _route(db: Database, actor: Actor, inputs: Inputs, claim: Claim) -> tuple[In
         doc.id,
     )
     run = Run.start(scope, inputs.online)
-    if run.online and inputs.screening is None:
+    if run.online is not None and inputs.screening is None:
         raise BusinessError(Code.OFFLINE)
     if run.online and inputs.extractor:
         inputs = replace(inputs, extractor=Chapters(run, inputs.extractor))
@@ -123,15 +123,24 @@ def _clauses(claim: Claim, inputs: Inputs, split: Split) -> tuple[Clause, ...]:
     safe = tuple(line for line in lines if line.ref not in excluded)
     extractor = inputs.extractor
     if isinstance(extractor, Chapters):
-        _, names = protected(inputs.screening, claim.project, state, lines)
-        extractor = replace(extractor, run=replace(extractor.run, private_names=names))
+        run, _ = bind(extractor.run, inputs.screening, claim.project, state, lines)
+        extractor = replace(extractor, run=run)
     candidates = classify(extractor, safe)
+    fallback = extractor.run.fallback_refs if isinstance(extractor, Chapters) else set()
     proposed = extractor.suggested if isinstance(extractor, Chapters) else set()
     result = []
     for row in merge(scanned, candidates):
         if row.line.ref in excluded:
             row = replace(
                 row, isolated=True, confidence=None, risk="red" if row.critical else "amber"
+            )
+        elif row.line.ref in fallback:
+            row = replace(
+                row,
+                fallback=True,
+                source="rule",
+                confidence=None,
+                risk="red" if row.critical or row.star else "amber",
             )
         elif row.line.ref in proposed and not row.critical:
             row = replace(row, source="ai")
@@ -207,7 +216,7 @@ def _publish(
             d.after and d.after.isolated for d in state.changes
         ):
             step += "，含仅本机处理的条款，请逐条人工复核。"
-        tx.transition(job, "succeeded", step, 100)
+        tx.transition(job, "succeeded", completed(step, run), 100)
         tx.log(uuid4(), "本机拆解", f"任务/{job.id}", "成功")
 
 

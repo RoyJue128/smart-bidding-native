@@ -17,6 +17,8 @@ from apps.api.domain.workflow import Actor
 from apps.api.services import layout, layout_files
 from apps.api.services.library_lease import LeaseWatch
 from apps.api.services.review_state import Context
+from apps.api.services.screening import Screening
+from apps.api.services.skill_calls import Summary
 from apps.api.services.uploads import PDF, WORD
 
 MIMES = {"docx": WORD, "pdf": PDF}
@@ -30,6 +32,7 @@ class Tools:
     reviewer: Reviewer | None
     finalizer: Finalizer | None
     online: Online | None = None
+    screening: Screening | None = None
 
 
 @dataclass(frozen=True)
@@ -83,7 +86,8 @@ def assess(ctx: Context, state: Report, tools: Tools) -> Report:
     brief = tools.reviewer.brief(counts(result))
     if not brief.strip() or len(brief) > 1200:
         raise BusinessError(Code.OFFLINE)
-    return replace(result, brief=brief)
+    fallback = isinstance(tools.reviewer, Summary) and bool(tools.reviewer.run.recovery.parts)
+    return replace(result, brief=brief, fallback=fallback)
 
 
 def prepare(

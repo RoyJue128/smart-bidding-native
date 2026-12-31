@@ -9,7 +9,7 @@ from apps.api.domain.tenders import Clause, Tender
 
 _QUANTITY = re.compile(
     r"[0-9０-９]|[零〇一二两三四五六七八九十百千万亿壹贰叁肆伍陆柒捌玖拾佰仟]{1,16}(?:个?工作日|自然日|日历天|日历日|"
-    r"个?月|小时|分钟|年|天|日|周|秒|千瓦|瓦|米每秒|m/s|kW|kV|W|V|GB|TB|Mbps|元|圆|成)|百分之"
+    r"个?月|小时|分钟|年|天|日|周|秒|千瓦|瓦|米每秒|m/s|kW|kV|W|V|GB|TB|Mbps|元|圆|成|套|台|件|[%％])|[百千]分之"
 )
 _CONDITION = re.compile(
     r"(投标有效期|(?:紧急|一般|严重|重大)?(?:故障|现场|服务|售后|应急)?"
@@ -89,15 +89,22 @@ def _eligible(row: Clause, node: Node, tender: Tender) -> bool:
     )
 
 
+_INDEX = r"(?:[1-9]|1[0-9]|20)"
+# 只在句首或分项边界识别序号。括号后的金额、期限、数量等必须保留供数字核验。
+_NUMBERING = re.compile(
+    rf"(?:^|(?<=[。！？；：，;:,]))[ \t]*(?:[（(]{_INDEX}[）)]|{_INDEX}[、.．)）])"
+    r"(?!\s*(?!日期|日志|日程|日常|项目|个人|分项|分析|分类|分组|分包|分值|年度|年限|台账|元素)"
+    r"(?:\d|[%％]|元|圆|万|亿|件|套|台|个|项|次|分|工作日|自然日|日历天|月|小时|年|天|日|周|秒|"
+    r"千瓦|瓦|米|m/s|kW|kV|W|V|GB|TB|Mbps))"
+    r"(?=[ \t]*[一-鿿A-Za-z【《“「])"
+    rf"|(?:第|分|共|按){_INDEX}(?:步|阶段|点|部分|方面)",
+    re.MULTILINE | re.IGNORECASE,
+)
+
+
 def without_numbering(text: str) -> str:
     """在校验副本中只剔除明确的章节或列表序号，保留小数、金额和时限不变。"""
-    return re.sub(
-        r"(?m)(?:^|(?<=[。！？；：]))[ \t]*(?:[1-9]|1[0-9]|20)[、.．][ \t]*(?=[一-鿿A-Za-z])"
-        r"|(?:第|分|共|按)(?:[1-9]|1[0-9]|20)(?:步|阶段|点|部分|方面)"
-        r"|[（(](?:[1-9]|1[0-9]|20)[）)](?=[一-鿿A-Za-z])",
-        "序号",
-        text,
-    )
+    return _NUMBERING.sub("序号", text)
 
 
 _OVERRIDE = re.compile(
@@ -110,17 +117,22 @@ _ALIAS = re.compile(
 )
 
 
+def _quantified(text: str) -> bool:
+    # “统一日期”中的“一”属于动词。仅在检查副本中排除此词组，保留“三日期限”等数量。
+    return bool(_QUANTITY.search(text.replace("统一日期", "统一的日期")))
+
+
 def unsupported(text: str) -> bool:
     """仅供建议文字使用，拒绝未核数量、代号及替人裁决，不还原本机标识。"""
     value = "".join(text.split())
-    return bool(_QUANTITY.search(value) or _ALIAS.search(value) or _OVERRIDE.search(value))
+    return bool(_quantified(value) or _ALIAS.search(value) or _OVERRIDE.search(value))
 
 
 def checked_text(raw: str, tender: Tender, node: Node | None) -> str:
     """返回供旧安全校验使用的非计量文字副本。未绑定或有歧义的数量句抛 BAD，原稿不变。"""
     if node is not None:
         raw = without_numbering(raw)
-    if node is None or not _QUANTITY.search(raw):
+    if node is None or not _quantified(raw):
         return raw
     if node.mode != "text" or not tender.package or tender.status != "ready":
         raise BusinessError(Code.BAD)
@@ -133,7 +145,7 @@ def checked_text(raw: str, tender: Tender, node: Node | None) -> str:
                 allowed.setdefault(value[0], set()).add(value)
     parts = re.split(r"([。；;\n])", raw)
     for i, part in enumerate(parts):
-        if not _QUANTITY.search(part):
+        if not _quantified(part):
             continue
         claim = _condition(part)
         if not _PREFIX.match(part.strip()) or claim is None or allowed.get(claim[0]) != {claim}:

@@ -8,6 +8,7 @@ import {
   type Clause,
   clauses,
   type Delta,
+  fallbackClause,
   type Resolution,
 } from '../application/interpret.ts'
 import { stageLabel } from '../application/projects.ts'
@@ -61,6 +62,7 @@ function Difference({ view, clause, label }: { view: View; clause: Clause | null
     'div',
     null,
     h('small', null, label),
+    clause && fallbackClause(clause) && h('strong', { className: 'risk-1' }, ' · 本机兜底'),
     h('p', null, clause?.text ?? '—'),
     clause &&
       h('button', { onClick: () => show(true) }, icon('document'), label + ' · ' + citation(clause)),

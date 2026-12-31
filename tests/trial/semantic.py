@@ -131,7 +131,7 @@ def _draft(client: httpx.Client, item: Book, node: Node, expected: str = "succee
     data = request(item.revision, version=before.version)
     response = client.post(route(item, f"sections/{node.id}/drafts"), json=data)
     if item.job:
-        # 前次非法响应使持久任务失败，必须在原任务上显式重试，不得另建草稿任务。
+        # 前次传输故障使持久任务失败，必须在原任务上显式重试，不得另建草稿任务。
         assert expected == "failed" and item.status == "processing"
         denied(response, 409, "JOB_CONFLICT")
         receipt = Receipt(id=item.id, revision=item.revision, job=item.job)
@@ -150,7 +150,8 @@ def _draft(client: httpx.Client, item: Book, node: Node, expected: str = "succee
     return result
 
 
-def _negative(client: httpx.Client, stub: Stub, item: Book, other: Node) -> None:
+def _negative(stack: Stack, group: Group, stub: Stub, item: Book, other: Node) -> Book:
+    client = group.first
     original = stub.inspect
     assert original
     for invalid in (
@@ -168,11 +169,39 @@ def _negative(client: httpx.Client, stub: Stub, item: Book, other: Node) -> None
 
         stub.inspect = change
         try:
-            item = _draft(client, item, other, "failed")
-            assert stub.calls[-1] == WRITER
+            start = stub.attempts
+            prior = item.one(other.id)
+            assert prior.draft and "维护人员" in prior.draft
+            item = _draft(client, item, other)
+            section = item.one(other.id)
+            assert section.fallback and not section.confirmed
+            assert section == prior.model_copy(update={"fallback": True})
+            assert invalid not in section.draft and LIMIT not in section.draft
+            assert "3小时" not in section.draft and "我方承诺" not in section.draft
+            assert book(client, item).one(other.id) == section
+            results = paired(stack, group, stub)[2 * start + 1 :: 2]
+            assert [(r.skill, r.status) for r in results if r.skill == WRITER] == [
+                (WRITER, "rejected")
+            ]
+            assert all(r.status == "succeeded" for r in results if r.skill != WRITER)
         finally:
             stub.inspect = original
             stub.content = None
+    return item
+
+
+def _unavailable(client: httpx.Client, stub: Stub, item: Book, other: Node) -> None:
+    """普通传输错误不得降级。原任务失败，重复建任务冲突，再按最新任务版本重试。"""
+    start = stub.attempts
+    stub.status = 503
+    try:
+        failed = _draft(client, item, other, "failed")
+        assert failed.job and failed.one(other.id) == item.one(other.id)
+        retried = _draft(client, failed, other, "failed")
+        assert retried.job == failed.job and retried.one(other.id) == item.one(other.id)
+        assert stub.calls[start:] == [WRITER, WRITER]
+    finally:
+        stub.status = 200
 
 
 def _watch(verify: Callable[[bytes], bool], stub: Stub, seen: set[str]) -> Callable[[bytes], bool]:
@@ -217,8 +246,10 @@ def compare(stack: Stack, group: Group, stub: Stub) -> None:
     assert "合同" not in value and LIMIT not in value
     assert "待补充" in text and "待补充" in value
     assert seen == {"培训", "巡检", "合同", "检测报告", "上调", "下调", "90日", "120日"}
-    _negative(client, stub, last, patrol)
+    local = _negative(stack, group, stub, last, patrol)
+    _unavailable(client, stub, local, patrol)
     rows = paired(stack, group, stub)
     assert all(r.model == PRO for r in rows)
-    assert [r.status for r in rows[1::2]][-3:] == ["rejected"] * 3
+    results = [r.status for r in rows[1::2] if r.skill == WRITER]
+    assert results[-5:] == ["rejected"] * 3 + ["failed"] * 2
     print("期限、方向、章节、授权页和数字句对照通过，起止账", len(rows), flush=True)

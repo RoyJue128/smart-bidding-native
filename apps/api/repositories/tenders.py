@@ -1,6 +1,7 @@
 # 在同一事务发布招标快照、任务输入、项目卡和六阶段状态，按项目行锁串行化。
 # 只检查版本、原件、包和领取归属；业务确认资格和补遗裁决由领域层负责。
 import re
+from collections.abc import Iterator
 from dataclasses import replace
 from decimal import Decimal
 from uuid import UUID
@@ -39,6 +40,42 @@ def _check_clause(item: Clause, package: str, pages: dict[int, int]) -> None:
             raise BusinessError(Code.BAD)
     if item.table == "templates" and not line.template:
         raise BusinessError(Code.BAD)
+    if item.fallback:
+        expected = "red" if item.critical or item.star else "amber"
+        if item.source != "rule" or item.confidence is not None or item.risk != expected:
+            raise BusinessError(Code.BAD)
+
+
+def _rows(state: Tender) -> Iterator[Clause]:
+    yield from state.clauses
+    for change in state.changes:
+        if change.before:
+            yield change.before
+        if change.after:
+            yield change.after
+
+
+def _check_origins(state: Tender, previous: Tender | None) -> None:
+    # 待核补遗的来源在差异里，明确范围后才进入当前条款。人工校正只改变展示值和确认位。
+    known = {c.id: c for c in _rows(previous)} if previous else {}
+    producing = (
+        previous is not None
+        and previous.status in {"decomposing", "updating"}
+        and previous.revision == state.revision
+        and previous.job is not None
+    )
+    for item in _rows(state):
+        old = known.get(item.id)
+        if old is None:
+            if item.fallback and (
+                not producing or item.document != state.documents[-1].id or item.confirmed
+            ):
+                raise BusinessError(Code.STALE)
+            known[item.id] = item
+        elif old.fallback or item.fallback:
+            text = old.text if old.isolated else item.text
+            if replace(old, text=text, confirmed=item.confirmed) != item:
+                raise BusinessError(Code.STALE)
 
 
 def _validate(state: Tender, previous: Tender | None) -> None:
@@ -51,22 +88,17 @@ def _validate(state: Tender, previous: Tender | None) -> None:
         raise BusinessError(Code.STALE)
     if previous and previous.package and state.package != previous.package:
         raise BusinessError(Code.STALE)
+    if previous and state.status == "review_delta" and state.clauses != previous.clauses:
+        raise BusinessError(Code.STALE)
     if previous and list(pages)[: len(previous.documents)] != [d.id for d in previous.documents]:
         raise BusinessError(Code.STALE)
     if state.package and state.package not in {p.ref for p in state.packages}:
         raise BusinessError(Code.BAD)
     if len({c.id for c in state.clauses}) != len(state.clauses):
         raise BusinessError(Code.BAD)
-    for clause in state.clauses:
+    for clause in _rows(state):
         _check_clause(clause, state.package, pages)
-    _check_changes(state, pages)
-
-
-def _check_changes(state: Tender, pages: dict[int, int]) -> None:
-    for change in state.changes:
-        for item in (change.before, change.after):
-            if item:
-                _check_clause(item, state.package, pages)
+    _check_origins(state, previous)
 
 
 def _amount(raw: str | None) -> Decimal | None:
@@ -84,6 +116,8 @@ class TenderStore(TenderRows, Jobs):
         if state.job not in {previous.job, None}:
             raise BusinessError(Code.STALE)
         job = self.job(previous.job, True)
+        if _PHASES.get(job.kind) != previous.status:
+            raise BusinessError(Code.JOB)
         if job.status != "running" or job.expired or not job.current:
             raise BusinessError(Code.JOB)
         if self.job_owner(job.id) != self.actor or job.project != state.project:

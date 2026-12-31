@@ -147,6 +147,7 @@ def individual(item: Clause) -> bool:
     """输入条款，返回是否要求逐条确认。分数不合法时抛 BAD。"""
     return (
         item.isolated
+        or item.fallback
         or item.critical
         or item.star
         or item.risk == "red"

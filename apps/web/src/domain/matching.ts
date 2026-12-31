@@ -39,6 +39,7 @@ export type Decision = {
   reviewStage: number
 }
 export interface Finding {
+  readonly fallback?: boolean
   id: string
   anchorId: string
   group: Group

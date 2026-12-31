@@ -134,7 +134,7 @@ def verify_fields(skill: str, data: Mapping[str, object]) -> None:
     rest = dict(data)
     if skill == "tender-clause-extract":
         facts = rest.pop("facts")
-        assert isinstance(facts, list) and 0 < len(facts) <= 128
+        assert isinstance(facts, list) and 0 < len(facts) <= 40
         for row in facts:
             _sentence(row, {"ref", "cue", "topics"}, _CONDITION)
     if skill == ASK:

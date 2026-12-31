@@ -1,21 +1,25 @@
 # 每个任务或问答独占一份授权快照。每次物理请求独立提交前账与终账。
-# 闸口失败不能按模型限流或超时降级；发送后只按已发事实结账，采用时另查权限。
+# 闸口失败必须阻断；发送后只按已发事实结账，采用时另查权限。
 from collections.abc import Callable
-from dataclasses import dataclass, field
-from uuid import UUID, uuid4
+from dataclasses import dataclass, field, replace
+from typing import Self
+from uuid import uuid4
 
 from apps.api.domain.errors import BusinessError, Code
-from apps.api.domain.online import ASK, Outcome, Point, Skills
+from apps.api.domain.online import ASK, Point, Skills
 from apps.api.domain.online import INPUT_HINT as INPUT_HINT
 from apps.api.domain.online import Online as Online
-from apps.api.domain.operations import Outbound, owner
+from apps.api.domain.operations import owner
 from apps.api.domain.records import Database, Settings, Transaction
 from apps.api.domain.workflow import Actor
 from apps.api.services.audit import scoped
 from apps.api.services.jobs import publishable
 from apps.api.services.settings import effective
+from apps.api.services.skill_ledger import EXTRACT as EXTRACT
+from apps.api.services.skill_ledger import NOTICE, Recovery
+from apps.api.services.skill_ledger import AccountingError as AccountingError
+from apps.api.services.skill_ledger import Ledger as Ledger
 
-EXTRACT = "tender-clause-extract"
 SCAN = "consistency-and-placeholder-scan"
 _ALLOWED = {
     "tender_package": (1, (EXTRACT,)),
@@ -37,10 +41,6 @@ class UnsafeInput(ModelError):
 
 class SettingsChanged(BusinessError):
     """处理期间组织引擎设置已变化，不得沿用本轮建议。"""
-
-
-class AccountingError(BusinessError):
-    """台账或发送协议失败，绝不采用结果或自动重发。"""
 
 
 SETTING_HINT = "AI 设置已更新，请刷新后按新设置重试。"
@@ -93,105 +93,6 @@ class Scope:
         self.verify(tx)
 
 
-def _record(
-    tx: Transaction, request: UUID, project: int, skill: str, segment: str, status: str, model: str
-) -> None:
-    if not isinstance(tx, Outbound):
-        raise AccountingError(Code.OFFLINE)
-    tx.outbound(request, project, skill, segment, status, model)
-
-
-class Ledger:
-    """只允许本次技能按序分批。不完整或错序回调使整个结果失效。"""
-
-    def __init__(self, run: "Run", skill: str, part: int, points: tuple[Point, ...] = ()) -> None:
-        self.points = points
-        self.run = run
-        self.skill = skill
-        self.part = part
-        self.batch = 0
-        self.pending: UUID | None = None
-        self.status: Outcome | None = None
-        self.blocked = False
-
-    @property
-    def private_names(self) -> tuple[str, ...]:
-        """仅向本机脱敏钩子提供禁发词，不参与台账或出站数据组装。"""
-        return self.run.private_names
-
-    @property
-    def public_titles(self) -> tuple[str, ...]:
-        """未获得独立的公开授权。文档不能自行授予权限。"""
-        return ()
-
-    @property
-    def public_companies(self) -> tuple[str, ...]:
-        """没有经独立认证的非客户企业授权。"""
-        return ()
-
-    def _segment(self, batch: int) -> str:
-        s = self.run.scope
-        return f"v{s.revision}:s{s.stage}:j{s.job}:l{s.lease}:d{s.document}:p{self.part}:b{batch}"
-
-    def before(self, skill: str, batch: int = 1) -> UUID:
-        """每批出站前提交占位，返回独立请求号。任何异常均禁止发送。"""
-        self._guard()
-        self.blocked = True
-        if (
-            skill != self.skill
-            or type(batch) is not int
-            or batch != self.batch + 1
-            or (batch > 1 and skill != EXTRACT)
-            or type(self.part) is not int
-            or self.part < 1
-        ):
-            raise AccountingError(Code.DENIED)
-        s = self.run.scope
-        request = uuid4()
-        with scoped(s.db, s.actor) as tx:
-            self.run.check_mode(tx)
-            s.check(tx, skill)
-            _record(tx, request, s.project, skill, self._segment(batch), "started", self.run.model)
-        self.pending = request
-        self.batch = batch
-        self.blocked = False
-        return request
-
-    def finish(self, request: UUID, status: Outcome) -> None:
-        """只追加对应请求的真实结果。提交失败禁止采用，保留未闭账熔断。"""
-        if self.blocked or self.pending is None or request != self.pending:
-            self.blocked = True
-            raise AccountingError(Code.OFFLINE)
-        self.blocked = True
-        if status not in ("succeeded", "failed", "timeout", "rejected"):
-            raise AccountingError(Code.OFFLINE)
-        s = self.run.scope
-        with scoped(s.db, s.actor) as tx:
-            _record(
-                tx,
-                request,
-                s.project,
-                self.skill,
-                self._segment(self.batch),
-                status,
-                self.run.model,
-            )
-        self.pending = None
-        self.status = status
-        self.blocked = False
-
-    def _guard(self) -> None:
-        if self.blocked or self.pending is not None or self.status not in (None, "succeeded"):
-            self.blocked = True
-            raise AccountingError(Code.OFFLINE)
-
-    def accept(self, result: object) -> None:
-        """检查账目完整性。无提取线索时只可返回空元组，不制造外发。"""
-        self._guard()
-        if self.batch == 0 and not (self.skill == EXTRACT and result == ()):
-            raise AccountingError(Code.OFFLINE)
-
-
 @dataclass(frozen=True)
 class Run:
     scope: Scope
@@ -199,6 +100,8 @@ class Run:
     mode: Settings | None
     model: str = ""
     private_names: tuple[str, ...] = field(default=(), repr=False)
+    project_terms: tuple[str, ...] = field(default=(), repr=False)
+    recovery: Recovery = field(default_factory=Recovery, compare=False, repr=False)
 
     @classmethod
     def start(cls, scope: Scope, online: Online | None) -> "Run":
@@ -211,6 +114,10 @@ class Run:
             scope, None if setting.offline else online, setting, effective(setting, online.model)
         )
 
+    def with_names(self, private_names: tuple[str, ...], project_terms: tuple[str, ...]) -> Self:
+        """按本次筛查结果返回共享原领取和回退记录的副本，不修改原请求，不抛业务异常。"""
+        return replace(self, private_names=private_names, project_terms=project_terms)
+
     def check_mode(self, tx: Transaction) -> None:
         """在发起或发布事务首先锁定组织设置，切换过模式即拒绝旧任务结果。"""
         if self.mode is not None and tx.settings(lock=True) != self.mode:
@@ -222,7 +129,17 @@ class Run:
             self.check_mode(tx)
             s.check(tx, skill)
             if fallback:
-                tx.log(uuid4(), "模型限流或超时", f"任务/{s.job}", "转本机规则")
+                tx.log(uuid4(), "模型建议未采用", f"任务/{s.job}", "转本机规则")
+
+    @property
+    def fallback_refs(self) -> set[str]:
+        """已核实回退的原行号，仅在当前任务有效。"""
+        return self.recovery.refs
+
+    def recover(self, skill: str, part: int) -> None:
+        """按原发起人复查领取和版本，审计成功后才标记本轮受影响项。"""
+        self._verify(skill, fallback=True)
+        self.recovery.parts.add((skill, part))
 
     def call[T](
         self,
@@ -232,21 +149,28 @@ class Run:
         local: Callable[[], T] | None = None,
         *,
         points: tuple[Point, ...] = (),
+        refs: frozenset[str] = frozenset(),
+        allow_rejected: bool = True,
     ) -> T:
         """按服务指定的用途调用，返回已结账并复核的建议。协议或记账失败禁止降级。"""
         if self.online is None:
             if local is None:
                 raise BusinessError(Code.OFFLINE)
             return local()
-        ledger = Ledger(self, skill, part, points)
+        ledger = Ledger(self, skill, part, points, refs)
         try:
             value = remote(self.online.bind(ledger, model=self.model))
         except BusinessError as exc:
             _validate_error(ledger, exc)
             if exc.code == Code.BAD and ledger.status is None:
                 raise UnsafeInput(Code.BAD) from None
-            if local is not None and _temporary(ledger, exc):
-                self._verify(skill, fallback=True)
+            if (
+                local is not None
+                and skill not in {EXTRACT, ASK}
+                and (allow_rejected or exc.code is not Code.BAD)
+                and ledger.recoverable(exc.code)
+            ):
+                self.recover(skill, part)
                 return local()
             raise ModelError(exc.code) from None
         except Exception:
@@ -267,7 +191,6 @@ def _validate_error(ledger: Ledger, error: BusinessError) -> None:
         raise error
 
 
-def _temporary(ledger: Ledger, error: BusinessError) -> bool:
-    return (ledger.status == "timeout" and error.code == Code.OFFLINE) or (
-        ledger.status == "failed" and error.code == Code.BUSY
-    )
+def completed(step: str, run: Run | None) -> str:
+    """仅为当前任务附加回退提示，成果视图另由其持久标记决定。"""
+    return f"{step} {NOTICE}" if run and run.recovery.parts else step

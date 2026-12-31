@@ -6,13 +6,14 @@ import socket
 import ssl
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from http.client import HTTPConnection, HTTPException, HTTPResponse, HTTPSConnection
+from http.client import HTTPConnection, HTTPException, HTTPResponse, HTTPSConnection, IncompleteRead
 from threading import Timer
 from time import monotonic
-from typing import Never
 from uuid import UUID
 
 from apps.api.clients.deepseek_names import Names
+from apps.api.clients.deepseek_response import MAX_BYTES, content
+from apps.api.clients.deepseek_response import decode as decode
 from apps.api.domain.errors import BusinessError, Code
 from apps.api.domain.online import MODELS, Gate, Outcome
 
@@ -21,7 +22,7 @@ _HOST = "api.deepseek.com"
 _PATHS = {BASE_URL: "/chat/completions", BASE_URL + "/v1": "/v1/chat/completions"}
 _FIRST = 15
 _TOTAL = 60
-_MAX_BYTES = 128 * 1024
+_MAX_BYTES = MAX_BYTES
 _MAX_TOKENS = 8192
 _TOKEN = re.compile(r"[!-~]{1,512}")
 type Connection = Callable[[], HTTPConnection]
@@ -64,72 +65,30 @@ def official() -> HTTPSConnection:
     return HTTPSConnection(_HOST, timeout=_FIRST, context=context)
 
 
-def _duplicates(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    result = dict(pairs)
-    if len(result) != len(pairs):
-        raise BusinessError(Code.BAD)
-    return result
+class _ModelFailure(Exception):
+    """仅在已请求模型且收到拒绝、限流或超时时构造，不用于资格、配置和台账异常。"""
 
-
-def _invalid(number: str) -> Never:
-    raise BusinessError(Code.BAD)
-
-
-def decode(raw: bytes) -> dict[str, object]:
-    """只接收有界 UTF-8 JSON 对象，拒绝重复键与非标准数字，非法输入抛 BAD。"""
-    if len(raw) > _MAX_BYTES:
-        raise BusinessError(Code.BAD)
-    try:
-        value = json.loads(
-            raw.decode("utf-8"), object_pairs_hook=_duplicates, parse_constant=_invalid
-        )
-    except (ValueError, RecursionError):
-        raise BusinessError(Code.BAD) from None
-    if type(value) is not dict:
-        raise BusinessError(Code.BAD)
-    return value
-
-
-def _content(raw: bytes) -> bytes:
-    envelope = decode(raw)
-    choices = envelope.get("choices")
-    if "error" in envelope or type(choices) is not list or len(choices) != 1:
-        raise BusinessError(Code.BAD)
-    choice = choices[0]
-    if type(choice) is not dict or choice.get("finish_reason") != "stop":
-        raise BusinessError(Code.BAD)
-    message = choice.get("message")
-    if type(message) is not dict or message.get("role") != "assistant":
-        raise BusinessError(Code.BAD)
-    if (
-        set(message) - {"role", "content", "reasoning_content", "tool_calls"}
-        or message.get("tool_calls") is not None
-    ):
-        raise BusinessError(Code.BAD)
-    text = message.get("content")
-    if not isinstance(text, str) or not text.strip():
-        raise BusinessError(Code.BAD)
-    return text.encode("utf-8")
+    def __init__(self, status: Outcome, code: Code) -> None:
+        super().__init__(code.value)
+        self.status = status
+        self.code = code
 
 
 def _read(response: HTTPResponse) -> bytes:
     if response.status == 429:
-        raise BusinessError(Code.BUSY)
+        raise _ModelFailure("failed", Code.BUSY)
     if response.status in (408, 504):
         raise TimeoutError
     if response.status != 200:
         raise BusinessError(Code.OFFLINE)
-    if response.headers.get_content_type() != "application/json" or response.getheader(
-        "Content-Encoding"
-    ):
-        raise BusinessError(Code.BAD)
-    size = response.length
-    if size is not None and size > _MAX_BYTES:
-        raise BusinessError(Code.BAD)
-    raw = response.read(_MAX_BYTES + 1)
-    if size is not None and len(raw) != size:
-        raise BusinessError(Code.BAD)
-    return _content(raw)
+    try:
+        return content(response, _MAX_BYTES)
+    except (IncompleteRead, ValueError, RecursionError):
+        raise _ModelFailure("rejected", Code.BAD) from None
+    except BusinessError as error:
+        if error.code != Code.BAD:
+            raise
+        raise _ModelFailure("rejected", Code.BAD) from None
 
 
 def _shutdown(stream: socket.socket) -> None:
@@ -141,7 +100,11 @@ def _shutdown(stream: socket.socket) -> None:
 
 
 def _post(connection: HTTPConnection, config: _Config, payload: bytes) -> bytes:
-    headers = {"Authorization": "Bearer " + config.token, "Content-Type": "application/json"}
+    headers = {
+        "Authorization": "Bearer " + config.token,
+        "Content-Type": "application/json",
+        "Accept-Encoding": "identity",
+    }
     deadline = monotonic() + _TOTAL
     connection.set_debuglevel(0)
     try:
@@ -158,7 +121,7 @@ def _post(connection: HTTPConnection, config: _Config, payload: bytes) -> bytes:
             connection.request("POST", config.path, payload, headers)
             with connection.getresponse() as response:
                 result = _read(response)
-        except (BusinessError, HTTPException, OSError):
+        except (_ModelFailure, BusinessError, HTTPException, OSError):
             if monotonic() >= deadline:
                 raise TimeoutError from None
             raise
@@ -203,6 +166,25 @@ class Calls:
     connect: Connection = field(repr=False)
     names: Names = field(default=Names(), repr=False)
 
+    def _invoke[T](self, payload: bytes, parse: Callable[[bytes], T]) -> T:
+        connection = self.connect()
+        try:
+            raw = _post(connection, self.config, payload)
+        except TimeoutError:
+            raise _ModelFailure("timeout", Code.OFFLINE) from None
+        except (HTTPException, OSError):
+            raise BusinessError(Code.OFFLINE) from None
+        try:
+            if self.names.private or self.names.project_terms:
+                self.names.check(decode(raw))
+            return parse(raw)
+        except BusinessError as error:
+            if error.code != Code.BAD:
+                raise
+            raise _ModelFailure("rejected", Code.BAD) from None
+        except (ValueError, RecursionError):
+            raise _ModelFailure("rejected", Code.BAD) from None
+
     def run[T](
         self,
         skill: str,
@@ -210,6 +192,7 @@ class Calls:
         facts: object,
         parse: Callable[[bytes], T],
         batch: int = 1,
+        recover: Callable[[UUID, int, Code], T] | None = None,
     ) -> T:
         """输入已裁剪事实和专属解码器，返回已记账候选；失败抛业务异常，闸口异常原样传播。"""
         payload = _payload(self.config.model, skill, instruction, facts)
@@ -218,23 +201,14 @@ class Calls:
             raise BusinessError(Code.BAD)
         status: Outcome = "failed"
         try:
-            raw = _post(self.connect(), self.config, payload)
-            if self.names.private:
-                self.names.check(decode(raw))
-            result = parse(raw)
+            result = self._invoke(payload, parse)
             status = "succeeded"
             return result
-        except TimeoutError:
-            status = "timeout"
-            raise BusinessError(Code.OFFLINE) from None
-        except (HTTPException, OSError):
-            raise BusinessError(Code.OFFLINE) from None
-        except BusinessError as error:
-            if error.code is Code.BAD:
-                status = "rejected"
-            raise
-        except (ValueError, RecursionError):
-            status = "rejected"
-            raise BusinessError(Code.BAD) from None
+        except _ModelFailure as failure:
+            status, code = failure.status, failure.code
         finally:
             self.gate.finish(request, status)
+        # 只有真实模型故障且终账成功才能抵达这里，闸口自身的同码异常原样向上抛出。
+        if recover is None:
+            raise BusinessError(code)
+        return recover(request, batch, code)

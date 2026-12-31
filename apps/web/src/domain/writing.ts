@@ -23,6 +23,7 @@ export interface Chapter {
   mandatory: boolean
 }
 export interface Section extends Chapter {
+  readonly fallback?: boolean
   version: number
   human: string
   draft: string
@@ -48,6 +49,7 @@ interface Status extends Receipt {
   job: number | null
 }
 export interface Outline extends Status {
+  readonly fallback?: boolean
   nodes: Chapter[]
   scores: { anchorId: string; title: string }[]
   assets: Evidence[]

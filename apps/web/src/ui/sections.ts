@@ -1,6 +1,6 @@
 // 以本包章节树呈现待补充、证据、候选、人工版本与确认状态。
 // 固定模板和数字表格仅展示服务端结果，不允许手填单元格或直接替用户承诺。
-import { createElement as h, useState } from 'react'
+import { createElement as h, Fragment, useState } from 'react'
 
 import { levels } from '../application/outline.ts'
 import { NO_ANCHOR } from '../application/remedy.ts'
@@ -24,12 +24,14 @@ function tree(view: BookView, row?: Section) {
         {
           key: item.id,
           'aria-label': item.title,
+          'aria-description': item.fallback ? '本章含本机兜底内容' : undefined,
           'aria-pressed': item.id === row?.id,
           className: 'level-' + depths[index],
           disabled: !!view.edit && item.id !== view.edit.section,
           onClick: () => view.select(item.id),
         },
         h('span', null, item.title),
+        item.fallback && h('small', { className: 'risk-1' }, '! 本机兜底'),
         h(
           'small',
           { className: item.confirmed ? 'risk-2' : 'risk-1' },
@@ -156,6 +158,15 @@ function evidence({ view, row }: Editor) {
     return h('p', null, NO_ANCHOR)
   return sources(view, row, view.book.sections)
 }
+function chapterWarnings({ view, row }: Editor) {
+  return h(
+    Fragment,
+    null,
+    row.fallback && h('p', { className: 'risk-1' }, '! 本章草稿或扫描提示含本机兜底内容，请对照依据核对。'),
+    currentPoint({ view, row }),
+    row.hints.map((hint, index) => h('p', { key: index, className: 'risk-1' }, '! 待人工核对 · ', hint)),
+  )
+}
 function Chapter({ view, row }: Editor) {
   const [compare, open] = useState(false)
   const running = view.book.status === 'processing'
@@ -189,8 +200,7 @@ function Chapter({ view, row }: Editor) {
       h('summary', null, '查看本章依据 · 法定来源、评分项和材料'),
       evidence({ view, row }),
     ),
-    currentPoint({ view, row }),
-    row.hints.map((hint, index) => h('p', { key: index, className: 'risk-1' }, '! 待人工核对 · ', hint)),
+    chapterWarnings({ view, row }),
     row.mode === 'text' ? h(Drafts, { view, row }) : h(Fixed, { view, row }),
     compare && h(Versions, { view, row, close: () => open(false) }),
   )

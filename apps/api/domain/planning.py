@@ -19,7 +19,8 @@ _CATEGORIES = (
     ("business", "商务|支付|交付|偏差|偏离"),
 )
 _TITLE = re.compile(
-    r"(?:[一-鿿 （）、：()·—/-]|CA|PDF|DOCX|OCR|ISO|IEC|GB|API|IT|AI|XML|USB|URL|Diff)+",
+    r"""(?:[一-鿿 （）、：，；。！？()·—–•…/.,"'?!;:《》「」『』〈〉“”‘’【】\-]|"""
+    r"CA|PDF|DOCX|OCR|ISO|IEC|GB|API|IT|AI|XML|USB|URL|Diff)+",
     re.IGNORECASE | re.ASCII,
 )
 

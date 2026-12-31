@@ -4,21 +4,18 @@ import logging
 from dataclasses import dataclass, replace
 from uuid import UUID, uuid4
 
-from apps.api.domain import skill_points
 from apps.api.domain.authoring import Author, Book
-from apps.api.domain.coverage import validate
 from apps.api.domain.errors import BusinessError, Code
-from apps.api.domain.library import Embedder, Vector
+from apps.api.domain.library import Embedder, Entry, Vector
 from apps.api.domain.matches import Evidence
 from apps.api.domain.online import Online
 from apps.api.domain.operations import owner
-from apps.api.domain.planning import category, combine, mapping
+from apps.api.domain.planning import category
 from apps.api.domain.records import Database, Receipt, Transaction
 from apps.api.domain.tenders import Tender
 from apps.api.domain.versions import check_version
 from apps.api.domain.workflow import Actor
-from apps.api.domain.writing import brief, inspect_draft, suggestion
-from apps.api.services import outline, sections
+from apps.api.services import author_suggestions, outline, sections
 from apps.api.services.audit import change, scoped
 from apps.api.services.author_state import (
     DRAFT,
@@ -31,15 +28,14 @@ from apps.api.services.author_state import (
     pair,
     port,
     save,
-    update,
 )
 from apps.api.services.catalog import library, version
 from apps.api.services.jobs import publishable
 from apps.api.services.library_lease import LeaseLost, LeaseWatch
 from apps.api.services.match_state import bindings, evidence
-from apps.api.services.outbound import Run, Scope, failure_message
+from apps.api.services.outbound import Run, Scope, completed, failure_message
 from apps.api.services.retrieval import embed
-from apps.api.services.screening import Screening, protected
+from apps.api.services.screening import Screening, bind
 from apps.api.services.skill_calls import Writing
 
 _LOG = logging.getLogger(__name__)
@@ -187,6 +183,8 @@ def _route(db: Database, actor: Actor, tools: Tools, claim: Claim) -> tuple[Tool
         claim.lease,
     )
     run = Run.start(scope, tools.online)
+    if run.online is not None and tools.screening is None:
+        raise BusinessError(Code.OFFLINE)
     if run.online and tools.author:
         part = 1 if stage == 3 else [s.id for s in book.sections].index(book.target) + 1
         tools = replace(tools, author=Writing(run, tools.author, part))
@@ -196,8 +194,8 @@ def _route(db: Database, actor: Actor, tools: Tools, claim: Claim) -> tuple[Tool
 def _protect(tools: Tools, author: Author, ctx: Context) -> tuple[Author, Tender]:
     if not isinstance(author, Writing):
         return author, ctx.source.tender
-    tender, names = protected(tools.screening, ctx.source.project, ctx.source.tender)
-    return replace(author, run=replace(author.run, private_names=names)), tender
+    run, tender = bind(author.run, tools.screening, ctx.source.project, ctx.source.tender)
+    return replace(author, run=run), tender
 
 
 def _run(db: Database, actor: Actor, tools: Tools, claim: Claim, watch: LeaseWatch) -> Book:
@@ -209,21 +207,14 @@ def _run(db: Database, actor: Actor, tools: Tools, claim: Claim, watch: LeaseWat
         with scoped(db, actor) as tx:
             ctx = _check(tx, claim)
         author, tender = _protect(tools, author, ctx)
-        scope = mapping(book, tender, ctx.matched, ctx.assets)
-        watch.check()
-        if isinstance(author, Writing):
-            author = replace(author, points=skill_points.plan(book, tender, scope))
-        items = author.plan(scope.roots, scope.scores)
-        updated = combine(book, scope, items)
-        validate(updated.nodes, updated.nodes, ctx.fixed, ctx.scores, ctx.assets, True)
-        return updated
-    node, section = pair(book, book.target)
+        return author_suggestions.plan(ctx, book, author, tender, watch)
+    node, _ = pair(book, book.target)
+    entries: dict[int, Entry] = {}
     keyword = _TOPICS[category(node.title)]
     vector = embed(tools.embedder, keyword) if tools.embedder else ()
     with scoped(db, actor) as tx:
         ctx = _check(tx, claim)
         history = _history(ctx, keyword, vector) if vector else ()
-        info = brief(node, ctx.matched, history)
         if isinstance(author, Writing):
             if not set(node.assets) <= set(ctx.assets):
                 raise BusinessError(Code.STALE)
@@ -231,20 +222,7 @@ def _run(db: Database, actor: Actor, tools: Tools, claim: Claim, watch: LeaseWat
             materials = tuple(m for m in ctx.matched.materials if m.id in selected)
             entries = bindings(ctx.source, materials, lock=False)
     author, tender = _protect(tools, author, ctx)
-    if isinstance(author, Writing):
-        points = skill_points.chapter(node, tender, ctx.matched, entries)
-        info = replace(info, scores=tuple(p.ref for p in points if p.kind == "requirement"))
-        author = replace(author, points=points)
-    watch.check()
-    value, issues = inspect_draft(
-        author.draft(info),
-        info,
-        tender,
-        node=node if isinstance(author, Writing) else None,
-    )
-    watch.check()
-    hints = author.scan(issues) if issues else ()
-    return update(book, suggestion(section, value, history, issues, hints))
+    return author_suggestions.draft(ctx, book, author, tender, history, entries, watch)
 
 
 def _publish(
@@ -271,7 +249,7 @@ def _publish(
             for ref in section.history:
                 evidence(ctx.source, ref, lock=True)
         save(ctx, result, ctx.states, publish=True)
-        tx.transition(job, "succeeded", "编写建议已生成，请复核。", 100)
+        tx.transition(job, "succeeded", completed("编写建议已生成，请复核。", run), 100)
         tx.log(uuid4(), "编写建议", f"任务/{job.id}", "成功")
 
 
