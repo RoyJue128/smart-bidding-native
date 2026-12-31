@@ -37,6 +37,7 @@ class OutlineView:
     scores: tuple[ScoreView, ...]
     assets: tuple[Evidence, ...]
     coverage: Coverage
+    fallback: bool = False
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,7 @@ class SectionView(Node):
     hints: tuple[str, ...] = ()
     placeholders: tuple[str, ...] = ()
     fields: tuple[str, ...] = ()
+    fallback: bool = False
 
 
 @dataclass(frozen=True)
@@ -96,6 +98,7 @@ def outline(db: Database, actor: Actor, project: int, revision: int) -> OutlineV
             scores,
             ctx.assets,
             report(ctx, nodes),
+            bool(book and state in {"ready", "confirmed"} and book.fallback),
         )
 
 
@@ -131,6 +134,7 @@ def _chapter(ctx: Context, node: Node, item: Section) -> SectionView:
         item.hints if show else (),
         placeholders(item.human),
         slots(node, ctx.source.tender),
+        show and item.fallback,
     )
 
 

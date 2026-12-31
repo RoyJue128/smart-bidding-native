@@ -2,7 +2,14 @@
 // 不合成官方格式，不把未定位行绑定到猜测的页码。
 import { createElement as h, useState } from 'react'
 
-import { citation, type Clause, type Table, TABLES, type Tender } from '../application/interpret.ts'
+import {
+  citation,
+  type Clause,
+  fallbackClause,
+  type Table,
+  TABLES,
+  type Tender,
+} from '../application/interpret.ts'
 import { Modal, table } from './catalog.ts'
 import { SourceDialog } from './clausePreview.ts'
 import { empty, icon, tabs } from './controls.ts'
@@ -30,6 +37,7 @@ function row(item: Clause, preview: () => void) {
       'td',
       null,
       item.source === 'rule' ? '规则判断' : 'AI 建议',
+      fallbackClause(item) && h('p', { className: 'risk-1' }, '! 本机兜底'),
       h('p', null, item.confirmed ? '✓ 已确认' : '! 待核对'),
     ),
     h('td', null, h('button', { onClick: preview }, icon('document'), citation(item))),

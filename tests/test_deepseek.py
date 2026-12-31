@@ -128,7 +128,14 @@ def test_real_http_for_all_seven_skills_and_chat(model: str) -> None:
 
 
 def test_batch_ledger_and_source_binding() -> None:
+    sizes: list[int] = []
+
+    def inspect(body: bytes) -> bool:
+        sizes.append(len(json.loads(json.loads(body)["messages"][1]["content"])["data"]["facts"]))
+        return True
+
     with deepseek_stub() as stub:
+        stub.inspect = inspect
         ledger = Ledger(stub)
         lines = tuple(
             replace(_LINE, ref=str(i), text="投标有效期不得低于九十日。") for i in range(1, 130)
@@ -136,7 +143,9 @@ def test_batch_ledger_and_source_binding() -> None:
         result = stub.client.bind(ledger).extract(lines)
         assert [r.ref for r in result] == [line.ref for line in lines]
         assert all(r.confidence is None for r in result)
-        assert [batch for _, _, batch in ledger.started] == [1, 2]
+        assert sizes == [40, 40, 40, 9]
+        assert [batch for _, _, batch in ledger.started] == [1, 2, 3, 4]
+        assert len({request for request, _, _ in ledger.started}) == 4
         assert ledger.finished == [(request, "succeeded") for request, _, _ in ledger.started]
         single = stub.client.bind(ledger).extract(lines[:1])
         assert single[0].confidence == "61.00"

@@ -46,6 +46,7 @@ class Row:
     template: str
     fields: tuple[str, ...]
     isolated: bool = False
+    fallback: bool = False
 
 
 @dataclass(frozen=True)
@@ -107,6 +108,7 @@ def _row(state: Tender, item: Clause) -> Row:
         "" if item.isolated else line.template,
         () if item.isolated else line.fields,
         item.isolated,
+        item.fallback,
     )
 
 

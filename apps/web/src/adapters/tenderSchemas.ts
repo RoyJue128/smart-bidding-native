@@ -17,6 +17,13 @@ const BOX = z
   .refine(isPageBox)
 const KEY = z.enum(Object.keys(TABLES) as (keyof typeof TABLES)[])
 const LOCAL_NOTICE = '仅本机处理，请对照原文单条复核。'
+function validFallback(row: Clause) {
+  // 双标志同时满足隔离投影和兜底风险约束，不能用候选覆盖硬扫结论。
+  if (!row.fallback) return true
+  const risk = row.critical || row.star ? 'red' : 'amber'
+  return row.source === 'rule' && row.confidence === null && row.risk === risk
+}
+
 const CLAUSE = z
   .strictObject({
     id: TOKEN,
@@ -39,6 +46,7 @@ const CLAUSE = z
     star: z.boolean(),
     source: z.enum(['rule', 'ai']),
     isolated: z.boolean().exactOptional(),
+    fallback: z.boolean().exactOptional(),
     text: z.string(),
     original: z.string(),
     confirmed: z.boolean(),
@@ -54,6 +62,7 @@ const CLAUSE = z
         row.text === LOCAL_NOTICE &&
         row.original === LOCAL_NOTICE),
   )
+  .refine(validFallback)
   .refine((row) => row.uncertain || !!(row.page && row.bbox))
   .refine((row) => row.table !== 'templates' || row.source === 'rule') satisfies z.ZodType<Clause>
 

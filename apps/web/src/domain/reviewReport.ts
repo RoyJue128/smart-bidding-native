@@ -25,6 +25,7 @@ export interface Issue {
 }
 export type FinalFile = { format: Format; size: number; digest: string }
 export interface Report extends Basis {
+  readonly fallback?: boolean
   inputRevision: number
   states: Stage[]
   status: 'empty' | 'processing' | 'ready' | 'exporting' | 'published' | 'stale'

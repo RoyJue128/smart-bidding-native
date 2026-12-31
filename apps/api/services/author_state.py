@@ -71,7 +71,11 @@ def _assets(source: match_state.Context, matched: Matching) -> tuple[Evidence, .
 def _basis(matched: Matching) -> str:
     # 数据库仅推进版本和任务号时，人工正文仍有同一上游依据。
     facts = replace(matched, revision=0, job=None)
-    return sha256(json.dumps(asdict(facts), sort_keys=True, allow_nan=False).encode()).hexdigest()
+    return sha256(
+        json.dumps(
+            asdict(facts, dict_factory=match_state.snapshot_fields), sort_keys=True, allow_nan=False
+        ).encode()
+    ).hexdigest()
 
 
 def load(

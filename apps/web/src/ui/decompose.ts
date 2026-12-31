@@ -6,6 +6,7 @@ import { type Action, controls, type Job } from '../application/jobs.ts'
 import { stageLabel } from '../application/projects.ts'
 import type { Session } from '../application/session.ts'
 import { empty, failure, icon, useAction, useRead } from './controls.ts'
+import { taskStep } from './fallback.ts'
 import { type DecomposeProps, useChange, useFlow, type View } from './flow.ts'
 import { Interpret } from './interpret.ts'
 import { CreateProject } from './tenderForm.ts'
@@ -101,7 +102,7 @@ function taskCard(job: Job, change: (type: Action) => void, busy: boolean, kind:
       h('strong', null, STATUS[job.status] + ' · ' + job.progress + '%'),
     ),
     h('progress', { value: job.progress, max: 100, 'aria-label': kind + '进度' }),
-    h('p', null, job.step),
+    h('p', null, taskStep(job)),
     allowed.retry &&
       h(
         'p',

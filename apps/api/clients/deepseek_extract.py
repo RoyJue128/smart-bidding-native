@@ -2,11 +2,12 @@
 # 不改写条款、删除规则结果、提高置信度、处理官方范本或授予确认权限。
 import json
 import re
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from functools import partial
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from apps.api.clients.deepseek_isolation import blocked
 from apps.api.clients.deepseek_mask import masked, sentence, useful
@@ -18,9 +19,10 @@ from apps.api.clients.offline import chapter_facts
 from apps.api.domain.clauses import SECTIONS
 from apps.api.domain.contracts import percentage
 from apps.api.domain.errors import BusinessError, Code
+from apps.api.domain.online import BatchFallback
 from apps.api.domain.tenders import Candidate, Line
 
-MAX_FACTS = 128
+MAX_FACTS = 40
 MAX_BYTES = 64 * 1024
 _PAYLOAD_BUDGET = 104 * 1024
 _RELEVANT = re.compile(
@@ -103,46 +105,80 @@ def _eligible(terms: tuple[str, ...], sample: str) -> bool:
     )
 
 
+def _percentage(value: object) -> Decimal:
+    if type(value) is str:
+        return percentage(value)
+    if type(value) is not int and type(value) is not Decimal:
+        raise BusinessError(Code.BAD)
+    proposed = Decimal(value)
+    scale = proposed.as_tuple().exponent
+    if (
+        not proposed.is_finite()
+        or proposed.is_signed()
+        or not isinstance(scale, int)
+        or scale < -2
+        or proposed > 100
+    ):
+        raise BusinessError(Code.BAD)
+    return proposed
+
+
+def _new(row: dict[str, object], fact: _Fact) -> Candidate:
+    if set(row) - {"ref", "table", "section", "cue", "confidence"}:
+        raise BusinessError(Code.BAD)
+    if row.get("cue") not in (None, _OPEN) or row.get("confidence") is not None:
+        raise BusinessError(Code.BAD)
+    table, section = row.get("table"), row.get("section")
+    if not isinstance(table, str) or table not in _TABLES:
+        raise BusinessError(Code.BAD)
+    if not isinstance(section, str) or section not in SECTIONS:
+        raise BusinessError(Code.BAD)
+    return Candidate(fact.ref, table, section, None)
+
+
 def _candidate(row: dict[str, object], fact: _Fact) -> Candidate | None:
-    if fact.source is None and set(row) == {"ref", "table", "section"}:
-        table, section = row["table"], row["section"]
-        if not isinstance(table, str) or table not in _TABLES:
-            raise BusinessError(Code.BAD)
-        if not isinstance(section, str) or section not in SECTIONS:
-            raise BusinessError(Code.BAD)
-        return Candidate(fact.ref, table, section, None)
+    if fact.source is None and ("table" in row or "section" in row):
+        return _new(row, fact)
     if set(row) != {"ref", "cue", "confidence"} or row["cue"] != fact.cue:
         raise BusinessError(Code.BAD)
-    if type(row["confidence"]) is not str:
-        raise BusinessError(Code.BAD)
-    proposed = percentage(row["confidence"])
-    # 仅回显未分类代号不产生新分类，缺乏定位依据的原候选仍为待核。
+    proposed = _percentage(row["confidence"])
+    # 回显未分类代号不产生新分类，缺乏定位依据的原候选仍为待核。
     if fact.source is None or fact.source.confidence is None:
         return fact.source
     limit = min(Decimal(fact.source.confidence), proposed)
     return replace(fact.source, confidence=format(limit, ".2f"))
 
 
-def _parse(raw: bytes, available: dict[str, _Fact]) -> tuple[Candidate, ...]:
+def _parse(
+    raw: bytes, available: dict[str, _Fact], *, proposals_only: bool
+) -> tuple[Candidate, ...]:
     if len(raw) > MAX_BYTES:
         raise BusinessError(Code.BAD)
     payload = decode(raw)
     rows = payload.get("candidates")
-    if set(payload) != {"candidates"} or not isinstance(rows, list) or len(rows) > len(available):
+    if set(payload) != {"candidates"} or not isinstance(rows, list):
         raise BusinessError(Code.BAD)
-    result = []
-    for row in rows:
-        if type(row) is not dict or type(row.get("ref")) is not str:
-            raise BusinessError(Code.BAD)
-        fact = available.pop(row["ref"], None)
-        if fact is None:
-            raise BusinessError(Code.BAD)
-        candidate = _candidate(row, fact)
-        if candidate is not None:
-            result.append(candidate)
-    # 省略本机已识别的线索不能把低置信度或冲突恢复成高置信。
-    result.extend(item.source for item in available.values() if item.source is not None)
-    return tuple(result)
+    keyed = [row for row in rows if type(row) is dict and type(row.get("ref")) is str]
+    counts = Counter(row["ref"] for row in keyed)
+    accepted: dict[str, Candidate | None] = {}
+    for row in keyed:
+        ref = row["ref"]
+        # 重复代号不能让两项互相覆盖。未知、越界或畸形行不影响同批其他来源。
+        if counts[ref] != 1 or ref not in available:
+            continue
+        try:
+            accepted[ref] = _candidate(row, available[ref])
+        except BusinessError as error:
+            if error.code != Code.BAD:
+                raise
+            continue
+    if rows and not accepted:
+        raise BusinessError(Code.BAD)
+    # 服务自己合并本机候选，并把所有返回行标成模型来源。只有兼容直调需要补齐本机行。
+    if not proposals_only:
+        for ref, fact in available.items():
+            accepted.setdefault(ref, fact.source)
+    return tuple(item for ref in available if (item := accepted.get(ref)) is not None)
 
 
 def _batches(facts: list[_Fact]) -> Iterator[tuple[dict[str, _Fact], list[dict[str, object]]]]:
@@ -157,7 +193,10 @@ def _batches(facts: list[_Fact]) -> Iterator[tuple[dict[str, _Fact], list[dict[s
             "topics": fact.terms,
             "sentence": fact.sentence,
         }
-        length = len(json.dumps(row, ensure_ascii=False).encode()) + 1
+        encoded = json.dumps(row, ensure_ascii=False, separators=(",", ":"))
+        length = len(json.dumps(encoded, ensure_ascii=False).encode()) + 1
+        if length > _PAYLOAD_BUDGET:
+            raise BusinessError(Code.BAD)
         if len(available) == MAX_FACTS or size + length > _PAYLOAD_BUDGET:
             yield available, payload
             available, payload, size = {}, [], 0
@@ -168,13 +207,31 @@ def _batches(facts: list[_Fact]) -> Iterator[tuple[dict[str, _Fact], list[dict[s
         yield available, payload
 
 
+def _recover(
+    gate: BatchFallback, refs: tuple[str, ...], request: UUID, batch: int, code: Code
+) -> tuple[Candidate, ...]:
+    # 服务保存原始本机候选，只回传这一批的本机行号供其绑定待核范围。
+    gate.fallback(request, batch, refs, code)
+    return ()
+
+
 def extract(calls: Calls, lines: tuple[Line, ...], names: Names) -> tuple[Candidate, ...]:
-    """从单章授权句恢复候选，隔离异常行。纯攻击、越权、跨批或返回异常抛业务错误。"""
+    """从授权单章恢复候选。仅登记成功的失败批可续跑，未授权或账务失败抛业务异常。"""
     result: list[Candidate] = []
+    gate = calls.gate if isinstance(calls.gate, BatchFallback) else None
     for batch, (available, payload) in enumerate(_batches(_facts(lines, names)), 1):
+        recover = None
+        if gate is not None:
+            refs = tuple(fact.ref for fact in available.values())
+            recover = partial(_recover, gate, refs)
         result.extend(
             calls.run(
-                _SKILL, _PROMPT, {"facts": payload}, partial(_parse, available=available), batch
+                _SKILL,
+                _PROMPT,
+                {"facts": payload},
+                partial(_parse, available=available, proposals_only=gate is not None),
+                batch,
+                recover,
             )
         )
     return tuple(result)

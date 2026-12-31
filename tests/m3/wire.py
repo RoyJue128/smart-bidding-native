@@ -54,6 +54,7 @@ class Clause(Public):
     template: str
     fields: list[str]
     isolated: bool = False
+    fallback: bool = False
 
     @property
     def manual(self) -> bool:
@@ -61,6 +62,7 @@ class Clause(Public):
         assert value is None or Decimal(0) <= value <= Decimal(100)
         return (
             self.isolated
+            or self.fallback
             or self.uncertain
             or self.critical
             or self.star

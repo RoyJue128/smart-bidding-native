@@ -27,6 +27,7 @@ from tests.deepseek_stub import deepseek_stub
 from tests.test_online_service import FORM, LINE, PATH, PROJECT, STATE, client
 from tests.test_online_service_gate import JOB, RED, task
 from tests.test_online_service_semantics import FIRST, NODE, REPLY, SECOND, TENDER
+from tests.test_online_tender_scope import SCREEN
 
 MATCHED = Matching(1, 7, 0, "1", "confirmed", "")
 DRAFT = replace(JOB, kind="chapter_draft")
@@ -49,12 +50,20 @@ def test_question_direction_and_current_source_change_reply() -> None:
 
 
 def test_authorized_chapter_batches_keep_ref_and_unconfirmed_new_candidates() -> None:
-    with semantic_stub() as stub:
+    sizes: list[int] = []
+
+    def check(raw: bytes) -> bool:
+        request = json.loads(json.loads(raw)["messages"][1]["content"])
+        facts = request["data"]["facts"]
+        sizes.append(len(facts))
+        return all(item["sentence"] == "培训须分组开展" for item in facts)
+
+    with semantic_stub(check=check) as stub:
         run, api = task(stub.client, job=replace(JOB, kind="tender_package"), stage=1)
         project = replace(PROJECT, states=(Stage.LOCKED,) * 6)
         state = replace(STATE, status="decomposing", clauses=())
         claim = Claim(4, 9, project, state, ())
-        args = Inputs(MagicMock(), None, None, Chapters(run, OfflineExtractor()))
+        args = Inputs(MagicMock(), None, None, Chapters(run, OfflineExtractor()), screening=SCREEN)
         lines = tuple(replace(LINE, ref=str(i), text="培训须分组开展") for i in range(1, 130))
         other = replace(LINE, ref="130", package="2", text="培训不得分组开展")
         result, _ = _process(claim, args, Split(2, STATE.packages, (*lines, other)))
@@ -66,11 +75,13 @@ def test_authorized_chapter_batches_keep_ref_and_unconfirmed_new_candidates() ->
         assert all(
             c.confidence is None and not c.confirmed and c.risk == "amber" for c in result.clauses
         )
-        assert (
-            stub.authenticated == 2
-            and [r[4] for r in api.committed] == ["started", "succeeded"] * 2
-        )
-        assert [str(r[3])[-2:] for r in api.committed[::2]] == ["b1", "b2"]
+        assert sizes == [40, 40, 40, 9] and stub.authenticated == 4
+        assert [r[4] for r in api.committed] == ["started", "succeeded"] * 4
+        assert len({r[0] for r in api.committed}) == 4
+        pairs = zip(api.committed[::2], api.committed[1::2], strict=True)
+        for batch, (start, end) in enumerate(pairs, 1):
+            assert start[:4] == end[:4] and start[5] == end[5]
+            assert start[3] == f"v7:s1:j4:l9:d2:p1:b{batch}"
 
 
 @pytest.mark.parametrize("title, word", [("培训方案", "演练"), ("巡检方案", "维护人员")])

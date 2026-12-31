@@ -7,7 +7,15 @@ import { submission } from './projects.ts'
 import { fileSubmission } from './tenderFiles.ts'
 
 export type { WatermarkedPage } from '../domain/anchor.ts'
-export { batchPlan, checkTender, lowConfidence, SECTIONS, type Table, TABLES } from '../domain/interpret.ts'
+export {
+  batchPlan,
+  checkTender,
+  fallbackClause,
+  lowConfidence,
+  SECTIONS,
+  type Table,
+  TABLES,
+} from '../domain/interpret.ts'
 export type { Clause, Delta, Resolution, Tender } from '../domain/tenders.ts'
 export type Interpretation = ReturnType<typeof createInterpret>
 export type Snapshot = Awaited<ReturnType<Interpretation['load']>>

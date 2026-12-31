@@ -2,10 +2,23 @@
 # 后续任务按最新授权快照重建只读副本，既不写回旧版，也不使用进程全局映射。
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from typing import Protocol, Self
 
 from apps.api.domain.errors import BusinessError, Code
+from apps.api.domain.online import Online
 from apps.api.domain.records import Project
 from apps.api.domain.tenders import Clause, Line, Tender
+
+
+class _Screenable(Protocol):
+    """筛查只判断是否在线，并将保护范围绑定到当前请求的副本。"""
+
+    @property
+    def online(self) -> Online | None: ...
+
+    def with_names(
+        self, private_names: tuple[str, ...], project_terms: tuple[str, ...]
+    ) -> Self: ...
 
 
 @dataclass(frozen=True)
@@ -33,7 +46,12 @@ def _documents(tender: Tender) -> dict[int, list[Clause]]:
 
 
 def protected(
-    screen: Screening | None, project: Project, tender: Tender, incoming: tuple[Line, ...] = ()
+    screen: Screening | None,
+    project: Project,
+    tender: Tender,
+    incoming: tuple[Line, ...] = (),
+    *,
+    include_project: bool = True,
 ) -> tuple[Tender, tuple[str, ...]]:
     """从已授权版本生成技能专用副本与禁发词。按文档号和行号隔离，跨包或跨项目拒绝。"""
     if screen is None:
@@ -54,8 +72,26 @@ def protected(
             blocked.update(row.id for row in group if row.line.ref in refs)
     if incoming:
         names.extend(screen.private_names(incoming))
-    names.extend((project.title, tender.tender_code))
+    if include_project:
+        names.extend((project.title, tender.tender_code))
     clauses = tuple(
         replace(row, isolated=True) if row.id in blocked else row for row in tender.clauses
     )
     return replace(tender, clauses=clauses), tuple(dict.fromkeys(n for n in names if n.strip()))
+
+
+def bind[T: _Screenable](
+    run: T,
+    screen: Screening | None,
+    project: Project,
+    tender: Tender,
+    incoming: tuple[Line, ...] = (),
+) -> tuple[T, Tender]:
+    """从本次授权的项目和招标快照分别绑定私名和项目词。在线缺少筛查即拒绝。"""
+    if run.online is None:
+        return run, tender
+    if screen is None:
+        raise BusinessError(Code.OFFLINE)
+    safe, names = protected(screen, project, tender, incoming, include_project=False)
+    terms = tuple(dict.fromkeys(t for t in (project.title, tender.tender_code) if t.strip()))
+    return run.with_names(names, terms), safe

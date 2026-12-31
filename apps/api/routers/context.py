@@ -53,7 +53,7 @@ class Context:
             request.app.state.storage, request.app.state.documents, request.app.state.embedder
         )
         state = request.app.state
-        self.screening: Screening = state.screening
+        self.screening: Screening | None = getattr(state, "screening", None)
         self.online: Online | None = state.online
         self.default_model: str = state.default_model
         self.rendering = LayoutTools(state.storage, state.renderer)
@@ -64,6 +64,7 @@ class Context:
             state.reviewer,
             state.finalizer,
             self.online,
+            self.screening,
         )
         self.writing = AuthorTools(state.author, state.embedder, self.online, self.screening)
         self.matching = MatchTools(

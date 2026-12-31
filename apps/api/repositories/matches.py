@@ -92,9 +92,10 @@ class MatchStore(TenderStore, RuleStore, Vectors, Pricing, MatchEvidence):
         previous = self._previous_match(state.project)
         if not previous or previous.status != "processing" or state.status != "ready":
             raise BusinessError(Code.STALE)
-        if not state.job or state.job != previous.job or states != current:
+        if not state.job or states != current:
             raise BusinessError(Code.STALE)
-        if previous.offer != state.offer or previous.materials != state.materials:
+        # 每条建议及其回退标记属于本次核算结果，不能夹带新输入或人工决定。
+        if state != replace(previous, status="ready", findings=state.findings):
             raise BusinessError(Code.STALE)
         job = self.job(state.job, True)
         if job.kind != "match_recalculate" or job.project != state.project:
@@ -111,6 +112,8 @@ class MatchStore(TenderStore, RuleStore, Vectors, Pricing, MatchEvidence):
         tender = self.tender(state.project)
         if not tender or state.revision != tender.revision + 1:
             raise BusinessError(Code.STALE)
+        if any(f.advice or f.fallback for f in state.findings):
+            self._check_advice(state)
         self.save_tender(replace(tender, revision=state.revision), states)
         if state.status != "processing":
             return replace(state, job=None)
@@ -118,6 +121,16 @@ class MatchStore(TenderStore, RuleStore, Vectors, Pricing, MatchEvidence):
             raise BusinessError(Code.BAD)
         job = self.enqueue(state.project, state.revision, request, "match_recalculate")
         return replace(state, job=job)
+
+    def _check_advice(self, state: Matching) -> None:
+        # 新建议只由同版任务发布。人工处置和确认可延续未变化的整组依据、建议及来源。
+        old = self._previous_match(state.project)
+        if not old or old.status == "processing" or state.status == "processing":
+            raise BusinessError(Code.STALE)
+        if state != replace(
+            old, revision=old.revision + 1, status=state.status, job=None, decisions=state.decisions
+        ):
+            raise BusinessError(Code.STALE)
 
     def _check_rules(self, version: int) -> None:
         # 规则保存先拿组织锁再锁项目。若反序竞争则立即要求重试，不等锁成环。

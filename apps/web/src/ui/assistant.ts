@@ -7,6 +7,8 @@ import { type Project, stageLabel, stageState } from '../application/projects.ts
 import { type Session } from '../application/session.ts'
 import { empty, failure, icon, tabs, useAction, useRead } from './controls.ts'
 import { type Chat, Conversation } from './conversation.ts'
+import { taskStep } from './fallback.ts'
+
 const STATUS = {
   queued: '排队中',
   running: '进行中',
@@ -79,7 +81,7 @@ function jobCard(job: Job, queue: Queue) {
       h('span', { className: 'chip' }, jobState(job)),
     ),
     h('p', null, job.project ? '项目 #' + job.project + ' · ' : null, '版本 ' + job.revision),
-    h('div', { className: 'between' }, h('span', null, job.step), h('strong', null, job.progress + '%')),
+    h('div', { className: 'between' }, taskStep(job), h('strong', null, job.progress + '%')),
     h('progress', { value: job.progress, max: 100, 'aria-label': '任务 ' + job.id + ' 进度' }),
     job.status === 'failed' &&
       h('p', null, job.current ? '任务未完成，请从检查点重试。' : '请按最新项目版本重新发起。'),
@@ -137,7 +139,7 @@ export function summary(queue: Queue, show: () => void) {
       h(
         'div',
         { className: 'between' },
-        h('span', null, job.step),
+        taskStep(job),
         h('strong', null, jobState(job) + ' · ' + job.progress + '%'),
       ),
       h('progress', { 'aria-label': '项目任务进度', value: job.progress, max: 100 }),

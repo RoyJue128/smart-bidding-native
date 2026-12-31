@@ -55,7 +55,9 @@ on conflict do nothing"""
 
 def _member(clause: Clause) -> dict[str, object]:
     value = asdict(clause)
-    raw = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    # 未回退时沿用旧指纹，避免升级后仅推进版本就复制条款并改变证据行号。
+    fields = value if clause.fallback else {k: v for k, v in value.items() if k != "fallback"}
+    raw = json.dumps(fields, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
     return {"hash": hashlib.sha256(raw).hexdigest(), "item": value}
 
 

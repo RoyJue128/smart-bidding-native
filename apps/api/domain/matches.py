@@ -61,6 +61,7 @@ class Finding:
     evidence: tuple[Evidence, ...] = ()
     candidates: tuple[Evidence, ...] = ()
     advice: str = ""
+    fallback: bool = False
 
 
 @dataclass(frozen=True)

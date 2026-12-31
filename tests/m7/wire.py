@@ -81,6 +81,7 @@ class Page(Change):
     snapshot: PositiveInt | None
     formats: list[Literal["docx", "pdf"]]
     files: list[File]
+    fallback: bool = False
 
 
 class Decision(Change):

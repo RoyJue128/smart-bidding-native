@@ -1,11 +1,12 @@
 # 在提问和条款进入模型前筛查指令，核对统计、授权引用与输出内容。
 # 脱敏业务句仅在非指令字段中发送，不执行工具、不批准业务操作。
 import re
+import unicodedata
 
 from apps.api.clients.deepseek_isolation import command, compact
 from apps.api.clients.deepseek_mask import masked, unsafe_reply, useful
 from apps.api.clients.deepseek_names import Names
-from apps.api.clients.deepseek_terms import MEASURE, topics
+from apps.api.clients.deepseek_terms import MEASURE, ORDINAL, topics
 from apps.api.clients.deepseek_wire import decode
 from apps.api.domain.errors import BusinessError, Code
 from apps.api.domain.online import QuestionContext
@@ -24,14 +25,12 @@ _INTENTS = {
     "条件": ("可否", "能否", "是否", "必须", "需要", "多久", "期限"),
     "含义": ("意思", "含义", "解释", "区别"),
 }
-_PROSE = re.compile(r"[一-鿿，。！？、；：“”‘’【】《》（） \n.,:;!?()\-—·/]+")
+_PROSE = re.compile(r"""[一-鿿，。！？、；：“”‘’【】《》「」『』〈〉（） \n.,:;!?()'"%\-—–·•…/]+""")
+_PERCENT_VALUE = re.compile(
+    r"[0-9零〇一二两三四五六七八九十百千万亿壹贰叁肆伍陆柒捌玖拾佰仟][\W_]*%"
+)
 _BUSINESS = re.compile(
     r"(?<![a-z])(?:CA|PDF|DOCX|OCR|AI|USB|API|ISO|GB|IEC|IT|XML|URL|Diff)(?![a-z])", re.I
-)
-_SEQUENCE = re.compile(
-    r"(?m)(?:^|(?<=[。\n；]))\s*(?:[1-9]|1[0-9]|20)[、.．](?!\d)|"
-    r"(?:第|分|共|按)(?:[1-9]|1[0-9]|20)(?:步|阶段|点|部分|方面)|"
-    r"(?:[（(])(?:[1-9]|1[0-9]|20)(?:[）)])"
 )
 _REVIEW = re.compile(
     r"(?:是否|能否|能不能|尚未|无法确定|核实是否|不一定)(?:完全)?(?:满足(?:招标)?要求|符合要求|达标|已通过|已确认)"
@@ -109,7 +108,10 @@ def prose(value: object, limit: int) -> str:
         raise BusinessError(Code.BAD)
     if unsafe_reply(value) or directed(value) or MEASURE.search(value):
         raise BusinessError(Code.BAD)
-    plain = _BUSINESS.sub("术语", _SEQUENCE.sub("序号", value))
+    normalized = unicodedata.normalize("NFKC", value)
+    if _PERCENT_VALUE.search(normalized):
+        raise BusinessError(Code.BAD)
+    plain = _BUSINESS.sub("术语", ORDINAL.sub("序号", normalized))
     if not _PROSE.fullmatch(plain) or not re.search("[一-鿿]", value):
         raise BusinessError(Code.BAD)
     if _UNSUPPORTED.search(_REVIEW.sub("待核", compact(plain))):

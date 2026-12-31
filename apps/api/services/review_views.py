@@ -63,6 +63,7 @@ class ReviewView:
     snapshot: int | None
     formats: tuple[str, ...]
     files: tuple[FinalFile, ...]
+    fallback: bool = False
 
 
 def _issues(report: Report) -> tuple[IssueView, ...]:
@@ -121,6 +122,7 @@ def view(project: Project, state: Report, status: str) -> ReviewView:
         state.snapshot,
         state.formats,
         files,
+        state.fallback,
     )
 
 

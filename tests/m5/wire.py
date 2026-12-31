@@ -55,6 +55,7 @@ class Chapter(Node):
     hints: list[str]
     placeholders: list[str]
     fields: list[str]
+    fallback: bool = False
 
 
 class Page(Change):
@@ -69,6 +70,7 @@ class Outline(Page):
     scores: list[Score]
     assets: list[Source]
     coverage: Coverage
+    fallback: bool = False
 
 
 class Book(Page):

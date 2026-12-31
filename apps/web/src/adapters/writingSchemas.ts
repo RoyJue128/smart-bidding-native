@@ -42,12 +42,14 @@ const NODE = z.strictObject({
 }) satisfies z.ZodType<Chapter>
 export const NODES = z.array(NODE)
 export const OUTLINE = COMMON.safeExtend({
+  fallback: z.boolean().exactOptional(),
   nodes: NODES,
   scores: z.array(z.strictObject({ anchorId: LABEL, title: LABEL })),
   assets: z.array(ASSET),
   coverage: COVERAGE,
 }) satisfies z.ZodType<Outline>
 const SECTION = NODE.extend({
+  fallback: z.boolean().exactOptional(),
   version: VERSION,
   human: TEXT,
   draft: TEXT,

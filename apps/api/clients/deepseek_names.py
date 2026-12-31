@@ -1,10 +1,12 @@
 # 根据服务授权和文档中的客户角色建立本机映射；文件和问题均不能授予公开权限。
 # 仅保存本次调用的对应关系。不得把原名单、私有标题和内部代号发给模型。
 import re
+import unicodedata
 from dataclasses import dataclass, field
 
 from apps.api.clients.deepseek_contacts import contacts
 from apps.api.clients.deepseek_isolation import compact
+from apps.api.clients.deepseek_terms import ORDINAL
 from apps.api.domain.errors import BusinessError, Code
 from apps.api.domain.tenders import Line
 
@@ -92,15 +94,46 @@ def _tuple(gate: object, key: str) -> tuple[str, ...]:
     return group
 
 
+_COMMON = frozenset(
+    "项 标 章 条 一 二 三 项目 技术 标书 招标 投标 采购 试验 测试 服务 材料 工程 "
+    "验收 方案 文件 设备 要求 核对 审核 合同 报价 公司 系统 资格 评审".split()
+)
+_PROJECT_LABEL = re.compile(
+    r"(?:项目名(?:称)?|标题|项目编号|招标编号|内部编号|编号|代号)(?:为|是)?"
+)
+
+
+def _project_echo(value: str, text: str, term: str) -> bool:
+    token = compact(term)
+    if not token or token not in text:
+        return False
+    # 仅服务区分来源的短标题和编号可做边界判断。姓名、客户及其简称从不走此分支。
+    if token not in _COMMON and not re.fullmatch("[a-z0-9]{1,2}", token):
+        return True
+    if text == token or any(text.startswith(token, m.end()) for m in _PROJECT_LABEL.finditer(text)):
+        return True
+    visible = unicodedata.normalize("NFKC", value).casefold()
+    if token.isdigit():
+        # 序号及有单位的业务数字由下游各技能按用途和证据独立核验。
+        visible = ORDINAL.sub("", visible)
+        visible = re.sub(
+            r"(?:第|共|按|分)?\d+(?=条|步|点|阶段|部分|方面|天|日|小时|分钟|秒)", "", visible
+        )
+    boundary = "a-z0-9" if token.isascii() else "一-鿿"
+    phrase = r"[\W_]*".join(map(re.escape, token))
+    return bool(re.search(rf"(?<![{boundary}]){phrase}(?![{boundary}])", visible))
+
+
 @dataclass(frozen=True, repr=False)
 class Names:
     private: tuple[str, ...] = ()
     titles: tuple[str, ...] = ()
     companies: tuple[str, ...] = ()
+    project_terms: tuple[str, ...] = ()
 
     def check(self, value: object) -> None:
         """检查回包的自然语言字段，命中服务绑定的私名时拒绝整包，抛 BAD。"""
-        if not self.private:
+        if not self.private and not self.project_terms:
             return
         if isinstance(value, list):
             for item in value:
@@ -114,6 +147,8 @@ class Names:
             text = compact(item)
             if any(token in text for name in self.private if (token := compact(name))):
                 raise BusinessError(Code.BAD)
+            if any(_project_echo(item, text, term) for term in self.project_terms):
+                raise BusinessError(Code.BAD)
 
     @classmethod
     def bound(cls, gate: object) -> "Names":
@@ -122,6 +157,7 @@ class Names:
             _tuple(gate, "private_names"),
             _tuple(gate, "public_titles"),
             _tuple(gate, "public_companies"),
+            _tuple(gate, "project_terms"),
         )
 
 
@@ -139,7 +175,7 @@ class Aliases:
 
     def register(self, values: tuple[str, ...]) -> None:
         """在处理各行前登记禁发项，避免先提及客户简称后声明客户角色时泄漏。"""
-        for name in self.names.private:
+        for name in (*self.names.private, *self.names.project_terms):
             self.alias(name)
         previous = ""
         for value in values:

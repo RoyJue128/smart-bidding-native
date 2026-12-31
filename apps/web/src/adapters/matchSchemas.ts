@@ -75,6 +75,7 @@ const READ_MATERIAL = z.union([
 export const EVIDENCE = RECEIPT.extend({ kind: z.enum(['asset', 'history']), page: ID })
 export const RISK = z.enum(['red', 'amber', 'green'])
 const FINDING = z.strictObject({
+  fallback: z.boolean().exactOptional(),
   id: LABEL,
   anchorId: z.string(),
   group: z.enum(['redlines', 'qualification', 'scoring', 'technical', 'pricing']),

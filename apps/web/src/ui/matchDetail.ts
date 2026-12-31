@@ -156,7 +156,12 @@ export function MatchDetail({ view, item }: Props) {
       h('details', null, h('summary', null, '候选材料 · 未采纳'), proofs(item.candidates, view)),
     gap &&
       item.advice &&
-      h('section', { className: 'resolution' }, h('strong', null, '本机建议'), h('p', null, item.advice)),
+      h(
+        'section',
+        { className: 'resolution' },
+        h('strong', null, item.fallback ? '本机兜底建议' : '核对建议'),
+        h('p', null, item.advice),
+      ),
     record && prior(view, record),
     gap &&
       h(

@@ -7,6 +7,7 @@ import { type Group, GROUPS, guidance, sourceOf } from '../application/matching.
 import { stageLabel, stageState } from '../application/projects.ts'
 import { empty, failure, icon, useAction } from './controls.ts'
 import { Running } from './decompose.ts'
+import { fallbackNotice } from './fallback.ts'
 import { badges, MatchDetail } from './matchDetail.ts'
 import { type MatchProps, type MatchView, useResults } from './matchFlow.ts'
 import { MaterialDialog } from './materials.ts'
@@ -38,19 +39,23 @@ function groupNav(view: MatchView, tab: Tab, choose: (tab: Tab) => void) {
   return h(
     'nav',
     { 'aria-label': '匹配分组', className: 'match-nav' },
-    KEYS.map((group) =>
-      h(
+    KEYS.map((group) => {
+      const items = view.set.findings.filter((row) => row.group === group)
+      const local = items.some((row) => row.fallback)
+      return h(
         'button',
         {
           key: group,
           'aria-label': GROUPS[group],
+          'aria-description': local ? '含本机兜底建议' : undefined,
           'aria-pressed': tab.group === group,
           onClick: () => choose({ group }),
         },
         GROUPS[group],
-        h('small', null, view.set.findings.filter((row) => row.group === group).length),
-      ),
-    ),
+        h('small', null, items.length),
+        local && h('small', { className: 'risk-1' }, '! 本机兜底'),
+      )
+    }),
   )
 }
 function Groups({ view, tab, choose }: { view: MatchView; tab: Tab; choose: (tab: Tab) => void }) {
@@ -79,6 +84,7 @@ function Groups({ view, tab, choose }: { view: MatchView; tab: Tab; choose: (tab
                   onClick: () => choose({ group: item.group, id: item.id }),
                 },
                 badges(item, record),
+                item.fallback && h('small', { className: 'risk-1' }, '! 本机兜底'),
                 h('strong', null, item.reason),
                 h('small', null, row ? citation(row) : '暂无原文位置'),
               )
@@ -179,6 +185,9 @@ function Board({
           ' 份材料',
       ),
     ),
+    (set.status === 'ready' || set.status === 'confirmed') &&
+      set.findings.some((item) => item.fallback) &&
+      fallbackNotice('请逐项核对标有“本机兜底”的匹配建议，风险与评分仍以规则判断为准。'),
     h(Actions, { view }),
     set.status === 'empty'
       ? empty('尚未匹配材料', '先选择已复核材料，或点击「开始匹配」按现有依据核对缺口。', 'document')

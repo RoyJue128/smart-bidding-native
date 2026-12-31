@@ -30,12 +30,19 @@ class Chapters:
             for line in lines
             if not line.template and not line.fields and line.action != "delete"
         }
-        proposals = self.run.call(EXTRACT, self.part, lambda api: api.extract(lines), lambda: ())
+        proposals = self.run.call(
+            EXTRACT,
+            self.part,
+            lambda api: api.extract(lines),
+            lambda: (),
+            refs=frozenset(available),
+        )
         for item in proposals:
             if (
                 not isinstance(item, Candidate)
                 or item.ref not in available
                 or item.ref in self.suggested
+                or item.ref in self.run.fallback_refs
             ):
                 raise BusinessError(Code.BAD)
             if item.ref not in lookup:
@@ -86,6 +93,9 @@ class Writing:
     part: int = 1
     points: tuple[Point, ...] = ()
 
+    # 仅正式任务可在闭账后用本机建议替代拒收的草稿。直接调用继续抛错。
+    draft_fallback: bool = False
+
     def plan(self, roots: tuple[Root, ...], scores: tuple[Score, ...]) -> tuple[Proposal, ...]:
         """按骨架和已核准评分映射返回候选，调用失败抛业务异常。"""
         return self.run.call(
@@ -103,6 +113,7 @@ class Writing:
             self.part,
             lambda api: api.draft(brief),
             lambda: self.local.draft(brief),
+            allow_rejected=self.draft_fallback,
             points=self.points,
         )
 

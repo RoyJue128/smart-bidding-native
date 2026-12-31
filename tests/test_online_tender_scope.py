@@ -116,14 +116,18 @@ def test_legacy_matching_digest_kept_only_for_unmarked_rows() -> None:
     raw = asdict(replace(STATE, revision=0, job=None))
     for row in raw["clauses"]:
         row.pop("isolated", None)
+        row.pop("fallback", None)
     state = BOX.validate_python(raw)
     assert not state.clauses[0].isolated
+    assert not state.clauses[0].fallback
     ctx = Context(MagicMock(), PROJECT, state, Rules(), None, None)
     parts = [raw, "None", asdict(ctx.rules), asdict(Offer()), []]
     old = sha256(json.dumps(parts, sort_keys=True, allow_nan=False).encode()).hexdigest()
     assert basis(ctx, Offer(), ()) == old
     changed = replace(state, clauses=(replace(state.clauses[0], isolated=True),))
     assert basis(replace(ctx, tender=changed), Offer(), ()) != old
+    marked = replace(state, clauses=(replace(state.clauses[0], fallback=True),))
+    assert basis(replace(ctx, tender=marked), Offer(), ()) != old
 
 
 def test_only_structural_numbers_and_bound_facts_may_enter_a_draft() -> None:

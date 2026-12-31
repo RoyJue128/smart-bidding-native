@@ -29,7 +29,7 @@ def _eligible(report: Report) -> None:
 
 def _scan_result(old: Report, state: Report) -> None:
     if old.status != "processing" or state != replace(
-        old, status="ready", issues=state.issues, brief=state.brief
+        old, status="ready", issues=state.issues, brief=state.brief, fallback=state.fallback
     ):
         raise BusinessError(Code.STALE)
     if len(state.issues) != len({i.id for i in state.issues}) or not state.brief.strip():

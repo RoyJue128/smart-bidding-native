@@ -84,6 +84,7 @@ class Finding(Public):
     evidence: list[Source]
     candidates: list[Source]
     advice: str
+    fallback: bool = False
 
 
 class Decision(Public):

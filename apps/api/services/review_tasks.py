@@ -16,8 +16,9 @@ from apps.api.services import review_files, review_state
 from apps.api.services.audit import scoped
 from apps.api.services.jobs import publishable
 from apps.api.services.library_lease import LeaseLost, LeaseWatch
-from apps.api.services.outbound import Run, Scope, failure_message
+from apps.api.services.outbound import Run, Scope, completed, failure_message
 from apps.api.services.review_files import Tools as Tools
+from apps.api.services.screening import bind
 from apps.api.services.skill_calls import Summary, Writing
 
 _LOG = logging.getLogger(__name__)
@@ -92,7 +93,13 @@ def _route(db: Database, claim: Claim, tools: Tools) -> tuple[Tools, Run | None]
         claim.lease,
     )
     run = Run.start(scope, tools.online)
+    if run.online is not None and tools.screening is None:
+        raise BusinessError(Code.OFFLINE)
     if run.online and tools.reviewer:
+        with scoped(db, claim.actor) as tx:
+            ctx = _check(tx, claim)
+            project = tx.project(report.project)
+        run, _ = bind(run, tools.screening, project, ctx.data.tender)
         author = Writing(run, tools.author) if tools.author else None
         tools = replace(tools, author=author, reviewer=Summary(run, tools.reviewer))
     return tools, run
@@ -117,7 +124,11 @@ def persist(
         states = ctx.frozen.states
         if job.kind == SCAN:
             expected = replace(
-                claim.report, status="ready", issues=result.issues, brief=result.brief
+                claim.report,
+                status="ready",
+                issues=result.issues,
+                brief=result.brief,
+                fallback=bool(run and run.recovery.parts),
             )
             review_state.validated(replace(ctx, old=result))
             action = "完成终审扫描"
@@ -128,7 +139,7 @@ def persist(
         if result != expected:
             raise BusinessError(Code.REVIEW)
         saved = review_state.save(ctx, result, states)
-        tx.transition(job, "succeeded", action, 100)
+        tx.transition(job, "succeeded", completed(action, run), 100)
         tx.log(uuid4(), action, target, "成功")
         if saved.status == "published" and ctx.unit.review(saved.project) != saved:
             raise BusinessError(Code.STALE)

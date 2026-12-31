@@ -7,6 +7,7 @@ import { totals } from './catalog.ts'
 import { empty, failure, icon } from './controls.ts'
 import { Running } from './decompose.ts'
 import { ExportAction, legacy, Published } from './exports.ts'
+import { fallbackNotice } from './fallback.ts'
 import { type ReviewProps, type ReviewView, useReview } from './reviewFlow.ts'
 import { Issues } from './reviewIssues.ts'
 
@@ -118,6 +119,7 @@ function content(view: ReviewView) {
     'div',
     null,
     task(view),
+    report.fallback && fallbackNotice('本轮终审提示或简报含本机兜底内容，请核对原文和规则判断。'),
     h(Published, { view }),
     report.status === 'ready' &&
       h(

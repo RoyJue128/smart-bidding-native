@@ -110,6 +110,7 @@ function manifest({ status, files, formats, snapshot }: Report) {
   )
 }
 export const REPORT = RECEIPT.extend({
+  fallback: z.boolean().exactOptional(),
   inputRevision: ID,
   package: LABEL,
   states: z.array(STAGE).length(6),
