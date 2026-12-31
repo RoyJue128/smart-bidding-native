@@ -76,14 +76,33 @@ async function plugin(modules: ClientModuleSystem, id: string): Promise<BrowserP
   return loaded as BrowserPlugin
 }
 
+// 已认证页面只允许外部 theme.css。给渲染器提供去除内联样式描述的记录视图，
+// 保留真实插件、导出和依赖边。模块系统及 M0 预览不作修改。
+function renderingModules(modules: ClientModuleSystem) {
+  if (location.pathname === '/') return modules
+  function* activeRecords() {
+    for (const record of modules.activeRecords()) {
+      const meta = record.meta
+      yield meta ? { ...record, meta: () => ({ ...meta(), stylesheets: {} }) } : record
+    }
+  }
+  return new Proxy(modules, {
+    get(target, key) {
+      if (key === 'activeRecords') return activeRecords
+      const value: unknown = Reflect.get(target, key)
+      return typeof value === 'function' ? value.bind(target) : value
+    },
+  })
+}
+
 async function provideServices(ctx: Cordis.Context, modules: ClientModuleSystem) {
-  ctx.provide('modules', modules)
+  ctx.provide('modules', renderingModules(modules))
   await ctx.plugin(await plugin(modules, MODULE_PREFIX + 'ui-renderer')).await()
   const locale = (await modules.import(MODULE_PREFIX + 'locale/client')) as typeof Locale
   const localCopy = new locale.LocaleRuntime(ctx)
   ctx.provide('locale', localCopy)
   ctx.slots.installLocale(localCopy)
-  // M0 没有助手对话。DSH 的可选会话作用域一直为空，授权仍由服务端判定。
+  // 助手外框不持有模型会话。DSH 的可选会话作用域保持为空，授权由服务端判定。
   const absent = Store.createSnapshotStore({ key: undefined, hooks: {}, keyedHooks: {}, props: {} })
   ctx.slots.installScope('session', {
     current: absent,

@@ -42,7 +42,34 @@ export async function apply(ctx: Context): Promise<void> {
   const { mount } = await import('./ui/preview.ts')
   const { createPreview } = await import('./application/openPreview.ts')
   const { readPreview } = await import('./adapters/client.ts')
-  mount(ctx, (publish) => createPreview(readPreview, publish))
+  const workbench = location.pathname === '/' ? undefined : await businessRoot()
+  mount(ctx, (publish) => createPreview(readPreview, publish), workbench)
+}
+async function businessRoot() {
+  const { createSession } = await import('./application/session.ts')
+  const { createApi } = await import('./adapters/http.ts')
+  const { createShell } = await import('./ui/shell.ts')
+  const { createCatalog } = await import('./application/library.ts')
+  const { createStorage } = await import('./adapters/uploads.ts')
+  const { createTenderPort } = await import('./adapters/preview.ts')
+  const { createInterpret } = await import('./application/interpret.ts')
+  const { createMatchPort } = await import('./adapters/matching.ts')
+  const { createMatching } = await import('./application/matching.ts')
+  const { createWritingPort } = await import('./adapters/writing.ts')
+  const { createWriting } = await import('./application/outline.ts')
+  const { createLayout } = await import('./application/layout.ts')
+  const { createReviewPort } = await import('./adapters/review.ts')
+  const { createReview } = await import('./application/review.ts')
+  const { createRender } = await import('./adapters/render.ts')
+  const expired = () => location.replace('/login')
+  const api = createApi(expired)
+  const catalog = createCatalog(createStorage(expired))
+  const tender = createInterpret(createTenderPort(expired), api.project)
+  const matching = createMatching(createMatchPort(expired), tender, catalog)
+  const writing = createWriting(createWritingPort(expired), matching)
+  const layout = createLayout(createRender(expired), writing)
+  const review = createReview(createReviewPort(expired), layout, api.project)
+  return createShell(createSession(api, location.pathname), review)
 }
 
 async function checkedRows() {
@@ -187,6 +214,7 @@ export async function assemble(): Promise<void> {
   const entries = await vendor()
   await bootstrap(entries)
   await bundleBrowser()
+  await bundleShell()
   copyFileSync('dist/client.js', ASSETS + '/client.js')
   await build({
     bundle: true,
@@ -245,5 +273,28 @@ async function bundleBrowser() {
     },
     footer: { js: 'return module.exports;}});' },
     outfile: 'dist/client.js',
+  })
+}
+
+async function bundleShell() {
+  const { build } = await import('esbuild')
+  const options: BuildOptions = {
+    bundle: true,
+    platform: 'browser',
+    minify: true,
+    target: 'es2023',
+    tsconfigRaw: {},
+  }
+  await build({ ...options, entryPoints: ['src/ui/theme.css'], outfile: ASSETS + '/theme.css' })
+  await build({
+    ...options,
+    stdin: {
+      resolveDir: process.cwd(),
+      contents: `import {createLogin} from "./src/adapters/http.ts"
+        import {signIn} from "./src/application/session.ts"
+        import {mountLogin} from "./src/ui/login.ts"
+        mountLogin(signIn(createLogin()))`,
+    },
+    outfile: ASSETS + '/login.js',
   })
 }

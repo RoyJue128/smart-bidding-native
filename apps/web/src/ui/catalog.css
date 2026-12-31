@@ -1,0 +1,93 @@
+/* 两库和校验规则共用已认证工作台的三态主题。
+   页图在独立滚动区内等比显示，状态始终辅以文字。 */
+.totals {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 12px;
+  margin: 16px 0 20px;
+}
+.totals .card { padding: 14px 18px; }
+.totals strong { display: block; font-size: 24px; margin-top: 4px; }
+.catalog .wiki { margin: 12px 0 20px; }
+.catalog-grid { display: grid; grid-template-columns: minmax(0,1fr) 340px; gap: 16px; align-items: start; }
+.catalog-grid .table { min-width: 0; }
+.catalog-grid :is(th,td:not(:first-child,:last-child)) { white-space: nowrap; }
+.catalog-grid td:first-child { min-width: 136px; }
+.catalog-grid .table button.plain {
+  justify-content: start;
+  white-space: normal;
+  color: var(--ink);
+  padding: 4px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  width: 100%;
+}
+.catalog-grid .table td:first-child small { margin-left: 4px; }
+.catalog-grid tr[data-selected=true] { background: color-mix(in srgb,var(--blue) 6%,var(--paper)); }
+.catalog-grid tr[data-selected=true] td:first-child { box-shadow: inset 3px 0 var(--blue); }
+.catalog-grid tr[data-selected=true] button.plain { color: var(--blue); }
+.badges, .catalog-detail .between, .catalog-job .line, .rules .line { display: flex; flex-wrap: wrap; gap: 6px; }
+.catalog-detail, .catalog-dialog, .rules { overflow-wrap: anywhere; }
+.catalog-detail .plain.risk-0 { color: var(--red); }
+.catalog-fields { margin: 8px 0 0; }
+.catalog-fields > div { display: grid; grid-template-columns: 34% auto; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.catalog-fields dt { color: var(--muted); }
+.catalog-fields dd { margin: 0; white-space: pre-wrap; }
+.catalog-fields small { display: block; }
+.catalog-detail h2, .catalog-dialog h2 { line-height: 1.5; }
+.snippet { border-top: 1px solid var(--line); padding: 10px 0; margin-top: 10px; }
+.snippet button { white-space: normal; text-align: left; }
+.snippet p { white-space: pre-wrap; font-size: 13px; padding: 6px; }
+.catalog-job { padding: 10px 16px; margin-bottom: 12px; }
+.catalog-dialog[open] { width: min(92vw,460px); max-height: 90dvh; padding: 20px 24px; }
+.catalog-dialog.wide[open] { width: min(94vw,1120px); }
+.catalog-dialog header { border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 14px; }
+.catalog-dialog .notice { margin-top: 12px; }
+.catalog-dialog .fields select { display: block; width: 100%; margin-top: 6px; }
+.catalog-dialog input[type=file] { background: var(--rail); border-style: dashed; padding: 14px; }
+.catalog-dialog input::file-selector-button {
+  font: inherit;
+  background: var(--soft);
+  color: var(--ink);
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.review-columns { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); gap: 24px; }
+.viewer { min-width: 0; display: grid; gap: 10px; align-content: start; }
+.viewer .between { justify-content: center; gap: 20px; }
+.page-image {
+  height: min(61dvh,670px);
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--soft);
+  overflow: auto;
+}
+.page-image img { display: block; width: 100%; height: auto; max-width: 780px; margin: auto; box-shadow: var(--shadow); }
+.ocr-entry { padding: 8px 12px; border-top: 1px solid var(--line); margin-top: 12px; }
+.ocr-entry.low { background: color-mix(in srgb,var(--amber) 9%,var(--paper)); border: 1px solid var(--amber); border-radius: 9px; }
+.ocr-entry :is(textarea,input) { width: 100%; display: block; margin: 3px 0; resize: vertical; }
+.rules { max-width: 880px; }
+.rules .rule-row { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.rules .rule-row legend { padding: 0 10px 0 0; font-weight: 600; }
+.rules .line { gap: 16px; }
+.rules .rule-row label { gap: 5px; cursor: pointer; }
+.rules input { accent-color: var(--ink); }
+.rules small { display: block; }
+@media (max-width:1100px) {
+ .catalog-grid { grid-template-columns: minmax(0,1fr) 300px; }
+}
+@media (max-width:900px) {
+ .catalog-grid, .review-columns { grid-template-columns: minmax(0,1fr); }
+ .rules .between, .catalog .segment { flex-wrap: wrap; }
+ .totals { grid-template-columns: repeat(2,minmax(0,1fr)); }
+ .page-image { height: 42dvh; }
+}
+
+.catalog-detail.card { gap: 10px; padding: 16px; }
+.catalog-detail h2 + small { margin-top: -6px; }
+.catalog > p[role=status] { margin: 0 0 8px; color: var(--blue); }
+.rail a[href="/kb"] small.attention { color: var(--amber); font-weight: 600; }
+.settings [role=tabpanel] .notice[role=status] { max-width: 880px; margin-bottom: 14px; }

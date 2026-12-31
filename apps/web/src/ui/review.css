@@ -1,0 +1,71 @@
+/* 终审和归档共用主工作台主题。左右分栏跟随可用空间收拢，关键操作不依赖悬停。
+   未闭环风险和人工决定都保留文字，长代号与理由在容器内换行。 */
+.final-review { container-type: inline-size; margin-bottom: 18px; }
+.review-head, .review-buttons, .review-return .between, .review-brief .line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.review-head { margin-bottom: 12px; }
+.review-head p, .review-guide, .final-review .totals + p { font-size: 12px; }
+.review-guide a { color: var(--blue); margin-left: 6px; }
+.final-review .totals { margin: 14px 0 6px; grid-template-columns: repeat(4,minmax(0,1fr)); }
+.final-review .totals .card { padding: 10px 14px; }
+.final-review .totals strong { margin: 0; font-size: 22px; }
+.review-grid {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0,1fr) minmax(0,1.05fr);
+  gap: 14px;
+}
+.review-grid .card, .review-brief, .review-risks, .waiver-log { overflow-wrap: anywhere; }
+.review-brief { padding: 14px 16px; margin: 14px 0; }
+.review-brief p:not(.risk-1), .waiver-log p { white-space: pre-wrap; color: var(--ink); }
+.review-brief .icon, .review-tip strong { color: var(--blue); }
+.review-group { padding: 8px 14px; background: var(--rail); border-block: 1px solid var(--line); gap: 4px; }
+.review-list { max-height: min(65dvh,640px); overflow: auto; }
+.review-list h2 { padding: 12px 14px; }
+.review-list p { padding: 6px 14px; }
+.review-list button {
+  width: 100%; text-align: left; white-space: normal; font-weight: 450;
+  display: grid; gap: 2px; justify-items: start; justify-content: stretch;
+  border-radius: 0; border: 0; border-left: 3px solid transparent;
+  padding: 9px 12px; box-shadow: none;
+}
+.review-list button + button { border-top: 1px solid var(--line); }
+.review-list button > span:first-child { font-size: 11.5px; font-weight: 600; }
+.review-list button[aria-pressed=true] {
+  border-left-color: var(--blue);
+  background: color-mix(in srgb,var(--blue) 7%,var(--paper));
+}
+.review-list button > .between { width: 100%; }
+.review-blocker { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.review-detail, .review-source, .review-help { display: grid; gap: 10px; }
+.review-detail { padding: 16px; }
+.review-detail h2 { font-size: 15px; }
+.review-detail p { margin: 0; }
+.review-source { justify-items: start; }
+.review-tip, .waiver-log { padding: 12px; background: var(--rail); border-radius: 8px; }
+.waiver-log { margin: 8px 0; border-inline-start: 3px solid var(--amber); }
+.review-risks { max-height: 35dvh; overflow: auto; margin-block: 10px; }
+.review-return, .final-review .notice { margin: 12px 0; }
+.waiver-entry, .waiver-entry textarea { display: block; width: 100%; margin-top: 10px; }
+.catalog-dialog .review-buttons, .catalog-dialog .line { margin-top: 14px; }
+.archive-choices, .final-formats { padding: 12px; margin: 14px 0; border-radius: 8px; border: 1px solid var(--line); }
+.archive-choices label, .final-formats label { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; }
+.archive-choices p { margin: 4px 0 12px 26px; }
+.project-card { display: flex; flex-direction: column; min-width: 0; }
+.project-card .project { flex: 1; border-radius: 10px; }
+.project-card .archive-action { padding: 0 16px 14px; align-self: end; }
+.project-card .archive-action button { font-size: 12px; }
+@container (max-width: 635px) {
+  .review-grid { grid-template-columns: minmax(0,1fr); }
+  .review-list { max-height: 280px; }
+  .final-review .totals { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+.authoring mark.review-location {
+  outline: 2px solid var(--blue); outline-offset: 2px;
+  background: color-mix(in srgb,var(--amber) 22%,var(--paper)); color: var(--ink);
+  scroll-margin: 3em; font-weight: 650;
+}

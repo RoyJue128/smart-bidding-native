@@ -1,0 +1,52 @@
+/* 阶段五复用工作台颜色和控件。宽屏并列参数与实页，窄区域改为纵排。
+   水印图按原比例完整显示。长字体名与逐段摘要只折行，不截短。 */
+.formatting { padding-bottom: 20px; }
+.formatting .notice, .print-heading { margin-bottom: 14px; }
+.print-heading { flex-wrap: wrap; }
+.print-heading small { margin-right: auto; }
+.print-editor { display: grid; grid-template-columns: minmax(246px, 31%) minmax(0, 1fr); gap: 16px; align-items: start; }
+.print-stack, .print-preview-stack, .print-fields { display: grid; gap: 12px; min-width: 0; }
+.print-editor .card { padding: 16px; min-width: 0; overflow-wrap: anywhere; }
+.print-config p, .print-rule p, .print-checks p { margin: 8px 0; font-size: 13px; }
+.print-config fieldset button { margin-top: 15px; width: 100%; }
+.print-fields { gap: 10px; }
+.print-fields label:not(.line) { display: grid; grid-template-columns: 1fr 46%; align-items: center; }
+.print-fields small { margin-top: -6px; }
+.print-rule > .line { margin-top: 12px; }
+.print-rule > .between strong, .print-rule button:first-child { color: var(--blue); }
+.print-rule button:first-child { background: color-mix(in srgb, var(--blue) 6%, var(--paper)); }
+.print-actions, .print-heading, .pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.print-actions { justify-content: space-between; }
+.print-actions p { font-size: 13px; color: var(--muted); }
+.print-preview-stack { position: sticky; top: 0; }
+.layout-preview [role=tablist] { justify-content: space-between; margin: 4px 0 10px; gap: 4px; }
+.layout-preview [role=tab] { padding: 10px 4px; }
+.layout-preview .empty { display: flex; flex-direction: column; justify-content: center; min-height: 340px; }
+.layout-preview .empty strong { font-size: 15px; }
+.layout-preview .pagination { margin-bottom: 10px; }
+.layout-preview .pagination button, .layout-preview select { font-size: 13px; padding: 5px 9px; }
+.paper-frame { position: relative; padding: 14px; border-radius: 6px; background: var(--soft); text-align: center; }
+.paper-frame img { max-width: 100%; max-height: max(360px, 100dvh - 402px); vertical-align: middle; box-shadow: var(--shadow); }
+.paper-frame > button { margin: 12px auto 0; }
+.paper-zoom { width: 100%; height: auto; }
+.scan-source { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+.proof-status { display: grid; gap: 5px; margin: 12px 0; font-size: 13px; }
+.font-evidence, .print-items { border-top: 1px solid var(--line); padding-top: 10px; font-size: 13px; }
+.font-evidence dl, .font-evidence dd { margin: 0; }
+.font-evidence dl > div { display: grid; gap: 10px; grid-template-columns: auto minmax(0,1fr); margin-bottom: 6px; }
+.font-evidence dt { color: var(--muted); }
+.print-items ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.print-items li { display: flex; justify-content: space-between; padding: 3px 0; }
+.proof-list table { table-layout: fixed; width: 100%; font-size: 13px; }
+.proof-list th, .proof-list td, .digest { white-space: normal; overflow-wrap: anywhere; }
+.proof-list th:last-child { width: 110px; }
+.proof-list code, .digest code { font-size: 12px; word-break: break-all; }
+@container (max-width: 740px) {
+  .print-editor { gap: 10px; }
+  .print-editor .card { padding: 12px; }
+  .print-actions button, .layout-preview [role=tab] { font-size: 13px; padding-inline: 6px; }
+}
+@container (max-width: 650px) {
+  .print-editor { grid-template-columns: minmax(0,1fr); }
+  .print-preview-stack { position: static; }
+}

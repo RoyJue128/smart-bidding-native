@@ -167,8 +167,6 @@ const PURPOSE = 'tender-clause-extract'
 const SEGMENT = 'anchor-01'
 const SCENARIOS = ['outbound_ok', 'no_key', 'offline', 'disconnected', 'ledger_failure'] as const
 type Scenario = (typeof SCENARIOS)[number]
-let ledgerStopped = false
-let sending = false
 
 // 只由测试驱动设置隔离条件。没有密钥输入，也不读取真实网络状态或模型配置。
 function enabledForProbe(scenario: Scenario) {
@@ -208,24 +206,35 @@ function receiverPort(): number {
   return port
 }
 
-/** 输入固定情景，只向测试进程指定的回环接收器发送代号，返回实际成功和尝试数。非法配置或尾账失败抛错。 */
-export async function runOutboundProbe(scenario: Scenario) {
-  if (!SCENARIOS.includes(scenario) || ledgerStopped || sending) throw new Error('本地外发验证已阻断。')
-  const port = receiverPort()
-  const counts = { executed: 0, requests: 0 }
-  if (!enabledForProbe(scenario)) return counts
-  sending = true
-  try {
-    return await sendRecorded(port, counts)
-  } catch {
-    ledgerStopped = true
-    throw new Error('本地记账异常，已停止外发。')
-  } finally {
-    sending = false
+// 同轮调用共用一个熔断器，任务或驱动重建不能解开本轮的记账故障。
+function createOutboundProbe() {
+  const state = { ledgerStopped: false, sending: false }
+  return async (scenario: Scenario) => {
+    if (!SCENARIOS.includes(scenario) || state.ledgerStopped || state.sending)
+      throw new Error('本地外发验证已阻断。')
+    const port = receiverPort()
+    const counts = { executed: 0, requests: 0 }
+    if (!enabledForProbe(scenario)) return counts
+    state.sending = true
+    try {
+      return await sendRecorded(port, counts, state)
+    } catch {
+      state.ledgerStopped = true
+      throw new Error('本地记账异常，已停止外发。')
+    } finally {
+      state.sending = false
+    }
   }
 }
 
-async function sendRecorded(port: number, counts: { executed: number; requests: number }) {
+/** 输入固定情景，只向测试进程指定的回环接收器发送代号，返回实际成功和尝试数。非法配置或尾账失败抛错。 */
+export const runOutboundProbe = createOutboundProbe()
+
+async function sendRecorded(
+  port: number,
+  counts: { executed: number; requests: number },
+  state: { ledgerStopped: boolean },
+) {
   const requestId = randomUUID()
   const start = performance.now()
   const record = {
@@ -244,7 +253,7 @@ async function sendRecorded(port: number, counts: { executed: number; requests: 
     at: new Date().toISOString(),
   })
   if (!accepted) {
-    ledgerStopped = true
+    state.ledgerStopped = true
     return counts
   }
   counts.requests++
@@ -261,10 +270,7 @@ async function sendRecorded(port: number, counts: { executed: number; requests: 
     status: success ? 'success' : 'failed',
     latencyMs: Math.round(performance.now() - start),
   })
-  if (!complete) {
-    ledgerStopped = true
-    throw new Error('结束记录失败，已停止外发。')
-  }
+  if (!complete) throw new Error('结束记录失败，已停止外发。')
   if (success) counts.executed++
   return counts
 }

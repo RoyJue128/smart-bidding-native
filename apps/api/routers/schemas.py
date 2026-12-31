@@ -13,7 +13,7 @@ ERROR_MESSAGES = {
     Failure.UNAUTHENTICATED: (401, "登录已失效，请重新登录。"),
     Failure.FORBIDDEN: (403, "无权查看此页，请联系项目负责人。"),
     Failure.STALE_VERSION: (409, "项目已有更新，请刷新后核对改动。"),
-    Failure.STAGE_CONFLICT: (409, "当前阶段暂不能预览，请核对上一步的确认状态。"),
+    Failure.STAGE_CONFLICT: (409, "当前阶段尚未开放，请先完成前置步骤。"),
     Failure.INVALID_REQUEST: (422, "预览参数有误，请从条款重新打开。"),
     Failure.SERVICE_UNAVAILABLE: (503, "服务暂不可用，请稍后重试。"),
 }

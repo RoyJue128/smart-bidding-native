@@ -13,7 +13,13 @@ from starlette.exceptions import HTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 
 from apps.api.domain.anchors import MemberSession
+from apps.api.domain.authoring import Author
+from apps.api.domain.layouts import Renderer
+from apps.api.domain.library import Documents, Embedder
+from apps.api.domain.matches import Advisor, Sheets
 from apps.api.domain.ports import PreviewSource
+from apps.api.domain.review import Finalizer, Reviewer
+from apps.api.domain.tenders import Extractor, Splitter
 from apps.api.routers import health, preview
 from apps.api.routers.schemas import error_response
 from apps.api.services.preview import Failure, PreviewError, PreviewService
@@ -142,4 +148,152 @@ def create_app(
     return application
 
 
+def create_workbench(
+    *,
+    origin: str = _LOCAL_ORIGIN,
+    web_root: Path | None = None,
+    database_url: str = "",
+    auth_url: str = "",
+    anon: str = "",
+    storage_url: str = "",
+    storage_token: str = "",
+    documents: Documents | None = None,
+    embedder: Embedder | None = None,
+    splitter: Splitter | None = None,
+    extractor: Extractor | None = None,
+    sheets: Sheets | None = None,
+    advisor: Advisor | None = None,
+    author: Author | None = None,
+    renderer: Renderer | None = None,
+    reviewer: Reviewer | None = None,
+    finalizer: Finalizer | None = None,
+) -> FastAPI:
+    """装配本机工作台。输入回环地址、构建根及私有适配配置，非法地址或资产直接拒绝。"""
+    from apps.api.clients.auth import SupabaseAuth
+    from apps.api.clients.storage import SupabaseStorage
+    from apps.api.repositories.database import Postgres
+    from apps.api.services.sessions import Sessions
+
+    _origin_only(origin)
+    application = _workbench()
+    database = Postgres(database_url)
+    application.state.database = database
+    application.state.storage = SupabaseStorage(storage_url, storage_token)
+    application.state.documents = documents
+    application.state.embedder = embedder
+    application.state.splitter = splitter
+    application.state.extractor = extractor
+    application.state.sheets = sheets
+    application.state.advisor = advisor
+    application.state.author = author
+    application.state.renderer = renderer
+    application.state.reviewer = reviewer
+    application.state.finalizer = finalizer
+    application.state.sessions = Sessions(database, SupabaseAuth(auth_url, anon))
+    application.state.origin = origin
+    _workbench_assets(application, web_root)
+    _protect_workbench(application)
+    _register_workbench(application)
+    return application
+
+
+def _origin_only(origin: str) -> None:
+    location = urlsplit(origin)
+    if location.hostname not in {"localhost", "127.0.0.1", "::1"} or not location.port:
+        raise ValueError("请使用本机回环服务。")
+    if origin != f"http://{location.netloc}" or location.username is not None:
+        raise ValueError("请核对本地访问地址。")
+
+
+def _register_workbench(application: FastAPI) -> None:
+    from apps.api.routers import (
+        addenda,
+        assets,
+        contract,
+        exports,
+        history,
+        jobs,
+        layouts,
+        matches,
+        outlines,
+        prices,
+        projects,
+        reviews,
+        sections,
+        sessions,
+        settings,
+        shell,
+        tenders,
+    )
+
+    for module in (
+        sessions,
+        projects,
+        settings,
+        jobs,
+        layouts,
+        reviews,
+        exports,
+        shell,
+        assets,
+        history,
+        tenders,
+        addenda,
+        matches,
+        outlines,
+        sections,
+        prices,
+    ):
+        application.include_router(module.router)
+    contract.describe(application)
+
+
+def _workbench_assets(application: FastAPI, web_root: Path | None) -> None:
+    files = {*(_WEB_PATHS.keys() - {"/"}), "/assets/theme.css", "/assets/login.js"}
+    if web_root is not None and (
+        not web_root.is_absolute() or not web_root.is_dir() or web_root.is_symlink()
+    ):
+        raise ValueError("请指定本机构建目录。")
+    application.state.assets = (
+        {}
+        if web_root is None
+        else {Path(name).name: _load_asset(web_root, name[1:]) for name in files}
+    )
+
+
+def _protect_workbench(application: FastAPI) -> None:
+    from apps.api.routers import errors, shell
+    from apps.api.services.access import BusinessError, Code
+
+    application.add_exception_handler(BusinessError, errors.reject)
+    application.add_exception_handler(RequestValidationError, errors.reject)
+    application.add_exception_handler(HTTPException, errors.reject)
+
+    @application.middleware("http")
+    async def protect(request: Request, call_next: RequestResponseEndpoint) -> Response:
+        try:
+            response = await shell.guard(request, call_next)
+        except Exception:
+            _LOG.error('{"event":"workbench_unavailable"}')
+            response = errors.problem(Code.OFFLINE)
+        response.headers.update({**_SECURITY_HEADERS, "Content-Security-Policy": shell.SECURITY})
+        return response
+
+    @application.get("/health")
+    def readiness() -> dict[str, str]:
+        """只报告应用已启动，不返回依赖配置。"""
+        return {"status": "ok"}
+
+
 app = create_app()
+
+
+def _workbench() -> FastAPI:
+    return FastAPI(
+        title="智能标书工作台",
+        version="1.0.0",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        redirect_slashes=False,
+    )
