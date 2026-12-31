@@ -23,9 +23,24 @@ class FileObjects(Protocol):
 
 
 @runtime_checkable
+class ModelWriter(Protocol):
+    def save_model(self, value: str, revision: int) -> None:
+        """同一组织设置锁下追加显式型号，保留离线偏好，冲突时拒绝。"""
+        ...
+
+
+@runtime_checkable
 class Outbound(Protocol):
-    def outbound(self, request: UUID, project: int, skill: str, segment: str, status: str) -> None:
-        """按请求和项目追加实际外发事件，无返回。不能记账时事务失败。"""
+    def outbound(
+        self,
+        request: UUID,
+        project: int,
+        skill: str,
+        segment: str,
+        status: str,
+        model: str | None = None,
+    ) -> None:
+        """按请求、项目和绑定型号追加实际外发事件，无返回。不能记账时事务失败。"""
         ...
 
 

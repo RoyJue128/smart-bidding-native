@@ -16,10 +16,33 @@ class Mode(Write):
     offline: StrictBool
 
 
+class Engine(Write):
+    model: settings.Model
+
+
+class Settings(BaseModel):
+    revision: int
+    offline: bool
+    connected: bool = False
+
+
+@router.get("/ai-model")
+def selected(ctx: Ctx) -> settings.ModelChoice:
+    """读取组织生效型号及来源。未选择时沿用服务端默认值，无需配置密钥。"""
+    return settings.choice(ctx.db, ctx.actor, ctx.default_model)
+
+
+@router.put("/ai-model")
+def select(form: Engine, ctx: Ctx) -> access.Receipt:
+    """以最新设置版本选择组织型号，仅影响之后的请求，不改变离线偏好。"""
+    return settings.select(ctx.db, ctx.actor, form.requestId, form.revision, form.model)
+
+
 @router.get("/offline-modes")
-def mode(ctx: Ctx) -> access.Settings:
+def mode(ctx: Ctx) -> Settings:
     """读取离线设置与受控连接状态，身份失效时拒绝。"""
-    return access.mode(ctx.db, ctx.actor)
+    state = access.mode(ctx.db, ctx.actor, ctx.online is not None)
+    return Settings(revision=state.revision, offline=state.offline, connected=state.connected)
 
 
 @router.put("/offline-modes")

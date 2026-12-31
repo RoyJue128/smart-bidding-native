@@ -40,6 +40,7 @@ export interface Job {
   status: 'queued' | 'running' | 'succeeded' | 'cancelled' | 'failed'
 }
 export interface Entry {
+  model?: string | null | undefined
   id: number
   at: string
   alias: string
@@ -94,6 +95,14 @@ export const STAGE_CONFLICT = '当前阶段尚未开放，请先完成前置步�
 export const READ_FAILED = '服务暂时无法连接，请检查网络后重新加载。'
 export const INPUT_ERROR = '提交内容不完整或格式有误，请核对后重试。'
 export class PublicError extends Error {}
+/** 仅保留已校验的错误码和本地提示，供业务区分失效与可重试错误。 */
+export class RequestError extends PublicError {
+  readonly code: string
+  constructor(code: string, copy: string) {
+    super(copy)
+    this.code = code
+  }
+}
 
 /** 只接受工作台已注册路径，返回数值化标识，未知或越界地址抛公开错误。 */
 export function parseRoute(path: string): Route {

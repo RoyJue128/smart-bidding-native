@@ -27,7 +27,16 @@ function highlight({ bbox }: WatermarkedPage) {
   )
 }
 
-function Page({ value, shown, retry }: { value: WatermarkedPage; shown: () => void; retry: () => void }) {
+/** 输入已校验水印页和回调，返回带坐标高亮的原图。解码失败只允许原位重读。 */
+export function Page({
+  value,
+  shown,
+  retry,
+}: {
+  value: WatermarkedPage
+  shown: () => void
+  retry: () => void
+}) {
   const [state, change] = useState<'loading' | 'ready' | 'error'>('loading')
   if (state === 'error') return failure('原文页图未能显示，请重试。', retry)
   const ready = state === 'ready'

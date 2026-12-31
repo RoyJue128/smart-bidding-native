@@ -17,6 +17,7 @@ from apps.api.domain.authoring import Author
 from apps.api.domain.layouts import Renderer
 from apps.api.domain.library import Documents, Embedder
 from apps.api.domain.matches import Advisor, Sheets
+from apps.api.domain.online import DEFAULT_MODEL, Online
 from apps.api.domain.ports import PreviewSource
 from apps.api.domain.review import Finalizer, Reviewer
 from apps.api.domain.tenders import Extractor, Splitter
@@ -167,15 +168,17 @@ def create_workbench(
     renderer: Renderer | None = None,
     reviewer: Reviewer | None = None,
     finalizer: Finalizer | None = None,
+    online: Online | None = None,
+    default_model: str = DEFAULT_MODEL,
 ) -> FastAPI:
     """装配本机工作台。输入回环地址、构建根及私有适配配置，非法地址或资产直接拒绝。"""
     from apps.api.clients.auth import SupabaseAuth
     from apps.api.clients.storage import SupabaseStorage
     from apps.api.repositories.database import Postgres
+    from apps.api.routers.workbench import register
     from apps.api.services.sessions import Sessions
 
-    _origin_only(origin)
-    application = _workbench()
+    application = _workbench(origin)
     database = Postgres(database_url)
     application.state.database = database
     application.state.storage = SupabaseStorage(storage_url, storage_token)
@@ -189,11 +192,12 @@ def create_workbench(
     application.state.renderer = renderer
     application.state.reviewer = reviewer
     application.state.finalizer = finalizer
+    application.state.online = online
+    application.state.default_model = online.model if online is not None else default_model
     application.state.sessions = Sessions(database, SupabaseAuth(auth_url, anon))
-    application.state.origin = origin
     _workbench_assets(application, web_root)
     _protect_workbench(application)
-    _register_workbench(application)
+    register(application)
     return application
 
 
@@ -203,49 +207,6 @@ def _origin_only(origin: str) -> None:
         raise ValueError("请使用本机回环服务。")
     if origin != f"http://{location.netloc}" or location.username is not None:
         raise ValueError("请核对本地访问地址。")
-
-
-def _register_workbench(application: FastAPI) -> None:
-    from apps.api.routers import (
-        addenda,
-        assets,
-        contract,
-        exports,
-        history,
-        jobs,
-        layouts,
-        matches,
-        outlines,
-        prices,
-        projects,
-        reviews,
-        sections,
-        sessions,
-        settings,
-        shell,
-        tenders,
-    )
-
-    for module in (
-        sessions,
-        projects,
-        settings,
-        jobs,
-        layouts,
-        reviews,
-        exports,
-        shell,
-        assets,
-        history,
-        tenders,
-        addenda,
-        matches,
-        outlines,
-        sections,
-        prices,
-    ):
-        application.include_router(module.router)
-    contract.describe(application)
 
 
 def _workbench_assets(application: FastAPI, web_root: Path | None) -> None:
@@ -288,8 +249,9 @@ def _protect_workbench(application: FastAPI) -> None:
 app = create_app()
 
 
-def _workbench() -> FastAPI:
-    return FastAPI(
+def _workbench(origin: str) -> FastAPI:
+    _origin_only(origin)
+    application = FastAPI(
         title="智能标书工作台",
         version="1.0.0",
         docs_url=None,
@@ -297,3 +259,5 @@ def _workbench() -> FastAPI:
         openapi_url=None,
         redirect_slashes=False,
     )
+    application.state.origin = origin
+    return application

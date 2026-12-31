@@ -11,6 +11,7 @@ import { type Session } from '../application/session.ts'
 import { Assistant, type Pane, reviewFlags, summary, useJobs } from './assistant.ts'
 import { Authoring } from './authoring.ts'
 import { icon, useAction } from './controls.ts'
+import type { Chat } from './conversation.ts'
 import { Decompose } from './decompose.ts'
 import type { DecomposeProps, StageSnapshot } from './flow.ts'
 import { LayoutWorkspace } from './layout.ts'
@@ -165,21 +166,22 @@ export function StageNav({
   )
 }
 
+type WorkspaceProps = Props &
+  Pick<DecomposeProps, 'publish'> & { banner: ReactNode; review: Review; chat: Chat }
 /** 输入项目与阶段快照，返回项目首页和单助手。队列断线可刷新，不伪造解锁或成果。 */
-export function Workspace({
-  session,
-  project,
-  stage,
-  banner,
-  review,
-  publish,
-}: Props & Pick<DecomposeProps, 'publish'> & { banner: ReactNode; review: Review }) {
+export function Workspace(props: WorkspaceProps) {
+  const { chat, session, project, stage, banner, review, publish } = props
   const [signal, change] = useState(0)
   const queue = useJobs(session, project.id, () => change((value) => value + 1))
   const [open, toggle] = useState(true)
   const [pane, select] = useState<Pane>('chat')
   const { layout } = review
   const { writing } = layout
+  const panel = { chat, open, project, queue, stage, pane, select }
+  const close = () => {
+    toggle(false)
+    document.querySelector<HTMLButtonElement>('.context button[aria-expanded]')?.focus()
+  }
   const hash = marker()
   const via = <T extends Snapshot>(snapshot: T) => review.locate(snapshot, stage, hash)
   const common = { project, session, publish, signal, via, refreshJobs: queue.refresh }
@@ -212,7 +214,7 @@ export function Workspace({
                 : h(ReviewWorkspace, { api: review, ...common }),
         stage > 5 && summary(queue, show),
       ),
-      open && h(Assistant, { project, queue, stage, pane, select, close: () => toggle(false) }),
+      h(Assistant, { ...panel, close }),
     ),
   )
 }

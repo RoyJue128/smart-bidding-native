@@ -1,11 +1,12 @@
-// 展示组织离线偏好、只读引擎与技能清单、两类台账及后台任务。
-// 不接收模型凭证，不提供删除记录或尚未交付的技能执行入口。
+// 展示组织离线偏好、可选引擎与技能清单、两类台账及后台任务。
+// 不接收模型凭证，不提供删除记录或手动触发任意技能的入口。
 import { type ChangeEvent, createElement as h, useState } from 'react'
 
 import { type Entry, isOffline, type Ledger, type Mode, type Session } from '../application/session.ts'
 import { Tasks, useJobs } from './assistant.ts'
 import type { ShelfProps } from './catalog.ts'
-import { empty, failure, icon, tabs, useAction, useRead } from './controls.ts'
+import { empty, icon, tabs, useRead } from './controls.ts'
+import { type EngineProps, PreferencesPanel } from './engine.ts'
 import { Rules } from './rules.ts'
 
 const VIEWS = { rules: '校验规则', engine: 'AI 引擎与技能', records: '操作与外发记录', jobs: '后台任务' }
@@ -20,58 +21,12 @@ const SKILLS = [
   ['一致性与占位符检查', 'consistency-and-placeholder-scan'],
   ['终审简报', 'supervisor-review-brief'],
 ]
-type Props = ShelfProps & { session: Session; mode: Mode; update: (mode: Mode) => void }
-function ModeCard({ session, mode, update }: Props) {
-  const { run, busy, error } = useAction()
-  const [saved, setSaved] = useState(false)
-  function toggle() {
-    setSaved(false)
-    void run(async () => {
-      update(await session.toggle(mode))
-      setSaved(true)
-    })
-  }
-  return h(
-    'section',
-    { className: 'card sheet' },
-    h(
-      'div',
-      { className: 'between' },
-      h('h2', null, 'DeepSeek API'),
-      h('span', { className: 'chip' }, mode.connected ? '受控连接已就绪' : '未连接'),
-    ),
-    h(
-      'div',
-      { className: 'between' },
-      offlineDescription(mode),
-      h(
-        'button',
-        {
-          role: 'switch',
-          'aria-label': '离线演示旁路',
-          'aria-checked': mode.offline,
-          disabled: busy,
-          onClick: toggle,
-        },
-        busy ? '保存中…' : mode.offline ? '已开启' : '已关闭',
-      ),
-    ),
-    error && failure(error, () => location.reload()),
-    saved && h('p', { role: 'status' }, '离线偏好已保存。'),
-    h(
-      'div',
-      { className: 'line' },
-      icon('shield'),
-      '安全裁剪与工具守卫已开启。终端、插件管理和本机文件访问已禁用。',
-    ),
-  )
-}
-
+type Props = ShelfProps & EngineProps & { session: Session; mode: Mode }
 function Engine(props: Props) {
   return h(
     'div',
     null,
-    h(ModeCard, props),
+    h(PreferencesPanel, props),
     h(
       'section',
       { className: 'card sheet' },
@@ -81,7 +36,7 @@ function Engine(props: Props) {
           'div',
           { key: code, className: 'between skill' },
           h('div', null, h('strong', null, title), h('small', null, code)),
-          h('span', { className: 'muted' }, '暂未开放'),
+          h('span', { className: 'muted' }, isOffline(props.mode) ? '离线模式' : '按阶段调用'),
         ),
       ),
     ),
@@ -97,7 +52,9 @@ function ledger(entries: Entry[], outbound: boolean) {
           'shield',
         )
       : empty('所选时段暂无业务操作记录', '请调整时间范围或刷新。', 'document')
-  const headings = ['时间', '操作人', outbound ? '技能' : '操作', outbound ? '项目 / 段落' : '对象', '结果']
+  const headings = outbound
+    ? ['时间', '操作人', '技能', '项目 / 段落', '实际型号', '结果']
+    : ['时间', '操作人', '操作', '对象', '结果']
   return h(
     'div',
     { className: 'table' },
@@ -125,6 +82,7 @@ function ledger(entries: Entry[], outbound: boolean) {
             h('td', null, row.alias),
             h('td', null, row.action),
             h('td', null, row.target),
+            outbound && h('td', null, row.model ?? '未记录'),
             h('td', null, row.result),
           ),
         ),
@@ -179,20 +137,5 @@ export function Settings(props: Props) {
     h('h1', null, '系统设置'),
     tabs('系统设置', VIEWS, tab, select),
     h('section', { role: 'tabpanel', 'aria-label': VIEWS[tab] }, pages[tab]),
-  )
-}
-
-function offlineDescription(mode: Mode) {
-  return h(
-    'div',
-    null,
-    h('strong', null, '离线演示旁路'),
-    h(
-      'p',
-      null,
-      isOffline(mode)
-        ? '当前不发起外部模型请求。关闭旁路后，未连接时仍保持离线。'
-        : '启用后，本组织将暂停模型请求。',
-    ),
   )
 }

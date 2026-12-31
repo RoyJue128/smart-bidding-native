@@ -1,12 +1,12 @@
-// 单一助手随项目与阶段展示只读对话和真实队列，共用后台任务视图。
-// 未交付技能不提供发送入口，不执行来自文件的指令，不模拟模型答复。
+// 单一助手随项目与阶段展示受控对话和真实队列，共用后台任务视图。
+// 对话独立于任务操作，不执行来自文件的指令，不模拟模型答复。
 import { createElement as h, useEffect, useState } from 'react'
 
 import { type Action, controls, type Job } from '../application/jobs.ts'
 import { type Project, stageLabel, stageState } from '../application/projects.ts'
 import { type Session } from '../application/session.ts'
 import { empty, failure, icon, tabs, useAction, useRead } from './controls.ts'
-
+import { type Chat, Conversation } from './conversation.ts'
 const STATUS = {
   queued: '排队中',
   running: '进行中',
@@ -147,6 +147,8 @@ export function summary(queue: Queue, show: () => void) {
 
 export type Pane = keyof typeof VIEWS
 type Props = {
+  chat: Chat
+  open: boolean
   project: Project
   stage: number
   queue: Queue
@@ -203,28 +205,21 @@ function ReviewHelp() {
     answer && h('p', { role: 'status', className: 'bubble' }, answer),
   )
 }
-function conversation({ stage, project, select }: Props) {
+function intro({ stage, project, select }: Props) {
   const state = project.states[stage - 1]
   return h(
     'div',
-    { className: 'chat' },
+    { className: 'chat-intro' },
     h('div', { className: 'line' }, icon('bot'), h('strong', null, stageLabel(stage))),
     h(
       'div',
       { className: 'bubble' },
       state && stageState(state),
-      ' · ' + (TIPS[stage] ?? '当前为只读模式，阶段技能尚未开放。'),
+      ' · ' + (TIPS[stage] ?? '请在主区核对当前阶段。'),
     ),
     reviewFlags(project),
     stage === 6 && h(ReviewHelp),
     h('button', { onClick: () => select('jobs') }, '查看项目任务', icon('right')),
-    h(
-      'div',
-      { className: 'composer' },
-      stage !== 6 &&
-        h('textarea', { disabled: true, 'aria-label': '助手消息', placeholder: '对话暂未开放', rows: 3 }),
-      h('small', null, 'AI 建议，请以原文和规则校验为准'),
-    ),
   )
 }
 
@@ -232,7 +227,7 @@ function conversation({ stage, project, select }: Props) {
 export function Assistant(props: Props) {
   return h(
     'aside',
-    { className: 'assistant', 'aria-label': 'DeepSeek 助手' },
+    { hidden: !props.open, className: 'assistant', 'aria-label': 'DeepSeek 助手' },
     h(
       'div',
       { className: 'between assistant-head' },
@@ -242,8 +237,23 @@ export function Assistant(props: Props) {
     tabs('助手视图', VIEWS, props.pane, props.select),
     h(
       'div',
-      { role: 'tabpanel', 'aria-label': VIEWS[props.pane] },
-      props.pane === 'jobs' ? h(Tasks, { queue: props.queue }) : conversation(props),
+      { role: 'tabpanel', 'aria-label': '对话', hidden: props.pane !== 'chat' },
+      h(Conversation, {
+        key: [
+          props.chat.member,
+          props.project.id,
+          props.project.revision,
+          props.stage,
+          props.chat.offline,
+          props.project.states.join('.'),
+        ].join('/'),
+        ...props.chat,
+        visible: props.open && props.pane === 'chat',
+        target: { id: props.project.id, revision: props.project.revision, stage: props.stage },
+        intro: intro(props),
+      }),
     ),
+    props.pane === 'jobs' &&
+      h('div', { role: 'tabpanel', 'aria-label': '任务' }, h(Tasks, { queue: props.queue })),
   )
 }

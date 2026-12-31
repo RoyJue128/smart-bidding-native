@@ -38,10 +38,10 @@
 .price-lines td:last-child { width: 1%; }
 .price-editor .price-fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); }
 .price-fields input, .decision textarea { display: block; width: 100%; margin: 5px 0; }
-.price-editor .table { margin: 10px 0; }
+.price-editor .table { margin: 10px 0; max-height: min(43dvh,480px); overscroll-behavior: contain; scroll-padding-top: 48px; }
 .price-editor .table th { white-space: nowrap; }
 .price-editor .price-review { padding: 10px 12px; background: var(--rail); border-radius: 8px; }
-.price-editor footer { position: sticky; bottom: -20px; background: var(--paper); padding: 12px 0; }
+.price-editor thead { position: sticky; top: 0; background: var(--paper); }
 .decision .options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
 .decision .options label { display: flex; align-items: center; gap: 6px; padding: 9px; border-radius: 7px; cursor: pointer; border: 1px solid var(--line); }
 .decision .options label:has(:checked) { border-color: var(--blue); }

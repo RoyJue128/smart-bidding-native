@@ -11,6 +11,7 @@ from apps.api.services.author_tasks import Tools as AuthorTools
 from apps.api.services.catalog import Tools
 from apps.api.services.layout_tasks import Tools as LayoutTools
 from apps.api.services.match_tasks import Tools as MatchTools
+from apps.api.services.outbound import Online
 from apps.api.services.review_files import Tools as ReviewTools
 from apps.api.services.sessions import Session, Sessions
 from apps.api.services.tender_state import Inputs
@@ -51,12 +52,21 @@ class Context:
             request.app.state.storage, request.app.state.documents, request.app.state.embedder
         )
         state = request.app.state
+        self.online: Online | None = state.online
+        self.default_model: str = state.default_model
         self.rendering = LayoutTools(state.storage, state.renderer)
         self.reviewing = ReviewTools(
-            state.storage, state.renderer, state.author, state.reviewer, state.finalizer
+            state.storage,
+            state.renderer,
+            state.author,
+            state.reviewer,
+            state.finalizer,
+            self.online,
         )
-        self.writing = AuthorTools(state.author, state.embedder)
-        self.matching = MatchTools(state.embedder, state.advisor, state.sheets)
-        self.tenders = Inputs(state.storage, state.documents, state.splitter, state.extractor)
+        self.writing = AuthorTools(state.author, state.embedder, self.online)
+        self.matching = MatchTools(state.embedder, state.advisor, state.sheets, self.online)
+        self.tenders = Inputs(
+            state.storage, state.documents, state.splitter, state.extractor, self.online
+        )
         self.actor: Actor = self.session.actor
         self.sessions: Sessions = request.app.state.sessions

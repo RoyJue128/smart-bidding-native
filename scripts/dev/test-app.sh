@@ -4,6 +4,8 @@
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lint-app.sh"
 m0_environment
+# 测试默认离线，模型适配器只在受控的回环用例中显式注入。
+unset DEEPSEEK_API_KEY DEEPSEEK_BASE_URL DEEPSEEK_MODEL
 m0_require_api
 m0_require_web
 
@@ -99,6 +101,9 @@ required = {
         "trial_terms", "author_changes", "effective_changes",
         "layout", "diff", "render", "layout_rls", "layout_pagination",
         "review", "export", "archive", "offline", "performance", "export_rls",
+        "online_service", "online_service_gate", "online_service_models", "online_service_points",
+        "online_service_semantics", "deepseek", "deepseek_wire", "deepseek_evidence", "deepseek_semantics",
+        "outbound_storage", "persistent_local",
     )
 }
 required.update(Path("tests/m2") / name for name in ("test_contract.py", "test_materials.py"))
@@ -108,6 +113,7 @@ required.update(Path("tests/m4") / name for name in ("test_contract.py", "test_m
 required.update(Path("tests/m5") / name for name in ("test_contract.py", "test_materials.py"))
 required.update(Path("tests/m6") / name for name in ("test_contract.py", "test_samples.py"))
 required.update(Path("tests/m7") / name for name in ("test_contract.py", "test_samples.py", "test_report.py"))
+required.add(Path("tests/trial/test_configuration.py"))
 completed = {Path(test.split("::", 1)[0]) for test in runs.executed}
 if runs.omitted or not required.issubset(completed):
     sys.exit("业务测试未完整执行，检查用例收集、筛选和跳过记录")
@@ -122,3 +128,4 @@ node --test tests/unit/matching*.test.ts
 node --test tests/unit/writing*.test.ts
 node --test tests/unit/layout*.test.ts
 node --test tests/unit/review*.test.ts
+node --test tests/unit/assistant*.test.ts

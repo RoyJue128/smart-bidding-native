@@ -12,7 +12,7 @@
 ```mermaid
 flowchart LR
     U["组织内成员"] --> W["工作台 Web<br/>页面和受控助手"]
-    W -->|同源 HTTPS| S["FastAPI<br/>鉴权和业务编排"]
+    W -->|本机同源回环或云端 HTTPS| S["FastAPI<br/>鉴权和业务编排"]
     S --> R["领域规则<br/>阶段、金额与终审"]
     S --> D[("Supabase<br/>Auth、PostgreSQL、私桶")]
     S --> Q["持久任务与检查点"]
@@ -34,7 +34,9 @@ flowchart LR
 | 核心领域层（Domain / Rules） | `apps/web/src/domain/`、`apps/api/domain/` | 前端只处理纯展示状态与输入格式。后端独占阶段转换、有效期、金额、评分、覆盖和放行规则，以值对象为输入输出。`ports.py` 声明需要的抽象接口，随模块增长拆分 | 依赖框架、数据库、网络、外部 SDK 或直接读取系统时间。业务日期由用例传入，规则可离线复现 | 无，纯逻辑 |
 | 数据与适配层（Repository / Client） | `apps/web/src/adapters/`、`apps/api/repositories/`、`apps/api/clients/` | 前端封装 HTTP 和流式响应。后端仓储按组织读写，`clients/documents/` 提供解析、OCR 与转换，模型客户端负责受控出口和离线实现 | 反向调用页面、路由或用例，替用户确认、定稿，或在客户端另算权威报价 | 实现领域接口，封装基础设施与 SDK |
 
-**开发协作边界。** 同一构建团队只设一个需求主对话，统筹接口、依赖、文件归属和交付。每批先冻结接口和验收样例，再按需复用前端、后端、数据处理、AI 功能与联调自测对话，最多五路并行。前端持有交互与请求适配，后端持有业务规则、授权和事务，数据处理持有迁移、仓储和文档适配，AI 功能持有技能与受控模型客户端，联调自测先准备跨模块用例再接真实环境。M0 的预览适配由后端验证，之后移交数据处理。每个文件同一时刻只有一个写入方，M1 起由联调自测在独立副本串行集成，M1–M7 以同一完整版 PR 交付。独立验收、评审与发布在开发之外交接。
+**正式本机试用版**　以 `447edf6` 为基线，构建团队主聊天统筹，原五条执行支线外独立划出持久启动与试用说明，按[本轮分工](bid-workbench-v1.plan.md#正式本机试用版的变动范围)串行集成。下文各 M 编号保留当批实现范围，在线路径和日常启动以本轮 §4、§6 为准。
+
+**原 M0–M7 开发协作边界。** 同一构建团队只设一个需求主对话，统筹接口、依赖、文件归属和交付。每批先冻结接口和验收样例，再按需复用前端、后端、数据处理、AI 功能与联调自测对话，最多五路并行。前端持有交互与请求适配，后端持有业务规则、授权和事务，数据处理持有迁移、仓储和文档适配，AI 功能持有技能与受控模型客户端，联调自测先准备跨模块用例再接真实环境。M0 的预览适配由后端验证，之后移交数据处理。每个文件同一时刻只有一个写入方，M1 起由联调自测在独立副本串行集成，M1–M7 以同一完整版 PR 交付。独立验收、评审与发布在开发之外交接。
 
 ```mermaid
 flowchart TB
@@ -55,7 +57,7 @@ flowchart TB
 
 **跨层示例。** 改价时页面只提交十进制字符串和期望版本。接入层验证格式，编排层从仓储接口读取该组织的报价版本，领域函数返回分项、总价、人民币大写和风险。编排层把结果、下游待复核状态及审计写入同一事务。四种表格和终检读取该版本。替换数据库或前端预览组件，无需改动计价规则。
 
-**文件与模型边界。** 文档进程按任务读取限定对象，解析结果经校验后交给用例，不直接发布成品。模型适配器只能接收按用途提炼、脱敏并已记账的字段。浏览器不持有服务密钥。统一侧栏保留三项业务导航、项目切换、六阶段与七组产物，底部为主题、设置、账号与退出。右侧助手展示对话和任务，按锚点申请带水印预览。
+**文件与模型边界。** 文档进程按任务读取限定对象，解析结果经校验后交给用例，不直接发布成品。模型适配器按用途提炼最小字段，脱敏检查和发送前记账均成功后才允许出站。浏览器不持有服务密钥。统一侧栏保留三项业务导航、项目切换、六阶段与七组产物，底部为主题、设置、账号与退出。右侧助手展示对话和任务，按锚点申请带水印预览。正式试用版覆盖 1280×720、1280×800、1440×900、1920×1080。1280 宽默认折叠左栏，项目列表独立滚动，主题、设置、账号与退出留在底部。主区、助手、双栏原文和长表分别约束宽高，页面不横向溢出，长标题不能遮住操作。
 
 **团队编码要求**
 
@@ -144,11 +146,11 @@ erDiagram
 | `review_decisions` | `id` | `reviewer_id uuid, decision text, waived_clause_ids bigint[], issue_refs jsonb, reason text, input_revision bigint, snapshot_export_path text` | project_id, input_revision，豁免理由去空白后至少 8 字 | project_id → projects，reviewer_id → user_profiles，只追加 |
 | `export_snapshots` | `id` | `request_id uuid, input_revision bigint, manifest jsonb, created_by uuid` | request_id 唯一，清单绑定决定、版本、格式、存储键及校验值 | project_id → projects，created_by → user_profiles，只追加 |
 | `rule_configs` | `id` | `version int, cert_warn_days int, star_symbols text[], limit_warn_pct numeric(5,2), required_pages text[]` | version 唯一，天数 1–730 | 归属组织，只追加，恢复也生成新版本 |
-| `engine_settings` | `id` | `offline_enabled boolean, version int` | version 唯一 | 归属组织，按版本追加，禁止存密钥 |
+| `engine_settings` | `id` | `offline_enabled boolean, version int, selected_model text` | 组织内版本唯一，未选择时型号为空 | 按版本追加，模型和旁路互不覆盖，禁止存密钥或地址 |
 | `audit_logs` | `id` | `actor_id uuid, action text, target_type text, target_id text, request_id uuid, result text` | created_at desc，request_id 关联动作 | actor_id → user_profiles，目标仅引用代号，永久追加 |
-| `llm_outbound_logs` | `id` | `actor_id uuid, project_id bigint, skill_name text, doc_id bigint, segment_ref text, request_id uuid, redacted boolean, status text, latency_ms int` | request_id, status，按请求关联发起与结果 | actor_id → user_profiles，项目和文档按需引用，只追加 |
+| `llm_outbound_logs` | `id` | `actor_id uuid, project_id bigint, skill_name text, doc_id bigint, segment_ref text, request_id uuid, redacted boolean, status text, latency_ms int, model_name text, engine_version int` | 组织内同号只许一条发起与一条终态，均带实际型号 | actor_id → user_profiles，按组织隔离，只追加。旧账无型号时保留空值 |
 
-`export_snapshots` 与 `engine_settings` 是为不可变快照和组织离线开关拟增的支撑表。阶段 0 用任务表示，每个项目初始化六条阶段记录。成员角色限定 `specialist / supervisor / admin`，文档类型限定 `primary_tender / addendum`。历史来源限定 `system_archive / local_upload`，结果限定 `won / submitted / lost`。章节渲染模式限定 `narrative / deterministic_table / official_template`。清洗通过前 `sanitized_legacy_entities` 默认为假，历史内容不进检索。
+`export_snapshots` 保存不可变快照，`engine_settings` 保存组织离线开关和可选模型。阶段 0 用任务表示，每个项目初始化六条阶段记录。成员角色限定 `specialist / supervisor / admin`，文档类型限定 `primary_tender / addendum`。历史来源限定 `system_archive / local_upload`，结果限定 `won / submitted / lost`。章节渲染模式限定 `narrative / deterministic_table / official_template`。清洗通过前 `sanitized_legacy_entities` 默认为假，历史内容不进检索。
 
 六张底表是**同一版数据的六个查询视图**。项目元数据来自 `projects`。红线、评分、资格、供货与参数分别来自按类型筛选的 `tender_clauses` 和结构化约束。第六章范本来自 `tender_official_templates`。同一条款可被多个视图引用，同一事实只改一处。章、条、页、坐标或 XML 节点、文档版本与包号组成锚点。DOCX 先保留节点路径，再用锁定的字体和渲染器映射预览页，定位不唯一时提示人工核对。
 
@@ -222,11 +224,21 @@ M0 的 `create_app()` 继续遵守冻结的 `apps/contracts/openapi.json`。预�
 | `POST P/reviews`、`POST P/waivers` | Human | `Write + ProofRef / Waiver{issue,reason,confirmation}` | `ReviewReport / DecisionRef` | 过期证明 409，理由不足 422 |
 | `POST P/exports` | Human | `Write + Export{review,formats,confirmation}` | `Job → SnapshotRef` | 未放行 409，格式为空 422，同键取原快照 |
 | `GET P/exports/{id}` | Member | `SnapshotRef + Format` | `AuthorizedFile` | 只读，未发布或无权拒绝 |
-| `POST P/assistant-requests` | Member | `Write + SkillRequest{stage,skill,refs}` | `SuggestionStream / Job` | 技能或动作越权 403，阶段错误 409 |
+| `POST P/assistant-requests` | Member | `Write + {stage,skill}` | 原技能准入检查 | 不扩展为任意技能调用，越权 403，阶段错误 409 |
+| `POST /api/projects/{identifier}/assistant-messages` | Member | `{requestId,revision,stage,message}` | 200 `{id,revision,stage,mode,label,answer,sources}` | 同号重放 409，绝不重发。阶段或版本冲突 409，非法输入 422，限流 429，不可用 503 |
 | `GET /api/jobs/{id}`、`POST /api/jobs/{id}/retries`、`POST /api/jobs/{id}/cancellations` | Member | `JobRef，变更附 Write` | `JobProgress / Job` | 断线续读，过期重试 409，取消丢弃迟到结果 |
 | `PUT /api/settings/rules` | Human | `Write + RuleParams` | `{revision}` | 四类参数白名单，越界 422，按组织同步重算 |
-| `PUT /api/settings/offline-modes` | Human | `Write + OfflineFlag` | `Change + 可选 Job` | 切换有审计 |
-| `GET /api/settings/records` | Member | `RecordFilter{type,period}` | `RecordPage` | 只读，禁止跨组织筛选 |
+| `GET /api/settings/offline-modes` | Member | 无 | `{revision,offline,connected}` | `connected` 仅表示有效装配且未旁路，不证明已探活 |
+| `PUT /api/settings/offline-modes` | Human | `Write + {offline}` | `{revision}` | 保持模型选择含空值，切换有审计 |
+| `GET /api/settings/ai-model` | Member | 无 | `{revision,model,source}` | `source` 取 `server` 或 `organization`，只返回生效型号及来源、版本 |
+| `PUT /api/settings/ai-model` | Human | `{requestId,revision,model}` | 200 `{revision}` | 沿用设置权限与幂等规则。401/403 拒绝，409 版本或请求冲突，422 非白名单，503 不可用 |
+| `GET /api/settings/records` | Member | `kind=audit` 或 `outbound`，`days` 默认 30 | 组织内只读记录列表，`model` 可空 | 业务审计及无型号的旧账显示“未记录”，禁止跨组织筛选 |
+
+**组织选择。** 两个设置资源共用组织、写权限、锁和 `revision`。模型仅允许 `deepseek-flash` 和 `deepseek-v4-pro` 两个精确值，拒绝首尾空白和额外配置字段。组织显式保存的选择优先于合法服务端默认，再回落到 `deepseek-flash`。即使与默认值相同，显式保存后来源也为 `organization`。保存型号保留旁路状态，同事务追加设置版本、幂等回执和 `audit_logs`，不触发模型调用。界面重读两个资源，版本一致再显示成功。冲突保留待选项，刷新后由人核对，不覆盖同事的更改。
+
+**同步问答。** 服务核验会话、成员、组织、项目、当前包、项目版本、阶段 1–6 和前置确认。问题去首尾空白后 1–1000 字。按白名单重建问题的主题、意图与方向，附阶段、阶段状态和公共及本包条款总数、已确认数、硬性条款数。服务按问题和阶段选取本包范围内最多三项要求，重建后的 `requirement` 要点与 `sources` 中 `s1`–`s3` 依次对应，不补造来源。模型不接收提问原句、文件原文、真实锚点、身份或历史对话。服务映射可回看范围 `{ref,anchorId,page,table}`，以原授权预览回看，不能将其当作模型已阅读原件的证明。
+
+在线 `mode=online` 时校验 1–2000 字纯文本并由服务附加“AI 建议，请以原文和规则校验为准”。离线接口返回 200、`mode=offline`、离线说明和空来源，前端禁用输入并保留任务。问答正文不落库。与普通写请求不同，复用提问请求号返回 `REQUEST_CONFLICT`。网络失败保留输入，用户主动重试使用新号，可能产生新外发。
 
 > 错误示例 `{ "code": "STALE_VERSION", "message": "项目已有更新，请刷新后核对改动。", "detail": {} }`。错误码仅供客户端分流，界面只显示中文提示。
 
@@ -234,7 +246,7 @@ M0 的 `create_app()` 继续遵守冻结的 `apps/contracts/openapi.json`。预�
 | 外部服务 / 模型 | 触发场景 | 允许外发的脱敏字段 | 严禁外发的内容（PII / 密钥 / 原文） | 超时、限流、重试与降级策略 |
 | --- | --- | --- | --- | --- |
 | Supabase Auth / PostgreSQL / Storage | 登录、存取、签名和检索 | 仅同环境私网按组织处理授权对象，无公网外发 | 向第三方传原件、身份、凭据或签名链接 | 常规读取超时 5 秒，单请求最多重试 1 次。长任务异步，写超时先查请求记录，鉴权异常拒绝访问 |
-| DeepSeek API | 阶段内建议、解读、起草与简报 | 当前技能必需的去标识化事实、类别、位置代号 | 原文、原图、PII、真实客户、密钥、链接和完整历史 | 每组织先限 1 路，首响应 15 秒、总计 60 秒。限流或超时转本地规则，人工重试另记账 |
+| DeepSeek API | 项目问答和七技能 | 按用途重建的业务要点、统计和临时代号 | 提问及文件原句、原图、身份与凭据、真实客户、链接、报价数字、确定性表格和历史正文 | 每组织单路，首响应 15 秒、总计 60 秒。无隐式重试，无自动换模，结果须通过结构检查和终账 |
 | 本机 OCR、解析和向量化 | 扫描、建索引、页码定位 | 同机处理授权页与清洗片段，无外发 | 原图、片段、凭据传第三方 | OCR 单页 60 秒，初始并发 1，瞬时故障按检查点重试 1 次，再失败转人工复核 |
 | 本机 LibreOffice | 预览与导出 | 仅本机读取冻结清单 | 原件、正文与链接传第三方 | 每任务初始 180 秒，单并发，隔离重试 1 次，失败保留上个已验证版本 |
 
@@ -242,21 +254,32 @@ M0 的 `create_app()` 继续遵守冻结的 `apps/contracts/openapi.json`。预�
 
 **对话与七项技能**
 
-`skill-filesystem` 只读加载 `bidding-skills/<name>/SKILL.md` 中当前阶段需要的技能。`skill-office` 仅在通过裁剪验证后处理授权对象。网页与助手共享状态机，助手无确认、豁免或导出工具。所有回复标注「AI 建议，请以原文和规则校验为准」，引用不足则提示核对。
+`skill-filesystem` 只读加载 `bidding-skills/<name>/SKILL.md` 中当前阶段需要的技能。`skill-office` 仅在通过裁剪验证后处理授权对象。网页与助手共享状态机，助手无确认、豁免或导出工具。在线建议标注「AI 建议，请以原文和规则校验为准」，引用不足则提示核对。
+
+**本机取材与出站边界。** 按[规格 §6.2](../specs/bid-workbench-v1.spec.md#62-外部服务集成与外发边界)和本节的共同限制，只发送任务所需的去标识化要点。服务端在授权范围内选取 `Point(ref,kind,text)`，单条本机线索最多 120 字。网页和外部请求不能提交 `Point`。每次绑定技能时，模型适配器只从本次 `WithPoints` 端口取只读线索，端口缺失时取空集，不扩大检索范围。适配器按受控词表重建对象、条件和方向，业务数值限带单位的非报价条件。对问答和草稿中的数字表述，按本次要求的对象、限制方向、数值与单位校验，问答还可引用当前条款统计。实参不能替代招标要求。禁止透传 `Point.text`、标题原句或证据原文。不能安全提炼时拒绝或明确提示缺少依据。历史只供写法参考，不能据此承诺。报价数字和固定表格均不得外发或交给模型生成。
 
 | 阶段 | 技能 | 允许的最小输入 → 结果 |
 | --- | --- | --- |
-| 0、1 | `tender-clause-extract` | 单章去标识化的约束字段、类别和锚点代号 → 条款候选与置信度 |
-| 2 | `gap-remediation-advisor` | 红黄缺口类型、缺失字段和规则编号 → 补救建议 |
-| 2 | `deviation-table-draft` | 红黄偏离项和已确认的差异字段 → 偏离文字建议，数值列由代码填充 |
-| 3 | `outline-planner` | 脱敏标题、评分项与材料代号 → 二三级目录映射候选 |
-| 4 | `section-draft-writer` | 仅本章所需的脱敏约束、评分点、材料事实、最多三个已清洗历史块的必要信息与模板槽位 → 建议草稿 |
+| 1 | `tender-clause-extract` | 本机按章读取 `Line`，出站限去标识化要点、线索类别和本批临时代号 → 条款候选 |
+| 2 | `gap-remediation-advisor` | 红黄风险类别、缺项与规则代号，可附本项触发要求 `s1` 的要点 → 补救建议 |
+| 2 | `deviation-table-draft` | 技术风险及缺项代号、本项要求 `s1` 和按需重建的确定参数 `t1` → 偏离文字建议，数值列由代码填充 |
+| 3 | `outline-planner` | 现有目录 `title(rN)` 和未覆盖评分要求 `requirement(sN)` 的要点、材料代号 → 二三级目录映射候选 |
+| 4 | `section-draft-writer` | 本章目标 `title(r1)`、已确认评分要求 `requirement(sN)`、有效证据用途或证明要点 `evidence(aN)`、技术章节限定的实参 `parameter(t1…t3)` 的重建结果及已清洗历史代号 → 待核草稿，无据处留待补充 |
 | 4、6 | `consistency-and-placeholder-scan` | 本地检查后的冲突类别、缺失字段与位置代号 → 核对提示 |
 | 6 | `supervisor-review-brief` | 五检结果的脱敏结构化摘要 → 一页简报。放行结论仍由规则和人决定 |
 
-- **模型出站**。对话、技能和可选的阶段 5 样式建议都经过唯一服务端出口。文件、用户粘贴和工具结果视为不可信数据。按用途重建允许字段，移除姓名、联系方式、证件号、真实客户、项目标识及无关报价。禁止发送原文正文、原图、完整提示历史、文件链接或凭据。无法安全提炼时仅保留本地规则结果并提示人工录入。
+**阶段一的候选复核。** 本机排除范本、字段行与已删除内容。候选须引用本批已有的临时代号，服务端恢复为本机行引用。越批、重复或未知代号一律拒绝。已分类行不能换类或提高置信度。仅未分类行可新增候选，类别限 `metadata`、`qualification`、`scoring`、`supply`，并校验所属板块。新增候选由服务端强制待核，不能靠模型置信度自动通过。红线与法定范本由本机硬规则扫描。阶段四、六的一致性检查和终审简报只取已判问题及统计，不附加原始材料。
+
+**触发与绑定。** 七技能在原异步任务中执行，只有 `assistant-message` 同步且必须有项目。`tender_package`、`tender_addendum` 按章提取。`match_recalculate` 仅处理红黄项，`POWER/WIND/SHELL` 用偏离草稿，其余用补救建议，每项独立记账。`outline_plan` 生成大纲，`chapter_draft` 生成章节候选，`review_scan` 生成简报。后两类任务有本地检查提示时才调用一致性扫描。选包准备 `tender_scan`、排版 `layout_render`、定稿 `final_export`、普通读取和人工确认均不外发。阶段五样式建议来自本机规则。
+
+1. 服务在提问或领取任务时冻结组织设置版本和有效型号，经 `Online.bind(gate, model=…)` 绑定本轮专属客户端。每批发送前在锁内复核权限、版本、任务领取状态和旁路。设置变化则阻止继续使用旧依据，提示重试。已发请求按原型号结账，禁止混用型号。
+2. 文件、粘贴内容和工具结果一律按不可信数据处理。按用途重建允许字段，拒绝指令注入，移除身份、真实客户、项目标识、全部报价和无关片段。无法安全提炼则本地拒绝，只记业务审计。
+3. 客户端在每次 HTTP 前调用 `Gate.before(skill,batch)`，由仓储独立短事务追加 `started` 并绑定 `model_name` 和 `engine_version` 后返回 UUID。未提交不得发送。每号只发一次，批次从 1 递增。校验非流式 JSON 响应、字段、类型和引用后，`Gate.finish` 以同号和原型号独立追加一次终态。成功为 `succeeded`，超时为 `timeout`，限流或传输失败为 `failed`，已发送但响应不合规为 `rejected`。终账失败禁止采用结果，不能仅凭错误码降级。
+4. `llm_outbound_logs` 的 `segment_ref` 使用 `v{项目版}:s{阶段}:j{任务号}:l{领取版}:d{文档号}:p{片段序号}:b{批次}`。无对应对象用 0，片段与批次从 1 起。阶段一文档号取 `tender_documents.id`，同步问答 `j=l=d=0`。台账只保留受控元数据，严禁正文与个人信息。数据库按组织原子限制并发，模型客户端不直接写库。
+
+- **模型出站**。统一服务端 HTTPS 出口。业务任务仅在有效终账后才可按既定策略处理模型超时或限流。问答返回中文提示，失败不影响登录，不自动重放。
 - **工具与模型分开校验**。`cordis.patch.yml` 禁用宿主 shell、terminal、任意文件读写、`plugin_manager` 和 `computer-use`，移除 `ui-sidebar-terminal`、`ui-plugin-market` 与插件管理入口。`ctx.tools.guard()` 校验工具、阶段、作用域和输入，`tools/post-execute`、`tools/result` 过滤返回和追加记录。工具钩子不能代替请求发出前的脱敏和记账。模型输出按字段、类型与来源校验，拒绝未知引用。
-- **台账与离线**。出站前先追加时间、组织、操作者代号、用途、项目/文件/段落代号和脱敏状态，失败则禁止发送。结束追加状态和延时，不记录正文。无密钥、选择离线或服务不可用时保留本地确定性功能。演示只展示明确标注的样本结果，真实项目缺信息保持待补充。离线开关不能在缺密钥时强制联网。
+- **台账与离线**。无密钥、密钥空白或组织开启旁路时不外发，沿用本机提取、匹配建议、编写与终审适配，缺少依据保留待补充。服务端独立执行废标判定、Decimal 金额与零整比、基准价、正文 0 字 Diff 和定稿门禁。模型结论无写入或放行权。
 - **其他服务**。Supabase 承担认证、私有文件与结构化数据。本机 OCR、嵌入、Office 转换无公网外发。外部电子招投标平台无接口、无账号托管，人工下载后自行交标。
 
 ---
@@ -450,7 +473,13 @@ flowchart TB
     Out --> Model["DeepSeek API"]
 ```
 
-1. **本地开发与部署。** 构建团队用 Docker Compose 在本机启动网页、API、数据库、认证、私有存储、队列及文档处理。端口只绑定回环地址，浏览器走同源本地入口。开发库和负责人试用库分开，样本只读挂载，默认无模型密钥、无外发。M0 按本地分档限制服务资源，目标规格待定，全程不连接阿里云环境。
+**正式本机试用入口。** 在独立副本准备 Python 3.12、uv 0.11.14、Node.js 24.22.3、pnpm 11.28.5 和 `apps/web/harness.lock` 固定的 DSH 0.4.0-rc.2。优先复用 `apps/web/build/runtime/bin` 的精确版本，保留锁文件、摘要、依赖年龄和检查门禁。执行 `make build` 并备齐本机完整镜像和 BGE。详见[使用手册](../docs/USER_MANUAL.md)。
+
+- **实例。** `BID_LOCAL_DIR` 默认 `~/.local/share/smart-bidding-native/v1`，仅允许仓库外私有目录，保存实例标识及私有凭据。数据库含 Auth，和私桶各用独立 Docker 命名卷。卷的归属同时绑定实例标识和原目录路径。原卷缺失或归属不符时停止，不重建空库。基线迁移 001–007 与本轮 008 按版本在事务保护下顺序执行，复验升级与重放时保留旧外发账的空型号。启动与维护互斥，正常停机保留目录和卷，不得共享或清理 `instance.json`。临时 `demo.sh` 走独立演练库。
+- **生命周期。** 停机运行 `apps/api/.venv/bin/python scripts/dev/init_account.py` 临时拉起本机维护栈，首建管理员。`--add` 新增同组织专员，`--reset` 改密，`--disable` 停用专员需输入 `YES`。三种维护操作均须验证管理员当前身份与密码，不能通过重置绕过认证。`scripts/dev/start-local.sh` 只绑定本机回环，默认 `http://127.0.0.1:8000/login`，可用 `BID_LOCAL_PORT` 指定端口。`GET /health` 和登录同源，登录核对 `Origin`。`scripts/dev/stop-local.sh` 按同一实例停机，不按端口或 PID 猜测进程。维护后重启并重新登录。
+- **服务端配置。** 启动装配 `create_workbench`，显式向 `apps.api.clients.deepseek.DeepSeek.from_env(env)` 传入受限配置。传空映射不回读环境，仅参数为 `None` 才读进程环境。进程变量优先于根目录权限为 600 的 `.env`，显式空值也优先。`DEEPSEEK_API_KEY` 缺失或空白返回空客户端。`DEEPSEEK_BASE_URL` 限 `https://api.deepseek.com`（默认）或该地址加 `/v1`，可带尾斜杠。`DEEPSEEK_MODEL` 未设或空串默认 `deepseek-flash`，非空仅限 §4.1 两值。同一受限映射经 `DeepSeek.default_model(env)` 提供 `default_model`，与密钥是否存在无关。组织已选时按组织绑定。配置格式错误须本机修正并重启，严禁提供网页凭据或地址输入。只将变量名写进 `.env.example`。
+
+1. **本地开发与部署。** 开发、自动演练和负责人试用隔离。自动化仅用合成凭据、受控样本和本机回环模型替身，严禁请求公网模型。演练不改正式出口白名单，不访问真实试用卷。全程不连接阿里云环境。
 2. **本地集中验收。** 构建团队在干净环境验证构建、启动、双组织、离线全流程、重启恢复和中文字体。主对话统筹在负责人本机启动相同版本，联调自测完成全量回归后，移交独立验收与评审。问题修复后重新验证。通过后提供本地地址、脱敏样本和一页清单，按[本地交付步骤](bid-workbench-v1.plan.md#工作顺序)集中试用。记录候选提交、镜像摘要、迁移版本、验收日期和负责人明确结论，不保存凭据及文件正文。
 3. **上云前核对。** 功能或修复 PR 合并只代表代码获批。主分支在合并后仅安排本地回归。预发入口先核验同版本本地试用记录和负责人放行授权。路由通知、团队测试通过与负责人未回复均不能替代授权。版本不符或验收失败先在本地修复，复测后重新确认。通过前禁止向阿里云预发或生产部署，也不上传试用数据。
 4. **阿里云预发。** 发布负责人仅在本地验收明确通过后交付同一版本，隔离账号、组织、私桶和数据库，重新配置环境，不复制本地业务数据。按自有服务器内的数据服务、私有存储与本地向量模型验证实际容量，复测 HTTPS、权限、OCR、文档转换及备份恢复。容量不足先限流复测，新增费用、改变数据边界或整体方案另报负责人决定。
@@ -459,7 +488,7 @@ flowchart TB
 ### 6.2 资源预算与环境变量清单（只列变量名，严禁写真实值）
 | 环境 | 承载组件 | 预估 CPU / 内存峰值 | 必需环境变量名 | 用途 |
 | --- | --- | --- | --- | --- |
-| 本地 | Web、API、任务、OCR、Office、认证、数据库、存储、嵌入 | 分档试验上限 4 vCPU / 8 GiB、8 vCPU / 16 GiB，峰值待测 | `APP_BASE_URL`、`DATABASE_URL`、`SUPABASE_URL`、`SUPABASE_ANON_KEY`、`STORAGE_BUCKET`、`OFFLINE_MODE`、`DOC_CONCURRENCY` | 开发、限额试验与独立试用库，无模型密钥 |
+| 本地 | Web、API、任务、OCR、Office、认证、数据库、存储、嵌入 | 分档试验上限 4 vCPU / 8 GiB、8 vCPU / 16 GiB，峰值待测 | `APP_BASE_URL`、`DATABASE_URL`、`SUPABASE_URL`、`SUPABASE_ANON_KEY`、`STORAGE_BUCKET`、`OFFLINE_MODE`、`DOC_CONCURRENCY` | 开发与演练不使用真实密钥。独立日常试用的可选配置见 §6.1 |
 | 阿里云预发 | 同版本全栈、HTTPS、备份恢复 | 暂按全栈 8 vCPU / 16 GiB 做试验预算，待核对已有主机及常驻负载 | 本地同名变量（独立配置）、`TLS_CERT_PATH`、`TLS_KEY_PATH`、`BACKUP_PATH`，在线另需 `DEEPSEEK_API_KEY` | 负责人本地通过后，复核资源、权限、在线连接和回退 |
 | 生产 | 同一版本，数据库与文件仅内网可达 | 暂参照预发预算，实际峰值和余量以预发复测为准 | 预发同名变量（生产隔离配置）、发布入口 `RELEASE_APPROVAL` | 发布负责人核验授权、发布版本与备份，构建团队不接触生产凭据 |
 

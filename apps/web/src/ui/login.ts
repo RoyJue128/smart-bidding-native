@@ -1,7 +1,9 @@
 // 独立公开登录页只构建内部账号表单与主题选择器。
 // 不加载工作台插件、注册或管理能力，也不在存储、地址和日志中保存表单。
 import { message, type signIn } from '../application/session.ts'
+import { announce } from './identity.ts'
 import { applyTheme, readTheme, type Theme, THEMES, welcome } from './theme.ts'
+import { trackViewport } from './viewport.ts'
 
 function element<Tag extends keyof HTMLElementTagNameMap>(name: Tag, text = '', style = '') {
   const node = document.createElement(name)
@@ -46,6 +48,7 @@ function field(label: string, type: 'text' | 'password', placeholder: string) {
 export function mountLogin(login: ReturnType<typeof signIn>) {
   const root = document.getElementById('login')
   if (!root) throw new Error('登录页未就绪，请刷新。')
+  trackViewport()
   const account = field('内部工作账号', 'text', '请输入管理员分配的内部邮箱账号')
   const password = field('登录密码', 'password', '请输入登录密码')
   const submit = element('button', '登录工作台', 'primary')
@@ -73,6 +76,7 @@ export function mountLogin(login: ReturnType<typeof signIn>) {
     try {
       const destination = await login(account.control.value, password.control.value)
       welcome(true)
+      announce()
       location.replace(destination)
     } catch (reason) {
       error.textContent = message(reason)

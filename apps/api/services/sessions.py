@@ -96,6 +96,14 @@ class Sessions:
                 raise BusinessError(Code.SESSION)
         return session
 
+    def check(self, session: Session) -> None:
+        """复查同一个进程内会话，退出、过期或伪造时抛 SESSION。成员在同次事务复核。"""
+        with self._lock:
+            if session.expires <= datetime.now(UTC) or not any(
+                current is session for current in self._active.values()
+            ):
+                raise BusinessError(Code.SESSION)
+
     def logout(self, key: str, handle: UUID) -> None:
         """按当前会话和非凭证代号撤销，无返回。对其他会话的请求抛 DENIED。"""
         with self._lock:

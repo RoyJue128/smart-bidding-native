@@ -1,12 +1,17 @@
-# 受控的本地 Auth 管理与合成夹具。只有持有本轮 Stack 的联调进程可以调用。
-# 不接受外部连接串、真实账号或文件，不向命令行、日志或仓库写入凭据。
+# 本机 Auth 管理与联调夹具。直接调用时只走停服维护，临时栈继续使用随机合成账号。
+# 不接收外部连接串，不向命令行、日志或仓库写入凭据。
 import secrets
+import sys
 from dataclasses import dataclass, replace
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import httpx
 import psycopg
 from pydantic import BaseModel, ValidationError
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from apps.api.clients.auth import SupabaseAuth
 from apps.api.domain.errors import BusinessError, Code
@@ -78,13 +83,28 @@ def _audit(conn: Connection, admin: Account, member: Account, action: str) -> No
     )
 
 
-def _organization(conn: Connection) -> int:
+def _organization(conn: Connection, name: str = "合成测试组织") -> int:
     row = conn.execute(
-        "insert into public.organizations(name) values ('合成测试组织') returning id"
+        "insert into public.organizations(name) values (%s) returning id", (name,)
     ).fetchone()
     if not row or type(row[0]) is not int:
         raise BusinessError(Code.OFFLINE)
     return row[0]
+
+
+def _enroll(
+    conn: Connection,
+    member: Account,
+    administrator: Account | None,
+    specialist_alias: str = "投标专员",
+) -> None:
+    role, alias = ("specialist", specialist_alias) if administrator else ("admin", "内部管理员")
+    conn.execute(
+        """insert into public.user_profiles(id,org_id,role,display_name_alias)
+           values (%s,%s,%s,%s)""",
+        (member.uid, member.org_id, role, alias),
+    )
+    _audit(conn, administrator or member, member, "创建账号")
 
 
 def create_account(stack: Stack, *, administrator: Account | None = None) -> Account:
@@ -94,20 +114,13 @@ def create_account(stack: Stack, *, administrator: Account | None = None) -> Acc
     with stack.admin() as conn:
         if administrator is None:
             org_id = _organization(conn)
-            role, alias = "admin", "内部管理员"
         else:
             _operator(stack, conn, administrator)
             org_id = administrator.org_id
-            role, alias = "specialist", "投标专员"
         # 先由 Auth 生成身份。若成员事务中断，此身份没有组织，所有业务访问仍拒绝。
         uid = _auth_user(stack, {"email": account, "password": password, "email_confirm": True})
         member = Account(uid, org_id, account, password)
-        conn.execute(
-            """insert into public.user_profiles(id,org_id,role,display_name_alias)
-               values (%s,%s,%s,%s)""",
-            (uid, org_id, role, alias),
-        )
-        _audit(conn, administrator or member, member, "创建账号")
+        _enroll(conn, member, administrator)
         return member
 
 
@@ -137,7 +150,12 @@ def disable_account(stack: Stack, administrator: Account, member: Account) -> No
 
 def reset_account(stack: Stack, administrator: Account, member: Account) -> Account:
     """经同组织管理员重置有效成员口令，返回更新后的账号。禁止借重置恢复已停用账号。"""
-    password = secrets.token_urlsafe(32)
+    return _reset_password(stack, administrator, member, secrets.token_urlsafe(32))
+
+
+def _reset_password(
+    stack: Stack, administrator: Account, member: Account, password: str
+) -> Account:
     with stack.admin() as conn:
         _authorize(stack, conn, administrator, member)
         _auth_user(stack, {"password": password}, member.uid)
@@ -178,3 +196,9 @@ def prepare_object(stack: Stack, member: Account, project: int | None = None) ->
         tx.log(uuid4(), "准备合成文件", f"文件/{row[0]}", "成功")
         _upload(stack, key)
         return row[0]
+
+
+if __name__ == "__main__":
+    from scripts.dev.persistent_accounts import main
+
+    raise SystemExit(main(sys.argv[1:]))

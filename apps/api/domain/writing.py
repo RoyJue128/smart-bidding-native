@@ -5,6 +5,7 @@ from dataclasses import replace
 
 from apps.api.domain.authoring import Brief, Issue, Node, Section
 from apps.api.domain.errors import BusinessError, Code
+from apps.api.domain.grounding import checked_text
 from apps.api.domain.matches import Evidence, Matching
 from apps.api.domain.planning import category
 from apps.api.domain.tenders import Tender
@@ -53,9 +54,13 @@ def _safe(text: str, limit: int) -> bool:
     )
 
 
-def inspect_draft(raw: str, info: Brief, tender: Tender) -> tuple[str, tuple[Issue, ...]]:
+def inspect_draft(
+    raw: str, info: Brief, tender: Tender, *, node: Node | None = None
+) -> tuple[str, tuple[Issue, ...]]:
     """核验技能返回文字并定位缺项与冲突，非法数字或指令型输出拒绝。"""
-    if not _safe(raw, _MAX_DRAFT):
+    if type(raw) is not str or len(raw) > _MAX_DRAFT or CONTROL.search(raw):
+        raise BusinessError(Code.BAD)
+    if not _safe(checked_text(raw, tender, node), _MAX_DRAFT):
         raise BusinessError(Code.BAD)
     value = raw
     if not info.facts and not placeholders(value):

@@ -6,6 +6,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryFile
 
 FILE_LIMIT = 300
 FUNCTION_LIMIT = 50
@@ -138,15 +139,19 @@ def _typescript(paths: list[Path]) -> int:
             "max-depth": DEPTH_LIMIT,
         },
     }
-    result = subprocess.run(
-        ["node", "--input-type=module", "--eval", ESLINT],
-        cwd=WEB,
-        input=json.dumps(config),
-        text=True,
-        capture_output=True,
-        timeout=TIMEOUT,
-        check=False,
-    )
+    # macOS 上同步读长管道可能在清单传完前报 EAGAIN。先完整写入，再从头只读本轮清单。
+    with TemporaryFile() as manifest:
+        manifest.write(json.dumps(config).encode("utf-8"))
+        manifest.seek(0)
+        result = subprocess.run(
+            ["node", "--input-type=module", "--eval", ESLINT],
+            cwd=WEB,
+            stdin=manifest,
+            text=True,
+            capture_output=True,
+            timeout=TIMEOUT,
+            check=False,
+        )
     if result.returncode:
         for path in paths:
             if result.stderr.startswith(f"{path.resolve()}:"):

@@ -1,14 +1,16 @@
 # 持久化大纲与逐章建议任务，按原发起人隔离执行与续租。
-# 锁外调用本机技能，发布前再次核验输入和原租约，绝不写人工正文。
+# 锁外调用受控技能，发布前再次核验输入和原租约，绝不写人工正文。
 import logging
 from dataclasses import dataclass, replace
 from uuid import UUID, uuid4
 
+from apps.api.domain import skill_points
 from apps.api.domain.authoring import Author, Book
 from apps.api.domain.coverage import validate
 from apps.api.domain.errors import BusinessError, Code
 from apps.api.domain.library import Embedder, Vector
 from apps.api.domain.matches import Evidence
+from apps.api.domain.online import Online
 from apps.api.domain.operations import owner
 from apps.api.domain.planning import category, combine, mapping
 from apps.api.domain.records import Database, Receipt, Transaction
@@ -33,8 +35,10 @@ from apps.api.services.author_state import (
 from apps.api.services.catalog import library, version
 from apps.api.services.jobs import publishable
 from apps.api.services.library_lease import LeaseLost, LeaseWatch
-from apps.api.services.match_state import evidence
+from apps.api.services.match_state import bindings, evidence
+from apps.api.services.outbound import Run, Scope, failure_message
 from apps.api.services.retrieval import embed
+from apps.api.services.skill_calls import Writing
 
 _LOG = logging.getLogger(__name__)
 _MAX_HISTORY = 3
@@ -52,6 +56,7 @@ _TOPICS = {
 class Tools:
     author: Author | None
     embedder: Embedder | None
+    online: Online | None = None
 
 
 @dataclass(frozen=True)
@@ -165,6 +170,26 @@ def _history(ctx: Context, keyword: str, vector: Vector) -> tuple[Evidence, ...]
     return tuple(result)
 
 
+def _route(db: Database, actor: Actor, tools: Tools, claim: Claim) -> tuple[Tools, Run]:
+    book = claim.book
+    stage = 3 if book.task == PLAN else 4
+    scope = Scope(
+        db,
+        actor,
+        book.project,
+        book.revision,
+        stage,
+        lambda tx: _check(tx, claim),
+        claim.id,
+        claim.lease,
+    )
+    run = Run.start(scope, tools.online)
+    if run.online and tools.author:
+        part = 1 if stage == 3 else [s.id for s in book.sections].index(book.target) + 1
+        tools = replace(tools, author=Writing(run, tools.author, part))
+    return tools, run
+
+
 def _run(db: Database, actor: Actor, tools: Tools, claim: Claim, watch: LeaseWatch) -> Book:
     author = tools.author
     if author is None:
@@ -175,6 +200,8 @@ def _run(db: Database, actor: Actor, tools: Tools, claim: Claim, watch: LeaseWat
             ctx = _check(tx, claim)
             scope = mapping(book, ctx.source.tender, ctx.matched, ctx.assets)
         watch.check()
+        if isinstance(author, Writing):
+            author = replace(author, points=skill_points.plan(book, ctx.source.tender, scope))
         items = author.plan(scope.roots, scope.scores)
         updated = combine(book, scope, items)
         validate(updated.nodes, updated.nodes, ctx.fixed, ctx.scores, ctx.assets, True)
@@ -186,19 +213,43 @@ def _run(db: Database, actor: Actor, tools: Tools, claim: Claim, watch: LeaseWat
         ctx = _check(tx, claim)
         history = _history(ctx, keyword, vector) if vector else ()
         info = brief(node, ctx.matched, history)
+        if isinstance(author, Writing):
+            if not set(node.assets) <= set(ctx.assets):
+                raise BusinessError(Code.STALE)
+            selected = {ref.id for ref in node.assets}
+            materials = tuple(m for m in ctx.matched.materials if m.id in selected)
+            entries = bindings(ctx.source, materials, lock=False)
+            points = skill_points.chapter(node, ctx.source.tender, ctx.matched, entries)
+            author = replace(author, points=points)
     watch.check()
-    value, issues = inspect_draft(author.draft(info), info, ctx.source.tender)
+    value, issues = inspect_draft(
+        author.draft(info),
+        info,
+        ctx.source.tender,
+        node=node if isinstance(author, Writing) else None,
+    )
     watch.check()
     hints = author.scan(issues) if issues else ()
     return update(book, suggestion(section, value, history, issues, hints))
 
 
-def _publish(db: Database, actor: Actor, claim: Claim, result: Book | None) -> None:
+def _publish(
+    db: Database,
+    actor: Actor,
+    claim: Claim,
+    result: Book | None,
+    run: Run | None = None,
+    failure: str = "",
+) -> None:
     with scoped(db, actor) as tx:
+        if run:
+            run.check_mode(tx)
         ctx = _check(tx, claim)
         job = tx.job(claim.id, True)
         if result is None:
-            tx.transition(job, "failed", "请核对目录、材料和本机技能后重试。", job.progress)
+            tx.transition(
+                job, "failed", failure or "请核对目录、材料和本机技能后重试。", job.progress
+            )
             tx.log(uuid4(), "编写建议", f"任务/{job.id}", "失败")
             return
         if result.task == DRAFT:
@@ -206,7 +257,7 @@ def _publish(db: Database, actor: Actor, claim: Claim, result: Book | None) -> N
             for ref in section.history:
                 evidence(ctx.source, ref, lock=True)
         save(ctx, result, ctx.states, publish=True)
-        tx.transition(job, "succeeded", "本机建议已生成，请复核。", 100)
+        tx.transition(job, "succeeded", "编写建议已生成，请复核。", 100)
         tx.log(uuid4(), "编写建议", f"任务/{job.id}", "成功")
 
 
@@ -219,12 +270,13 @@ def dispatch(db: Database, viewer: Actor, tools: Tools, identifier: int) -> None
         actor, claim = acquired
         try:
             with _monitor(db, actor, claim) as watch:
+                tools, run = _route(db, actor, tools, claim)
                 result = _run(db, actor, tools, claim, watch)
-            _publish(db, actor, claim, result)
+            _publish(db, actor, claim, result, run)
         except LeaseLost:
             raise
-        except Exception:
-            _publish(db, actor, claim, None)
+        except Exception as error:
+            _publish(db, actor, claim, None, failure=failure_message(error))
             raise
     except Exception:
         _LOG.warning('{"event":"authoring_not_published"}')

@@ -3,7 +3,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { WebBootEntry, WebBootGraph } from '@deepseek-ai/dsh-client-modules/client'
 import type { BuildOptions } from 'esbuild'
-
 const CUSTOM = '@smart-bidding/preview'
 const PREFIX = '@deepseek-ai/dsh-client-'
 const VERSION = '0.4.0-rc.2'
@@ -34,7 +33,6 @@ const HTML = `<!doctype html>
 <script defer src="/assets/bootstrap.js"></script><script defer src="/assets/modules.js"></script>
 <script defer src="/assets/host.js"></script></head>
 <body><div id="bid-preview">正在加载原文预览…</div></body></html>`
-
 export const inject = ['documentPreviews', 'sidebarRightTabs', 'slots', 'uiRenderer']
 
 /** 输入真实 DSH 浏览器上下文，注册水印渲染器。加载或槽位装配失败时拒绝激活。 */
@@ -46,6 +44,8 @@ export async function apply(ctx: Context): Promise<void> {
   mount(ctx, (publish) => createPreview(readPreview, publish), workbench)
 }
 async function businessRoot() {
+  const { createAssistant } = await import('./application/assistant.ts')
+  const { createAssistantPort } = await import('./adapters/assistant.ts')
   const { createSession } = await import('./application/session.ts')
   const { createApi } = await import('./adapters/http.ts')
   const { createShell } = await import('./ui/shell.ts')
@@ -69,9 +69,9 @@ async function businessRoot() {
   const writing = createWriting(createWritingPort(expired), matching)
   const layout = createLayout(createRender(expired), writing)
   const review = createReview(createReviewPort(expired), layout, api.project)
-  return createShell(createSession(api, location.pathname), review)
+  const assistant = createAssistant(createAssistantPort(expired), api)
+  return createShell(createSession(api, location.pathname), review, assistant)
 }
-
 async function checkedRows() {
   const { readFileSync } = await import('node:fs')
   const { parse } = await import('yaml')
@@ -129,7 +129,6 @@ async function checkVersions() {
     )
   }
 }
-
 async function vendor() {
   const { readFileSync, writeFileSync, readdirSync } = await import('node:fs')
   const { z } = await import('zod')

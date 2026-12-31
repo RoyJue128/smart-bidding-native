@@ -1230,6 +1230,478 @@
         ]
       }
     },
+    "/api/projects/{identifier}/assistant-messages": {
+      "post": {
+        "summary": "Message",
+        "description": "提交当前项目阶段的问题，返回只读建议或离线说明。请求号已用、版本或权限失效时拒绝。 仅接受本工作台同源请求，须带 Origin。",
+        "operationId": "message_api_projects__identifier__assistant_messages_post",
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "title": "Identifier"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Message"
+              },
+              "example": {
+                "requestId": "a453c7f7-04cc-44d4-a022-aabb27c79775",
+                "revision": 7,
+                "stage": 1,
+                "message": "需要核对哪些条款？"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answer"
+                },
+                "example": {
+                  "id": 1,
+                  "revision": 7,
+                  "stage": 1,
+                  "mode": "online",
+                  "label": "AI 建议，请以原文和规则校验为准",
+                  "answer": "请先核对已标注的资格要求。",
+                  "sources": [
+                    {
+                      "ref": "s1",
+                      "anchorId": "d2-19",
+                      "page": 2,
+                      "table": "qualification"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "业务校验或服务异常。请按返回的中文提示处理。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessError"
+                },
+                "examples": {
+                  "INVALID_REQUEST": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "问题或模型回复未通过安全校验，请使用简短的业务问题重试。",
+                      "detail": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "业务校验或服务异常。请按返回的中文提示处理。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessError"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "当前账号无权执行此操作，请核对项目归属或联系管理员。",
+                      "detail": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "业务校验或服务异常。请按返回的中文提示处理。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessError"
+                },
+                "examples": {
+                  "SERVICE_UNAVAILABLE": {
+                    "value": {
+                      "code": "SERVICE_UNAVAILABLE",
+                      "message": "模型服务暂不可用，请稍后重试或联系管理员检查 DEEPSEEK_MODEL。",
+                      "detail": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "业务校验或服务异常。请按返回的中文提示处理。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessError"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "code": "RATE_LIMITED",
+                      "message": "模型调用频率已达上限，请稍后重试。",
+                      "detail": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "业务校验或服务异常。请按返回的中文提示处理。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessError"
+                },
+                "examples": {
+                  "STAGE_CONFLICT": {
+                    "value": {
+                      "code": "STAGE_CONFLICT",
+                      "message": "当前阶段尚未开放，请先完成前置步骤。",
+                      "detail": {}
+                    }
+                  },
+                  "MATCH_CONFLICT": {
+                    "value": {
+                      "code": "MATCH_CONFLICT",
+                      "message": "匹配依据已变化或仍有未处理项，请重新核算并复核。",
+                      "detail": {}
+                    }
+                  },
+                  "AUTHORING_CONFLICT": {
+                    "value": {
+                      "code": "AUTHORING_CONFLICT",
+                      "message": "大纲或正文尚未就绪，请核对来源、覆盖率和章节确认状态。",
+                      "detail": {}
+                    }
+                  },
+                  "LAYOUT_CONFLICT": {
+                    "value": {
+                      "code": "LAYOUT_CONFLICT",
+                      "message": "排版或复验证明未通过，请核对差异、附件和格式后重新排版。",
+                      "detail": {}
+                    }
+                  },
+                  "EXPORT_CONFLICT": {
+                    "value": {
+                      "code": "EXPORT_CONFLICT",
+                      "message": "正式成品尚未就绪或校验未通过，请检查任务和文件。",
+                      "detail": {}
+                    }
+                  },
+                  "REQUEST_CONFLICT": {
+                    "value": {
+                      "code": "REQUEST_CONFLICT",
+                      "message": "提交内容已变化，请刷新后重新提交。",
+                      "detail": {}
+                    }
+                  },
+                  "STALE_VERSION": {
+                    "value": {
+                      "code": "STALE_VERSION",
+                      "message": "项目已有更新，请刷新后核对改动。",
+                      "detail": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "业务校验或服务异常。请按返回的中文提示处理。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessError"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "登录已失效，请重新登录。",
+                      "detail": {}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "WorkbenchSession": []
+          }
+        ]
+      }
+    },
+    "/api/settings/ai-model": {
+      "get": {
+        "summary": "Selected",
+        "description": "读取组织生效型号及来源。未选择时沿用服务端默认值，无需配置密钥。",
+        "operationId": "selected_api_settings_ai_model_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelChoice"
+                },
+                "example": {
+                  "revision": 2,
+                  "model": "deepseek-flash",
+                  "source": "server"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "业务校验或服务异常。请按返回的中文提示处理。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessError"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "当前账号无权执行此操作，请核对项目归属或联系管理员。",
+                      "detail": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "业务校验或服务异常。请按返回的中文提示处理。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessError"
+                },
+                "examples": {
+                  "INVALID_REQUEST": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "提交内容不完整或格式有误，请核对后重试。",
+                      "detail": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "业务校验或服务异常。请按返回的中文提示处理。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessError"
+                },
+                "examples": {
+                  "SERVICE_UNAVAILABLE": {
+                    "value": {
+                      "code": "SERVICE_UNAVAILABLE",
+                      "message": "服务暂不可用，请稍后重试。",
+                      "detail": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "业务校验或服务异常。请按返回的中文提示处理。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessError"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "登录已失效，请重新登录。",
+                      "detail": {}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "WorkbenchSession": []
+          }
+        ]
+      },
+      "put": {
+        "summary": "Select",
+        "description": "以最新设置版本选择组织型号，仅影响之后的请求，不改变离线偏好。 仅接受本工作台同源请求，须带 Origin。",
+        "operationId": "select_api_settings_ai_model_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Engine"
+              },
+              "example": {
+                "requestId": "c8cc1ea5-d430-46f6-94fd-d552eef48cba",
+                "revision": 2,
+                "model": "deepseek-v4-pro"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                },
+                "example": {
+                  "revision": 3
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "业务校验或服务异常。请按返回的中文提示处理。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessError"
+                },
+                "examples": {
+                  "INVALID_REQUEST": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "提交内容不完整或格式有误，请核对后重试。",
+                      "detail": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "业务校验或服务异常。请按返回的中文提示处理。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessError"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "当前账号无权执行此操作，请核对项目归属或联系管理员。",
+                      "detail": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "业务校验或服务异常。请按返回的中文提示处理。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessError"
+                },
+                "examples": {
+                  "SERVICE_UNAVAILABLE": {
+                    "value": {
+                      "code": "SERVICE_UNAVAILABLE",
+                      "message": "服务暂不可用，请稍后重试。",
+                      "detail": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "业务校验或服务异常。请按返回的中文提示处理。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessError"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "登录已失效，请重新登录。",
+                      "detail": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "业务校验或服务异常。请按返回的中文提示处理。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessError"
+                },
+                "examples": {
+                  "REQUEST_CONFLICT": {
+                    "value": {
+                      "code": "REQUEST_CONFLICT",
+                      "message": "提交内容已变化，请刷新后重新提交。",
+                      "detail": {}
+                    }
+                  },
+                  "STALE_VERSION": {
+                    "value": {
+                      "code": "STALE_VERSION",
+                      "message": "项目已有更新，请刷新后核对改动。",
+                      "detail": {}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "WorkbenchSession": []
+          }
+        ]
+      }
+    },
     "/api/settings/offline-modes": {
       "get": {
         "summary": "Mode",
@@ -1524,7 +1996,8 @@
                     "alias": "内部成员一",
                     "action": "新建项目",
                     "target": "项目 1",
-                    "result": "成功"
+                    "result": "成功",
+                    "model": null
                   }
                 ]
               }
@@ -11854,6 +12327,56 @@
         ],
         "title": "Abandoned"
       },
+      "Answer": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "stage": {
+            "type": "integer",
+            "title": "Stage"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "online",
+              "offline"
+            ],
+            "title": "Mode"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "revision",
+          "stage",
+          "mode",
+          "label",
+          "answer",
+          "sources"
+        ],
+        "title": "Answer"
+      },
       "Approval": {
         "properties": {
           "requestId": {
@@ -12681,6 +13204,32 @@
           "proofId"
         ],
         "title": "Draft"
+      },
+      "Engine": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Requestid"
+          },
+          "revision": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Revision"
+          },
+          "model": {
+            "$ref": "#/components/schemas/Model"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "requestId",
+          "revision",
+          "model"
+        ],
+        "title": "Engine"
       },
       "Evidence": {
         "properties": {
@@ -13604,6 +14153,43 @@
         ],
         "title": "Member"
       },
+      "Message": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Requestid"
+          },
+          "revision": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Revision"
+          },
+          "stage": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 1.0,
+            "title": "Stage"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]+$",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "requestId",
+          "revision",
+          "stage",
+          "message"
+        ],
+        "title": "Message"
+      },
       "Mode": {
         "properties": {
           "requestId": {
@@ -13630,6 +14216,39 @@
           "offline"
         ],
         "title": "Mode"
+      },
+      "Model": {
+        "type": "string",
+        "enum": [
+          "deepseek-flash",
+          "deepseek-v4-pro"
+        ]
+      },
+      "ModelChoice": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "model": {
+            "$ref": "#/components/schemas/Model"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "organization",
+              "server"
+            ],
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "model",
+          "source"
+        ],
+        "title": "ModelChoice"
       },
       "NewAsset": {
         "properties": {
@@ -14689,6 +15308,17 @@
           "result": {
             "type": "string",
             "title": "Result"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
           }
         },
         "type": "object",
@@ -15622,6 +16252,34 @@
           "digest"
         ],
         "title": "Snapshot"
+      },
+      "Source": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "anchorId": {
+            "type": "string",
+            "title": "Anchorid"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "table": {
+            "type": "string",
+            "title": "Table"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ref",
+          "anchorId",
+          "page",
+          "table"
+        ],
+        "title": "Source"
       },
       "Stage": {
         "type": "string",

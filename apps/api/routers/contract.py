@@ -3,11 +3,13 @@
 from fastapi import FastAPI
 
 from apps.api.routers.author_contract import AUTHORING
-from apps.api.routers.errors import MESSAGES, SHEET_FIELDS, SHEET_MESSAGE
+from apps.api.routers.errors import MESSAGES, MODEL_MESSAGES, SHEET_FIELDS, SHEET_MESSAGE
 from apps.api.routers.layout_contract import examples as layout_examples
 from apps.api.routers.layout_contract import layout_descriptions
 from apps.api.routers.match_contract import MATCHES
-from apps.api.routers.review_contract import DOWNLOAD, REQUESTS
+from apps.api.routers.online_contract import CHAT, WRITES
+from apps.api.routers.online_contract import EXAMPLES as ONLINE
+from apps.api.routers.review_contract import DOWNLOAD
 from apps.api.routers.review_contract import EXAMPLES as REVIEWS
 from apps.api.routers.sessions import COOKIE
 from apps.api.routers.tender_contract import examples as tender_examples
@@ -47,6 +49,7 @@ _RECORD = {
     "action": "新建项目",
     "target": "项目 1",
     "result": "成功",
+    "model": None,
 }
 _PROJECTS = "/api/projects"
 _ITEM = _PROJECTS + "/{identifier}"
@@ -55,6 +58,7 @@ _JOB_ITEM = _JOBS + "/{identifier}"
 _MODES = "/api/settings/offline-modes"
 _ASSISTANT = _ITEM + "/assistant-requests"
 _EXAMPLES: dict[tuple[str, str], object] = {
+    **ONLINE,
     ("get", "/health"): {"status": "ok"},
     ("post", "/login"): _MEMBER,
     ("get", "/api/sessions/current"): _MEMBER,
@@ -194,6 +198,8 @@ def _tender_errors(method: str, path: str) -> list[Code]:
 
 def _codes(method: str, path: str) -> list[Code]:
     codes = [Code.DENIED, Code.BAD, Code.OFFLINE]
+    if path == CHAT:
+        codes.extend([Code.BUSY, Code.STAGE, Code.MATCH, Code.AUTHORING, Code.LAYOUT, Code.EXPORT])
     if path == "/login":
         codes.extend([Code.LOGIN, Code.BUSY])
     elif path != "/health":
@@ -218,6 +224,7 @@ def _failures(method: str, path: str) -> dict[str, object]:
     examples: dict[int, dict[str, object]] = {}
     for code in _codes(method, path):
         status, message = MESSAGES[code]
+        message = MODEL_MESSAGES.get(code, message) if path == CHAT else message
         value: dict[str, object] = {"code": code.value, "message": message, "detail": {}}
         examples.setdefault(status, {})[code.value] = {"value": value}
     if path.endswith(("/prices", "/price-imports")):
@@ -266,8 +273,8 @@ def describe(application: FastAPI) -> None:
                 operation["security"] = [{"WorkbenchSession": []}]
             if method in {"post", "put", "patch", "delete"}:
                 operation["description"] += " 仅接受本工作台同源请求，须带 Origin。"
-            if method == "post" and path in REQUESTS:
-                operation["requestBody"]["content"]["application/json"]["example"] = REQUESTS[path]
+            if method in {"post", "put"} and path in WRITES:
+                operation["requestBody"]["content"]["application/json"]["example"] = WRITES[path]
             responses = operation["responses"]
             responses.update(_failures(method, path))
             _success(method, path, responses)

@@ -13,8 +13,8 @@
 - M4 复用 M2、M3 的离线材料，构建后执行 `scripts/dev/test-app.sh --m4-local`。按顺序验证双组织实库、报价与裁决、规则重算和沙箱浏览器。归档对照仅用于检查重算范围。
 - M5 沿用 M4 的本机条件，构建后执行 `scripts/dev/test-app.sh --m5-local`。核验大纲覆盖、证据时效、四表、草稿隔离、并发保存和版本回退。仅用本机技能，P3 与 M7 定稿另验。
 - M6 在 M5 本机材料和无网 LibreOffice 可用时，构建后运行 `scripts/dev/test-app.sh --m6-local`。核对真实排版、逐段证明、附件与逐页水印、字体替代提示、重试和版本门禁。
-
-- M7 沿用 M6 环境，构建后运行 `scripts/dev/test-app.sh --m7-local` 验收终审、实物、归档与浏览器。`scripts/dev/demo.sh --check` 复演六阶段，`scripts/dev/demo.sh` 打开独立试用窗口。详见 `scripts/dev/local_acceptance.md`。
+- M7 沿用 M6 环境，构建后运行 `scripts/dev/test-app.sh --m7-local` 验收终审、实物、归档与浏览器。`scripts/dev/demo.sh --check` 复演六阶段，`scripts/dev/demo.sh` 打开临时演示。详见 [本机复验](scripts/dev/local_acceptance.md)。
+- 持久试用按 [中文使用手册](docs/USER_MANUAL.md) 操作。停机时用 `apps/api/.venv/bin/python scripts/dev/init_account.py` 首建管理员，`scripts/dev/start-local.sh` 启动后访问 `http://127.0.0.1:8000/login`，`scripts/dev/stop-local.sh` 保留数据停机。自动验证只用隔离实例、合成材料与回环替身。
 
 ## 目录与架构
 - M0 已合入。网页 `apps/web/src/` 通过同源接口访问 `apps/api/`。两端按接入、编排、领域、适配四层隔离。服务端按会话和阶段授权，预览和草稿带水印，定稿按已发布快照下载。M0 契约 `apps/contracts/openapi.json` 固定，M1 起业务接口使用 `apps/contracts/workbench.json`。

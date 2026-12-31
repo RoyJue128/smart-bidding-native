@@ -5,6 +5,23 @@ from fastapi.responses import JSONResponse
 
 from apps.api.services.access import BusinessError, Code
 from apps.api.services.match_types import SheetError
+from apps.api.services.outbound import (
+    AccountingError,
+    ModelError,
+    SettingsChanged,
+    UnsafeInput,
+    failure_message,
+)
+
+MODEL_MESSAGES = {
+    Code.BUSY: "模型调用频率已达上限，请稍后重试。",
+    Code.OFFLINE: "模型服务暂不可用，请稍后重试或联系管理员检查 DEEPSEEK_MODEL。",
+    Code.BAD: "问题或模型回复未通过安全校验，请使用简短的业务问题重试。",
+}
+LEDGER_MESSAGES = {
+    Code.BUSY: "已有模型请求尚未完成，请稍后重试或联系管理员核对外发台账。",
+    Code.OFFLINE: "外发记录未能确认，请联系管理员核对台账后重试。",
+}
 
 SHEET_FIELDS = (
     "header",
@@ -50,6 +67,18 @@ def problem(code: Code) -> Response:
 
 async def reject(request: Request, error: Exception) -> Response:
     """将校验失败或业务异常转成脱敏响应，不保留异常上下文。"""
+    if isinstance(error, (UnsafeInput, SettingsChanged)):
+        return JSONResponse(
+            {"code": error.code, "message": failure_message(error), "detail": {}},
+            status_code=MESSAGES[error.code][0],
+        )
+    if isinstance(error, (ModelError, AccountingError)):
+        messages = MODEL_MESSAGES if isinstance(error, ModelError) else LEDGER_MESSAGES
+        status, default = MESSAGES[error.code]
+        return JSONResponse(
+            {"code": error.code, "message": messages.get(error.code, default), "detail": {}},
+            status_code=status,
+        )
     if (
         isinstance(error, SheetError)
         and type(error.row) is int

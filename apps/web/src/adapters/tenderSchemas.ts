@@ -109,7 +109,7 @@ export function bindTables(ref: Receipt, data: Tender) {
   return data
 }
 
-const WATERMARK = z.strictObject({
+export const WATERMARK = z.strictObject({
   anchorId: TOKEN,
   revision: ID,
   page: ID,

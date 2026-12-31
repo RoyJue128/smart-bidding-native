@@ -9,6 +9,7 @@ from apps.api.routers.assets import File
 from apps.api.routers.context import Context, Identifier, Number, Write
 from apps.api.routers.tenders import Metadata, submit
 from apps.api.services import access, jobs, projects, tenders
+from apps.api.services import assistant as chat
 
 router = APIRouter(prefix="/api/projects")
 Ctx = Annotated[Context, Depends()]
@@ -75,3 +76,16 @@ def assistant(identifier: Identifier, form: ToolRequest, ctx: Ctx) -> access.Rec
     return projects.assistant(
         ctx.db, ctx.actor, identifier, form.requestId, form.revision, form.stage, form.skill
     )
+
+
+class Message(Write):
+    revision: int = Field(ge=1, le=9007199254740991, strict=True)
+    stage: int = Field(ge=1, le=6, strict=True)
+    message: str = Field(min_length=1, max_length=1000, pattern=r"^[^\x00]+$")
+
+
+@router.post("/{identifier}/assistant-messages")
+def message(identifier: Identifier, form: Message, ctx: Ctx) -> chat.Answer:
+    """提交当前项目阶段的问题，返回只读建议或离线说明。请求号已用、版本或权限失效时拒绝。"""
+    question = chat.Question(identifier, form.revision, form.stage, form.requestId, form.message)
+    return chat.ask(ctx.db, ctx.sessions, ctx.session, question, ctx.online)

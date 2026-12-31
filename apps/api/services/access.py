@@ -1,5 +1,7 @@
 # 向接入层提供已授权的读操作与公开类型。
 # 不接收组织筛选参数，不暴露任何数据源地址。
+from dataclasses import replace
+
 from apps.api.domain.errors import BusinessError as BusinessError
 from apps.api.domain.errors import Code as Code
 from apps.api.domain.operations import FileObjects, PrivateStorage
@@ -39,10 +41,11 @@ def records(db: Database, actor: Actor, outbound: bool, days: int) -> list[Recor
         return tx.records(outbound, days)
 
 
-def mode(db: Database, actor: Actor) -> Settings:
+def mode(db: Database, actor: Actor, configured: bool = False) -> Settings:
     """返回成员所在组织的引擎状态与偏好，停用抛 SESSION。"""
     with scoped(db, actor) as tx:
-        return tx.settings()
+        state = tx.settings()
+        return replace(state, connected=configured and not state.offline)
 
 
 def file_binding(db: Database, actor: Actor, identifier: int, revision: int) -> tuple[int, str]:
